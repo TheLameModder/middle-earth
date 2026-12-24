@@ -7,6 +7,9 @@ repositories {
 dependencies {
     implementation project(path: ':sevenstars-api', configuration: 'dev')
     implementation project(path: ':of-beasts-and-wild-things', configuration: 'dev')
+    // the companion mods ship nested inside the Middle-earth jar
+    include project(':sevenstars-api')
+    include project(':of-beasts-and-wild-things')
     modCompileOnly "me.shedaniel:RoughlyEnoughItems-api-fabric:21.11.816"
     modRuntimeOnly "me.shedaniel:RoughlyEnoughItems-fabric:21.11.816"
     // Mod Menu's config button (MeModMenu); only its API interfaces are compiled against

@@ -7,6 +7,8 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.passive.CowEntity;
+import net.minecraft.entity.vehicle.BoatEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Items;
 import net.minecraft.test.TestContext;
@@ -63,6 +65,24 @@ public class EntityCollisionTests {
         Entity boat = context.spawnEntity(EntityType.OAK_BOAT, at);
         context.assertTrue(boat.getBoundingBox().intersects(space), "the boat doesn't overlap the item");
         context.assertFalse(context.getWorld().isSpaceEmpty(item, space), "the item's space counts as empty with a boat in it");
+        context.complete();
+    }
+
+    // the override checks find the two methods by their run-time names, and answer as the classes really are; a wrong
+    // name fails here in development too, rather than quietly counting every class as overridden
+    @GameTest
+    public void theOverrideChecksFindTheirMethods(TestContext context) {
+        for (String name : new String[] {CollidableEntities.IS_COLLIDABLE, CollidableEntities.COLLIDES_WITH}) {
+            try {
+                Entity.class.getMethod(name, Entity.class);
+            } catch (NoSuchMethodException e) {
+                context.assertTrue(false, "Entity has no method " + name + ", so every entity counts as overriding it");
+            }
+        }
+        context.assertFalse(CollidableEntities.tracked(CowEntity.class), "a cow is tracked as collidable");
+        context.assertTrue(CollidableEntities.tracked(BoatEntity.class), "a boat isn't tracked as collidable");
+        context.assertFalse(CollidableEntities.choosesOwnCollisions(CowEntity.class), "a cow counts as choosing its own collisions");
+        context.assertTrue(CollidableEntities.choosesOwnCollisions(BoatEntity.class), "a boat doesn't count as choosing its own collisions");
         context.complete();
     }
 

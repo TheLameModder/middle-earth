@@ -59,9 +59,11 @@ public class PerfMixinPlugin implements IMixinConfigPlugin {
                 "PalettedContainerDataAccessor", "BiomeAccessAccessor", "StateFlagsMixin", "BrickSamplerUnitsMixin", "EntityRendererInvoker"))
             return true;
         // the memory savings FerriteCore makes in its own way
-        if (is(mixinClassName, "StateMixin", "PalettedContainerMixin", "ShapeCacheMixin", "AbstractBlockStateMixin",
+        if (is(mixinClassName, "StateMixin", "ShapeCacheMixin", "AbstractBlockStateMixin",
                 "BlockShapeFunctionMixin", "PaletteStateCodecMixin", "WrapperSectionsMixin"))
             return memory;
+        // Lithium replaces the container's lock and save code that this patches, so it also stands down beside Lithium
+        if (is(mixinClassName, "PalettedContainerMixin")) return memory && !ModCompat.LITHIUM;
         // our entity culling stands down beside Entity Culling, and beside Sodium, which culls against its own graph
         if (is(mixinClassName, "EntityCullingMixin")) return !ModCompat.SODIUM && !ModCompat.ENTITY_CULLING;
         // the edge band is drawn by our terrain shader, which Sodium never runs, and would leave a hole beside another far view

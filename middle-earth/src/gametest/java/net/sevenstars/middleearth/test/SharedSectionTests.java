@@ -14,6 +14,10 @@ import net.minecraft.world.chunk.PalettedContainer;
 import net.minecraft.world.chunk.PalettesFactory;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.chunk.WrapperProtoChunk;
+import net.sevenstars.middleearth.compat.ModCompat;
+import net.sevenstars.middleearth.perf.PerfSettings;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
 
@@ -23,6 +27,9 @@ import java.lang.reflect.Field;
  * in loaded server chunks. Leak checks come first, so they run whether or not the data was shared.
  */
 public class SharedSectionTests {
+    private static final Logger LOG = LoggerFactory.getLogger("middle-earth-test");
+    // the same rule the mixin plugin applies to the section-sharing mixin
+    private static final boolean SHARING = PerfSettings.flag("perf", true) && !ModCompat.FERRITECORE && !ModCompat.LITHIUM;
 
     @GameTest
     public void packetSectionsStayPrivate(TestContext context) {
@@ -48,6 +55,11 @@ public class SharedSectionTests {
         b.setBlockState(1, 2, 3, write, false);
         b.setBlockState(1, 2, 3, fill, false);
         context.assertTrue(read(factory, fill).getBlockState(1, 2, 3) == fill, "writing and restoring a section leaked");
+        // sharing is off where another mod saves this memory its own way; the leak checks above still ran
+        if (!SHARING) {
+            LOG.info("Section sharing is off (FerriteCore, Lithium or -Dmiddleearth.perf=false); sharing not checked: {}", sharing);
+            return;
+        }
         context.assertTrue(shared, "two one-value sections read from packets should share their data: " + sharing);
     }
 

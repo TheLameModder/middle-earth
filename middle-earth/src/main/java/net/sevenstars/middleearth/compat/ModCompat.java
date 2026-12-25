@@ -11,6 +11,7 @@ public final class ModCompat {
     public static final boolean IRIS = loaded("iris");
     public static final boolean ENTITY_CULLING = loaded("entityculling");
     public static final boolean FERRITECORE = loaded("ferritecore");
+    public static final boolean LITHIUM = loaded("lithium");
     /** Distant Horizons or Voxy draw their own far terrain. */
     public static final boolean DISTANT_LOD = loaded("distanthorizons") || loaded("voxy");
     /** Mods that draw or redirect vanilla's terrain section draws: our batched terrain draws stand down beside them. */

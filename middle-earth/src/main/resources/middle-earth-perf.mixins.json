@@ -38,6 +38,7 @@
     "PalettedContainerDataAccessor",
     "CollidableTrackingMixin",
     "EntityCollisionSkipMixin",
+    "SpaceEmptySkipMixin",
     "WaypointUpdateMixin",
     "IceSnowSkipMixin",
     "RegionFileAccessor",

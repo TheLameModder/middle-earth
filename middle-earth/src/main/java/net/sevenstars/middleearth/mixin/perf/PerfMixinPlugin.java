@@ -116,7 +116,7 @@ public class PerfMixinPlugin implements IMixinConfigPlugin {
         // chunks and entity collisions as well
         boolean tickPerf = perf && PerfSettings.flag("tickPerf", true);
         if (is(mixinClassName, "ChunkSectionTickablesMixin", "RandomTickMapMixin", "SpawnChunkPlayerGridMixin",
-                "CollidableTrackingMixin", "EntityCollisionSkipMixin"))
+                "CollidableTrackingMixin", "EntityCollisionSkipMixin", "SpaceEmptySkipMixin"))
             return tickPerf && !ModCompat.CHUNK_SYSTEM_REPLACED;
         if (is(mixinClassName, "EntityTrackerRangeMixin", "ActivationRangeMixin", "WaypointUpdateMixin", "IceSnowSkipMixin"))
             return tickPerf;

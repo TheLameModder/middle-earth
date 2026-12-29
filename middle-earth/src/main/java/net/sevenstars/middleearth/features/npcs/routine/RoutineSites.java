@@ -352,8 +352,10 @@ public class RoutineSites {
                         bed.manager().map(manager -> NestSurvey.placedAt(placed, manager))));
                 if(bed.tag().isPresent())
                     households.add(at);
-                bed.store().ifPresent(store -> stores.add(NestSurvey.placedAt(placed, store)));
             }
+            for(StructureFeatureData.Store store : data.allStores())
+                if(store.kind().holdsGoods())
+                    stores.add(NestSurvey.placedAt(placed, store.pos()));
             for(StructureFeatureData.Station station : data.stations())
                 stations.add(new StructureFeatureData.Station(station.kind(), NestSurvey.placedAt(placed, station.pos())));
             for(BlockPos seat : data.seats())

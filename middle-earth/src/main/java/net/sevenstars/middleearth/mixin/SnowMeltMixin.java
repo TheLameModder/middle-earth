@@ -20,7 +20,7 @@ public abstract class SnowMeltMixin {
     @Inject(method = "randomTick", at = @At("HEAD"), cancellable = true)
     private void middleearth$melt(BlockState state, ServerWorld world, BlockPos pos, Random random, CallbackInfo ci) {
         if (!DimensionRegistryME.isInMiddleEarth(world)) return;
-        float t = Climate.at(world, pos);
+        float t = Climate.snowAt(world, pos);
         if (t <= 0.5f) {
             ci.cancel();
             return;

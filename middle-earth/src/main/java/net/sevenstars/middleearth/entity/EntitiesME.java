@@ -23,10 +23,12 @@ import net.sevenstars.middleearth.entity.stone_troll.StoneTrollEntity;
 import net.sevenstars.middleearth.entity.wight.BarrowWightEnchanterEntity;
 import net.sevenstars.middleearth.entity.wight.BarrowWightEntity;
 import net.sevenstars.middleearth.entity.ghost.HimringGhostEntity;
+import net.sevenstars.middleearth.entity.ghost.HimringGhostEvents;
 import net.sevenstars.middleearth.entity.beasts.warg.GaurhothEntity;
 import net.sevenstars.middleearth.entity.beasts.warg.GaurhothPelt;
 import net.sevenstars.middleearth.entity.beasts.warg.WargEntity;
 import net.sevenstars.middleearth.features.npcs.NpcEntity;
+import net.sevenstars.middleearth.features.npcs.ai.NpcDetail;
 import net.sevenstars.middleearth.entity.projectile.WebbedEntity;
 import net.sevenstars.middleearth.entity.projectile.boulder.BoulderEntity;
 import net.sevenstars.middleearth.entity.projectile.pebble.PebbleEntity;
@@ -45,7 +47,7 @@ import java.util.function.Supplier;
 import net.sevenstars.middleearth.item.items.rings.SetDownPieceEntity;
 public class EntitiesME {
     // Npc
-    public static final EntityType<NpcEntity> NPC = register("npc", EntityType.Builder.create(NpcEntity::new, SpawnGroup.MONSTER).dimensions(0.8f, 1.8f));
+    public static final EntityType<NpcEntity> NPC = register("npc", EntityType.Builder.create(NpcEntity::new, SpawnGroup.MONSTER).dimensions(0.8f, 1.8f).maxTrackingRange(NpcDetail.TRACKING_CHUNKS));
 
     // Mounts
     public static final EntityType<WargEntity> WARG = register("warg", EntityType.Builder.create(WargEntity::new, SpawnGroup.CREATURE).dimensions(1.4f, 1.4f));
@@ -127,6 +129,7 @@ public class EntitiesME {
 
 
     public static void registerModEntities() {
+        HimringGhostEvents.register();
         MiddleEarth.LOGGER.logDebugMsg("Registering Mod Entities for " + MiddleEarth.MOD_ID);
         GaurhothPelt.register();
 

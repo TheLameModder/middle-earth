@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "mended=false": {
       "model": "middle-earth:block/noldorin_vase"
+    },
+    "mended=true": {
+      "model": "middle-earth:block/mended_noldorin_vase"
     }
   }
 }

@@ -23,11 +23,19 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
-/** The weapons standing in a rack, one per slot along its length (see {@link WeaponRackBlock#slots()}). */
+/**
+ * The weapons standing in a rack, one per slot along its length (see {@link WeaponRackBlock#slots()}). Weapons saved
+ * under slot numbers the rack doesn't have are kept until the rack is next used or broken, then dropped as items.
+ */
 public class WeaponRackBlockEntity extends BlockEntity {
+    // how many saved slot numbers are looked at; past the rack's own slots, anything found is spilled
+    private static final int SAVED_SLOTS_READ = 8;
     private ItemStack[] weapons;
+    private final List<ItemStack> spilled = new ArrayList<>();
 
     public WeaponRackBlockEntity(BlockPos pos, BlockState state) {
         super(SmithingRacks.WEAPON_RACK_ENTITY, pos, state);
@@ -56,6 +64,7 @@ public class WeaponRackBlockEntity extends BlockEntity {
         for (int i = 0; i < weapons.length && slot < 0; i++) if (weapons[i].isEmpty()) slot = i;
         if (slot < 0) return false;
         if (!world.isClient()) {
+            spill(world);
             weapons[slot] = stack.copyWithCount(1);
             if (!player.isCreative()) stack.decrement(1);
             world.playSound(null, pos, SoundEvents.ITEM_ARMOR_EQUIP_IRON.value(), SoundCategory.BLOCKS, 0.6F, 1.1F);
@@ -66,6 +75,7 @@ public class WeaponRackBlockEntity extends BlockEntity {
 
     /** Takes the weapon nearest where the rack was clicked. */
     public boolean take(World world, PlayerEntity player, Vec3d hit) {
+        if (!world.isClient()) spill(world);
         int slot = nearest(hit);
         if (slot < 0) return false;
         if (!world.isClient()) {
@@ -75,6 +85,14 @@ public class WeaponRackBlockEntity extends BlockEntity {
             changed();
         }
         return true;
+    }
+
+    /** Drops the weapons saved past this rack's slots. */
+    private void spill(World world) {
+        if (spilled.isEmpty()) return;
+        for (ItemStack stack : spilled) Block.dropStack(world, pos, stack);
+        spilled.clear();
+        changed();
     }
 
     // slot positions run west to east as drawn facing north, in core-block pixels
@@ -110,17 +128,23 @@ public class WeaponRackBlockEntity extends BlockEntity {
     protected void writeData(WriteView view) {
         super.writeData(view);
         for (int i = 0; i < weapons.length; i++) if (!weapons[i].isEmpty()) view.put("weapon" + i, ItemStack.CODEC, weapons[i]);
+        for (int i = 0; i < spilled.size(); i++) view.put("weapon" + (weapons.length + i), ItemStack.CODEC, spilled.get(i));
     }
 
     @Override
     protected void readData(ReadView view) {
         super.readData(view);
         for (int i = 0; i < weapons.length; i++) weapons[i] = view.read("weapon" + i, ItemStack.CODEC).orElse(ItemStack.EMPTY);
+        spilled.clear();
+        for (int i = weapons.length; i < SAVED_SLOTS_READ; i++) view.read("weapon" + i, ItemStack.CODEC).ifPresent(spilled::add);
     }
 
     @Override
     public void onBlockReplaced(BlockPos pos, BlockState oldState) {
-        if (world != null) for (ItemStack stack : weapons) if (!stack.isEmpty()) Block.dropStack(world, pos, stack);
+        if (world != null) {
+            for (ItemStack stack : weapons) if (!stack.isEmpty()) Block.dropStack(world, pos, stack);
+            for (ItemStack stack : spilled) Block.dropStack(world, pos, stack);
+        }
         super.onBlockReplaced(pos, oldState);
     }
 
@@ -131,6 +155,9 @@ public class WeaponRackBlockEntity extends BlockEntity {
 
     @Override
     public NbtCompound toInitialChunkDataNbt(RegistryWrapper.WrapperLookup registries) {
-        return createNbt(registries);
+        NbtCompound nbt = createNbt(registries);
+        // spilled weapons are only the server's to drop; clients draw the racked slots alone
+        for (int i = 0; i < spilled.size(); i++) nbt.remove("weapon" + (weapons.length + i));
+        return nbt;
     }
 }

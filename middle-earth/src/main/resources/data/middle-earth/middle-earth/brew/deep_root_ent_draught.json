@@ -5,9 +5,9 @@
   "saturation": 1.2,
   "effects": [
     {
-      "id": "minecraft:resistance",
+      "id": "middle-earth:hearty",
       "duration": 3600,
-      "amplifier": 0
+      "amplifier": 1
     },
     {
       "id": "middle-earth:ent_grown",

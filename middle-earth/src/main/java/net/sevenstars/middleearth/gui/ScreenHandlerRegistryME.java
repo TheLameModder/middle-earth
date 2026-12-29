@@ -11,6 +11,7 @@ import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.sevenstars.middleearth.features.inscription.gui.InscriptionTableScreenHandler;
+import net.sevenstars.middleearth.gui.lapidarytable.GemStudyScreenHandler;
 import net.sevenstars.middleearth.gui.lapidarytable.LapidaryScreenHandler;
 import net.sevenstars.middleearth.gui.refinery.RefineryFuelboxScreenHandler;
 import net.sevenstars.middleearth.gui.rings.RingLoreTomeScreenHandler;
@@ -26,6 +27,8 @@ public class ScreenHandlerRegistryME {
 
     public static final ScreenHandlerType<LapidaryScreenHandler> LAPIDARY_SCREEN_HANDLER
             = new ScreenHandlerType<>(LapidaryScreenHandler::new, FeatureFlags.VANILLA_FEATURES);
+    public static final ScreenHandlerType<GemStudyScreenHandler> GEM_STUDY_SCREEN_HANDLER
+            = new ScreenHandlerType<>(GemStudyScreenHandler::new, FeatureFlags.VANILLA_FEATURES);
 
     public static final ScreenHandlerType<RingLoreTomeScreenHandler> RING_LORE_TOME_SCREEN_HANDLER
             = new ExtendedScreenHandlerType<>(RingLoreTomeScreenHandler::new,
@@ -42,6 +45,7 @@ public class ScreenHandlerRegistryME {
 
     public static void registerAllScreenHandlers() {
         register("lapidary_table", LAPIDARY_SCREEN_HANDLER);
+        register("gem_study_bench", GEM_STUDY_SCREEN_HANDLER);
         register("ring_lore_tome", RING_LORE_TOME_SCREEN_HANDLER);
         register("refinery_fuelbox", REFINERY_FUELBOX_SCREEN_HANDLER);
         register("cave_troll", CAVE_TROLL_SCREEN_HANDLER);

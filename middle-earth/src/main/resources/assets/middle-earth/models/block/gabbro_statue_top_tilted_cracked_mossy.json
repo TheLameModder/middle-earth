@@ -1,0 +1,7 @@
+{
+  "parent": "middle-earth:block/gabbro_statue_top_tilted",
+  "textures": {
+    "1": "middle-earth:block/gabbro_statue_cracked_mossy",
+    "particle": "middle-earth:block/gabbro_statue_cracked_mossy"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "middle-earth:block/gabbro_statue_broken",
+  "textures": {
+    "0": "middle-earth:block/gabbro_statue_broken_aged",
+    "particle": "middle-earth:block/gabbro_statue_broken_aged"
+  }
+}

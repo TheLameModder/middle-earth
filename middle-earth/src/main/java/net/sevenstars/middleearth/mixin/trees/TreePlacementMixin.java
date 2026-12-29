@@ -19,6 +19,7 @@ import net.minecraft.world.WorldAccess;
 import net.minecraft.world.gen.feature.TreeFeature;
 import net.minecraft.world.gen.feature.TreeFeatureConfig;
 import net.sevenstars.middleearth.block.special.plants.CustomLeavesBlock;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.far.FarTreeRecorder;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.trunks.ProceduralTreePlacer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,7 +31,7 @@ import java.util.Set;
 
 // Fixes to how vanilla places a tree: a tree a structure plants (the talan mallorn) grows through the structure's own
 // blocks instead of giving up, leaf distances are worked out in linear time, Middle-earth leaves get the 26-neighbour
-// distance their block uses, and leaves no wood holds are left out
+// distance their block uses, leaves no wood holds are left out, and each generated tree is summed up for far views
 @Mixin(TreeFeature.class)
 public abstract class TreePlacementMixin {
     @WrapOperation(method = "generate(Lnet/minecraft/world/StructureWorldAccess;Lnet/minecraft/util/math/random/Random;Lnet/minecraft/util/math/BlockPos;Ljava/util/function/BiConsumer;Ljava/util/function/BiConsumer;Lnet/minecraft/world/gen/foliage/FoliagePlacer$BlockPlacer;Lnet/minecraft/world/gen/feature/TreeFeatureConfig;)Z",
@@ -49,6 +50,7 @@ public abstract class TreePlacementMixin {
         for (BlockPos pos : trunkPositions) mark(voxels, box, pos);
         vanillaDistances(world, box, voxels, trunkPositions);
         allNeighbourDistances(world, box, trunkPositions, rootPositions);
+        FarTreeRecorder.placed(world, box, trunkPositions, decorationPositions, voxels);
         cir.setReturnValue(voxels);
     }
 

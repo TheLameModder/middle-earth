@@ -31,13 +31,16 @@ import java.util.zip.CRC32;
  * reads relief.u16 as before. The pack holds the relief at 16-block cells, exact quarter-block detail where water
  * needs it (graded rivers, lifted basins, shores), the hand-sculpted places exact at 8-block cells, and a texture
  * layer for everything else: patches of real mountain detail laid by tile, turned to the slope, scaled by a stored
- * RMS map. All fixed, so every world gets the same land. A stamp file holds the pack id; a newer pack rebuilds.
+ * RMS map. All fixed, so every world gets the same land. The pack's id is a checksum of files.txt and every file it
+ * lists, kept in a stamp file beside the build: any change to the pack (an edited or added crop, a new list) rebuilds it.
  */
 public final class ReliefPack {
     private static final Logger LOGGER = LoggerFactory.getLogger("middle-earth/relief");
     private static final String RES = "/assets/middle-earth/relief/";
     private static final Path DIR = Path.of(MiddleEarthMapConfigs.MOD_DATA, "relief");
     private static final String STAMP = "pack.id";
+    // goes up whenever build() makes different ground from the same pack, so built worlds rebuild
+    private static final int FORMAT = 1;
     private static final long NEEDED = 1700L << 20; // relief.u16, the side grids and the coarse scratch file, with a margin
     private static final int P = 64, T = 32, FEATHER = 16;
     private static final double[] CR_E = {-0.0234375, 0.2265625, 0.8671875, -0.0703125};
@@ -56,12 +59,14 @@ public final class ReliefPack {
 
     public static void ensure() {
         if (!ReliefLayer.ENABLED) return;
-        try (InputStream idIn = ReliefPack.class.getResourceAsStream(RES + STAMP)) {
-            if (idIn == null) {
+        try (InputStream listIn = ReliefPack.class.getResourceAsStream(RES + "files.txt")) {
+            if (listIn == null) {
                 LOGGER.info("No relief pack in the jar; using {} as it is", DIR.toAbsolutePath());
                 return;
             }
-            String id = new String(idIn.readAllBytes(), StandardCharsets.UTF_8).trim();
+            byte[] list = listIn.readAllBytes();
+            List<String> files = new String(list, StandardCharsets.UTF_8).lines().map(String::trim).filter(s -> !s.isEmpty()).toList();
+            String id = packId(list, files);
             Path stamp = DIR.resolve(STAMP);
             if (Files.exists(stamp) && Files.readString(stamp).trim().equals(id) && Files.exists(DIR.resolve("relief.u16"))) return;
             Files.createDirectories(DIR);
@@ -70,10 +75,6 @@ public final class ReliefPack {
             long start = System.nanoTime();
             LOGGER.info("Building the Middle-earth terrain (first launch only, about a minute)...");
             MapPreparation.stage(MapPreparation.TERRAIN, null, 0, 100);
-            List<String> files;
-            try (InputStream in = res("files.txt")) {
-                files = new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().map(String::trim).filter(s -> !s.isEmpty()).toList();
-            }
             List<String> coarse = new ArrayList<>(), detail = new ArrayList<>(), crops = new ArrayList<>();
             for (String f : files) {
                 if (f.startsWith("coarse_")) coarse.add(f);
@@ -88,6 +89,32 @@ public final class ReliefPack {
         } catch (IOException | RuntimeException | InterruptedException | java.util.concurrent.ExecutionException e) {
             throw new IllegalStateException("Couldn't build the Middle-earth terrain into " + DIR.toAbsolutePath(), e);
         }
+    }
+
+    /** The pack's files.txt as listed, for checks. */
+    public static List<String> listedFiles() throws IOException {
+        try (InputStream in = res("files.txt")) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().map(String::trim).filter(s -> !s.isEmpty()).toList();
+        }
+    }
+
+    /** Decodes a crop (or coarse band) and checks it, throwing where it doesn't read. */
+    public static void checkGrid(String name) throws IOException {
+        decodeGrid(name, (h, k, values) -> { });
+    }
+
+    // a checksum of the list and of every file it names, read once per launch
+    private static String packId(byte[] list, List<String> files) throws IOException {
+        CRC32 crc = new CRC32();
+        crc.update(FORMAT);
+        crc.update(list);
+        byte[] buf = new byte[1 << 16];
+        for (String f : files) {
+            try (InputStream in = res(f)) {
+                for (int r; (r = in.read(buf)) > 0; ) crc.update(buf, 0, r);
+            }
+        }
+        return "crc-" + Long.toHexString(crc.getValue());
     }
 
     private static void progress(int percent) {
@@ -171,6 +198,7 @@ public final class ReliefPack {
         }
     }
 
+    // a change to what this makes from the same pack needs FORMAT raised
     private static void build(List<String> coarseFiles, List<String> detailFiles, List<String> cropFiles)
             throws IOException, InterruptedException, java.util.concurrent.ExecutionException {
         int n = MiddleEarthMapConfigs.FULL_MAP_SIZE / 8, cn = n / 2;

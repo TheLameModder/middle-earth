@@ -30,6 +30,20 @@ public final class ChunkStats {
     private static void log(ServerWorld world) {
         ServerChunkLoadingManagerAccessor manager = (ServerChunkLoadingManagerAccessor) world.getChunkManager().chunkLoadingManager;
         long[] chunks = new long[2], bytes = new long[2], uniform = new long[2], sections = new long[2];
+        HolderMapView<?> view = manager instanceof HolderMapView.Owner owner ? owner.middleearth$holderView() : null;
+        if (view != null) view.beginIteration();
+        try {
+            count(manager, chunks, bytes, uniform, sections);
+        } finally {
+            if (view != null) view.endIteration();
+        }
+        LOG.info("{}: ticked {} chunks ({} sections, {} uniform, {} MB blocks); view-only {} chunks ({} sections, {} uniform, {} MB blocks)",
+                world.getRegistryKey().getValue(), chunks[0], sections[0], uniform[0], bytes[0] >> 20,
+                chunks[1], sections[1], uniform[1], bytes[1] >> 20);
+    }
+
+    // a walk of the visible holder map on the server thread, so bracketed as an open walk (see HolderMapView)
+    private static void count(ServerChunkLoadingManagerAccessor manager, long[] chunks, long[] bytes, long[] uniform, long[] sections) {
         for (ChunkHolder holder : manager.middleearth$getChunkHolders().values()) {
             WorldChunk chunk = holder.getWorldChunk();
             if (chunk == null) continue;
@@ -42,8 +56,5 @@ public final class ChunkStats {
                 else bytes[k] += 4096L * bits / 8;
             }
         }
-        LOG.info("{}: ticked {} chunks ({} sections, {} uniform, {} MB blocks); view-only {} chunks ({} sections, {} uniform, {} MB blocks)",
-                world.getRegistryKey().getValue(), chunks[0], sections[0], uniform[0], bytes[0] >> 20,
-                chunks[1], sections[1], uniform[1], bytes[1] >> 20);
     }
 }

@@ -1,13 +1,10 @@
 package net.sevenstars.middleearth.mixin.perf;
 
-import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.world.ServerChunkLoadingManager;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.collection.BoundedRegionArray;
 import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.World;
 import net.minecraft.world.chunk.AbstractChunkHolder;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkGenerationContext;
@@ -36,7 +33,6 @@ import java.util.function.BooleanSupplier;
  */
 @Mixin(ServerChunkLoadingManager.class)
 public abstract class ParallelGenerationMixin {
-    @Unique private static final RegistryKey<World> MIDDLEEARTH$ME_WORLD = RegistryKey.of(net.minecraft.registry.RegistryKeys.WORLD, Identifier.of("middle-earth", "middle_earth"));
     @Unique private static final Set<ChunkStatus> MIDDLEEARTH$PARALLEL = Set.of(ChunkStatus.STRUCTURE_STARTS, ChunkStatus.BIOMES, ChunkStatus.NOISE, ChunkStatus.STRUCTURE_REFERENCES,
             ChunkStatus.SURFACE, ChunkStatus.CARVERS, ChunkStatus.FEATURES, ChunkStatus.SPAWN);
 
@@ -54,11 +50,11 @@ public abstract class ParallelGenerationMixin {
     @Inject(method = "generate", at = @At("HEAD"), cancellable = true)
     private void middleearth$generateInParallel(AbstractChunkHolder holder, ChunkGenerationStep step, BoundedRegionArray<AbstractChunkHolder> chunks,
                                                 CallbackInfoReturnable<CompletableFuture<Chunk>> cir) {
-        if (!MIDDLEEARTH$PARALLEL.contains(step.targetStatus()) || world.getRegistryKey() != MIDDLEEARTH$ME_WORLD) return;
+        if (!MIDDLEEARTH$PARALLEL.contains(step.targetStatus()) || world.getRegistryKey() != net.sevenstars.middleearth.features.generation.dimension.DimensionRegistryME.ME_WORLD_KEY) return;
         ChunkPos pos = holder.getPos();
         Chunk chunk = chunks.get(pos.x, pos.z).getUncheckedOrNull(step.targetStatus().getPrevious());
         if (chunk == null) return; // vanilla reports the missing parent
-        if (middleearth$traffic == null) middleearth$traffic = new GenTraffic(Util.getMainWorkerExecutor());
+        if (middleearth$traffic == null) middleearth$traffic = new GenTraffic(Util.getMainWorkerExecutor(), chunksBeingSavedCount::get, MIDDLEEARTH$SAVE_LIMIT);
         int radius = Math.max(0, step.blockStateWriteRadius());
         CompletableFuture<Chunk> result = middleearth$traffic.submit(step.targetStatus().getIndex(), pos.x, pos.z, radius,
                 () -> step.run(generationContext, chunks, chunk));

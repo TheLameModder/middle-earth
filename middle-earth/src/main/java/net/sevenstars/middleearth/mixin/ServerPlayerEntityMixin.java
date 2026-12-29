@@ -148,7 +148,8 @@ public class ServerPlayerEntityMixin extends PlayerEntity {
         long currentTick = getEntityWorld().getTime();
         if(currentTick % 5 == 0){
             if(getEntityWorld() == null) return;
-            PlayerData data = StateSaverAndLoader.getPlayerState(getEntityWorld().getPlayerByUuid(getUuid()));
+            PlayerEntity self = getEntityWorld().getPlayerByUuid(getUuid());
+            PlayerData data = StateSaverAndLoader.findPlayerState(self);
             if(data == null) return;
 
             int currentLightLevel = getEntityWorld().getLightLevel(getBlockPos());
@@ -157,6 +158,7 @@ public class ServerPlayerEntityMixin extends PlayerEntity {
 
             if(delversFearStrenght > 0.0 && currentLightLevel < 3 && !getEntityWorld().isSkyVisible(getBlockPos())) {
                 data.addToDelversFearCountInSeconds();
+                StateSaverAndLoader.markChanged(self);
 
                 if(data.getDelversFearCountInSeconds() > delversFearStrenght){
                     addStatusEffect(new StatusEffectInstance(StatusEffectRegistryME.ENSHROUDED, -1));
@@ -170,7 +172,8 @@ public class ServerPlayerEntityMixin extends PlayerEntity {
                     setStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS, 40), this);
 
                 }
-                data.resetDelversFearCount();
+                if(data.resetDelversFearCount())
+                    StateSaverAndLoader.markChanged(self);
             }
         }
     }

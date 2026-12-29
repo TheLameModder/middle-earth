@@ -28,7 +28,17 @@ public class KegItem extends BlockItem {
         String key = "tooltip." + MiddleEarth.MOD_ID + ".keg.";
         // no clock here: an aging keg is named as its wine will be once aged, a fermenting one as it stands
         Text drink = contents.name().<Text>map(Text::literal).orElseGet(() -> contents.drink(contents.aging() ? contents.agingSince() + (long) Dorwinion.sparklingDays() * KegContents.DAY : 0).drinkName());
-        tooltip.accept(Text.translatable(key + (contents.aging() ? "aging" : "fermenting"), drink, contents.servings()).formatted(Formatting.GOLD));
+        String state = !contents.aging() ? "fermenting" : ages(context, contents.brew()) ? "aging" : "ready";
+        tooltip.accept(Text.translatable(key + state, drink, contents.servings()).formatted(Formatting.GOLD));
         contents.artisan().ifPresent(a -> tooltip.accept(Text.translatable("tooltip." + MiddleEarth.MOD_ID + ".brew.artisan", a).formatted(Formatting.GRAY)));
+    }
+
+    // clear spirits are drunk young: once fermented they are ready, not aging
+    private static boolean ages(TooltipContext context, Identifier brew) {
+        var lookup = context.getRegistryLookup();
+        if (lookup == null) return true;
+        return lookup.getOptional(net.sevenstars.middleearth.registries.DynamicRegistriesME.BREW)
+            .flatMap(brews -> brews.getOptional(net.minecraft.registry.RegistryKey.of(net.sevenstars.middleearth.registries.DynamicRegistriesME.BREW, brew)))
+            .map(entry -> entry.value().ages()).orElse(true);
     }
 }

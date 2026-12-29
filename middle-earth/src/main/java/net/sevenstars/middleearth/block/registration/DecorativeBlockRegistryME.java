@@ -22,6 +22,7 @@ import net.sevenstars.middleearth.features.inscription.block.InscriptionTableblo
 import net.sevenstars.middleearth.features.cooking.block.plate.PlateBlock;
 import net.sevenstars.middleearth.block.special.pots.AmphoraBlock;
 import net.sevenstars.middleearth.block.special.pots.FatPotBlock;
+import net.sevenstars.middleearth.block.special.pots.MendedPotBlock;
 import net.sevenstars.middleearth.block.special.pots.JarBlock;
 import net.sevenstars.middleearth.block.special.pots.JugBlock;
 import net.sevenstars.middleearth.features.storage.block.reinforcedChest.ReinforcedChestBlock;
@@ -55,6 +56,7 @@ import java.util.List;
 import net.sevenstars.middleearth.block.special.beamlamp.BeamLampBlock;
 import net.sevenstars.middleearth.block.special.beamlamp.BeamLampKind;
 import net.sevenstars.middleearth.block.special.beamlight.BeamLightBlock;
+import net.sevenstars.middleearth.block.special.lapidarytable.GemStudyBenchBlock;
 import net.sevenstars.middleearth.block.special.lapidarytable.LapidaryTableBlock;
 import net.sevenstars.middleearth.block.special.refinery.RefineryHearthBlock;
 import net.sevenstars.middleearth.block.special.refinery.RefineryPartBlock;
@@ -105,10 +107,14 @@ public class DecorativeBlockRegistryME {
             LapidaryTableBlock::new,
             AbstractBlock.Settings.create().mapColor(MapColor.OAK_TAN)
                     .instrument(NoteBlockInstrument.BASS).strength(2.5F)
-                    .sounds(BlockSoundGroup.WOOD).nonOpaque().dynamicBounds()
-                    // the study half's candle is always lit: a mild glow
-                    .luminance(state -> state.get(LapidaryTableBlock.PART)
-                            == LapidaryTableBlock.Part.STUDY ? 5 : 0));
+                    .sounds(BlockSoundGroup.WOOD).nonOpaque());
+    public static final Block GEM_STUDY_BENCH = registerBlock("gem_study_bench",
+            GemStudyBenchBlock::new,
+            AbstractBlock.Settings.create().mapColor(MapColor.OAK_TAN)
+                    .instrument(NoteBlockInstrument.BASS).strength(2.5F)
+                    .sounds(BlockSoundGroup.WOOD).nonOpaque()
+                    // its candle is always lit: a mild glow
+                    .luminance(state -> 5));
 
     public static final Block STRUCTURE_MANAGER = registerBlock("structure_manager",
             StructureManagerBlock::new, AbstractBlock.Settings.copy(Blocks.OAK_PLANKS).nonOpaque());
@@ -185,15 +191,6 @@ public class DecorativeBlockRegistryME {
             StatueBlock::new, AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque().requiresTool());
     // the galonn statue in white marble, for First Age elven ruins
     public static final Block NOLDORIN_STATUE = registerBlock("noldorin_statue",
-            StatueBlock::new, AbstractBlock.Settings.copy(Blocks.CALCITE).nonOpaque().requiresTool());
-    // weathered versions for the ruins: aged, cracked, mossy, and broken with its head on the ground
-    public static final Block NOLDORIN_STATUE_AGED = registerBlock("noldorin_statue_aged",
-            StatueBlock::new, AbstractBlock.Settings.copy(Blocks.CALCITE).nonOpaque().requiresTool());
-    public static final Block NOLDORIN_STATUE_CRACKED = registerBlock("noldorin_statue_cracked",
-            StatueBlock::new, AbstractBlock.Settings.copy(Blocks.CALCITE).nonOpaque().requiresTool());
-    public static final Block NOLDORIN_STATUE_MOSSY = registerBlock("noldorin_statue_mossy",
-            StatueBlock::new, AbstractBlock.Settings.copy(Blocks.CALCITE).nonOpaque().requiresTool());
-    public static final Block NOLDORIN_STATUE_RUINED = registerBlock("noldorin_statue_ruined",
             StatueBlock::new, AbstractBlock.Settings.copy(Blocks.CALCITE).nonOpaque().requiresTool());
     public static final Block KHAGALABAN_STATUE = registerBlock("khagalaban_statue",
             StatueBlock::new, AbstractBlock.Settings.copy(Blocks.STONE).nonOpaque().requiresTool());
@@ -532,6 +529,14 @@ public class DecorativeBlockRegistryME {
             (settings) -> new FlowerPotBlock(NatureBlockRegistryME.WILLOW_SAPLING, settings),  AbstractBlock.Settings.create().breakInstantly().nonOpaque().pistonBehavior(PistonBehavior.DESTROY));
     public static final Block POTTED_UMBRELLA_THORN_SAPLING = registerBlock("potted_umbrella_thorn_sapling",
             (settings) -> new FlowerPotBlock(NatureBlockRegistryME.UMBRELLA_THORN_SAPLING, settings),  AbstractBlock.Settings.create().breakInstantly().nonOpaque().pistonBehavior(PistonBehavior.DESTROY));
+    public static final Block POTTED_JUNIPER_SAPLING = registerBlock("potted_juniper_sapling",
+            (settings) -> new FlowerPotBlock(NatureBlockRegistryME.JUNIPER_SAPLING, settings),  AbstractBlock.Settings.create().breakInstantly().nonOpaque().pistonBehavior(PistonBehavior.DESTROY));
+    public static final Block POTTED_MYRTLE_SAPLING = registerBlock("potted_myrtle_sapling",
+            (settings) -> new FlowerPotBlock(NatureBlockRegistryME.MYRTLE_SAPLING, settings),  AbstractBlock.Settings.create().breakInstantly().nonOpaque().pistonBehavior(PistonBehavior.DESTROY));
+    public static final Block POTTED_CYPRESS_SAPLING = registerBlock("potted_cypress_sapling",
+            (settings) -> new FlowerPotBlock(NatureBlockRegistryME.CYPRESS_SAPLING, settings),  AbstractBlock.Settings.create().breakInstantly().nonOpaque().pistonBehavior(PistonBehavior.DESTROY));
+    public static final Block POTTED_TAMARISK_SAPLING = registerBlock("potted_tamarisk_sapling",
+            (settings) -> new FlowerPotBlock(NatureBlockRegistryME.TAMARISK_SAPLING, settings),  AbstractBlock.Settings.create().breakInstantly().nonOpaque().pistonBehavior(PistonBehavior.DESTROY));
 
     public static final Block POTTED_GREEN_SHRUB = registerBlock("potted_green_shrub",
             (settings) -> new FlowerPotBlock(NatureBlockRegistryME.GREEN_SHRUB, settings),  AbstractBlock.Settings.create().breakInstantly().nonOpaque().pistonBehavior(PistonBehavior.DESTROY));
@@ -594,8 +599,10 @@ public class DecorativeBlockRegistryME {
             AmphoraBlock::new, AbstractBlock.Settings.copy(Blocks.DECORATED_POT).nonOpaque());
     public static final Block GRAY_VASE = registerBlockWithItem("gray_vase",
             AmphoraBlock::new, AbstractBlock.Settings.copy(Blocks.DECORATED_POT).nonOpaque());
+    // can also be mended from Dwarven shards, when it shows its mend lines
     public static final Block DWARVEN_VASE = registerBlockWithItem("dwarven_vase",
-            AmphoraBlock::new, AbstractBlock.Settings.copy(Blocks.DECORATED_POT).nonOpaque());
+            settings -> new MendedPotBlock(settings, Block.createCuboidShape(5, 0, 5, 11, 16, 11)),
+            AbstractBlock.Settings.copy(Blocks.DECORATED_POT).nonOpaque());
 
     public static final Block BROWN_JAR = registerBlockWithItem("brown_jar",
             JarBlock::new, AbstractBlock.Settings.copy(Blocks.DECORATED_POT).nonOpaque());

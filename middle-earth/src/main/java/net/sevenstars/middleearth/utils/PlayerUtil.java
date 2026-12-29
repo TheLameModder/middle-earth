@@ -57,7 +57,7 @@ public class PlayerUtil {
     }
 
     public static boolean isOfRace(@NotNull PlayerEntity entity, @NotNull RaceType type){
-        PlayerData data = StateSaverAndLoader.getPlayerState(entity);
+        PlayerData data = StateSaverAndLoader.findPlayerState(entity);
         if(data != null && data.getRace() != null){
             Race race = RaceLookup.getRace(entity.getEntityWorld(), data.getRace());
             if(race != null){
@@ -69,7 +69,7 @@ public class PlayerUtil {
     }
 
     public static boolean isOfRace(@NotNull PlayerEntity entity, @NotNull List<RaceType> types){
-        PlayerData data = StateSaverAndLoader.getPlayerState(entity);
+        PlayerData data = StateSaverAndLoader.findPlayerState(entity);
         if(data != null && data.getRace() != null){
             Race race = RaceLookup.getRace(entity.getEntityWorld(), data.getRace());
             if(race != null){
@@ -81,7 +81,7 @@ public class PlayerUtil {
     }
 
     public static Faction fetchFaction(@NotNull PlayerEntity entity){
-        PlayerData data = StateSaverAndLoader.getPlayerState(entity);
+        PlayerData data = StateSaverAndLoader.findPlayerState(entity);
         if(data != null && data.getFaction() != null){
             try {
                 return FactionLookup.getFactionById(entity.getEntityWorld(), data.getFaction());
@@ -92,7 +92,7 @@ public class PlayerUtil {
         return null;
     }
     public static SpawnData fetchSpawn(@NotNull PlayerEntity entity){
-        PlayerData data = StateSaverAndLoader.getPlayerState(entity);
+        PlayerData data = StateSaverAndLoader.findPlayerState(entity);
         if(data != null && data.getFaction() != null && data.getSpawn() != null){
             try {
                 Faction faction = FactionLookup.getFactionById(entity.getEntityWorld(), data.getFaction());

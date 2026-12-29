@@ -396,6 +396,7 @@ public class HelpingGenerator {
 
     public static void furnitureBlocks(BlockRecordTypes.WoodFurnitureBlocks set, Block base) {
         BlockRecordTypes.WoodFurnitureBlocks.getAllBlocks(set).forEach(block -> addBlocksToLists(block, base, null, MiningTool.AXE));
+        WoodenVariants.tables.add(set.table());
     }
 
     public static void woodRedstoneBlocks(BlockRecordTypes.WoodRedstoneBlocks set, Block base) {

@@ -3,6 +3,7 @@ package net.sevenstars.middleearth.features.generation.biomes.surface;
 import net.sevenstars.middleearth.features.generation.worldfeatures.boulder.BoulderPlacedFeatureRegistryME;
 import net.sevenstars.middleearth.features.generation.worldfeatures.misc.MiscPlacedFeatureRegistryME;
 import net.sevenstars.middleearth.features.generation.worldfeatures.ores.OrePlacedFeatureRegistryME;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.OpenSpruces;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.TreePlacedFeatureRegistryME;
 import net.sevenstars.middleearth.features.generation.worldfeatures.vegetation.VegetationPlacedFeatureRegistryME;
 import net.minecraft.registry.RegistryKey;
@@ -405,6 +406,17 @@ public class BiomeFeaturesME {
         vegetation.add(TreePlacedFeatureRegistryME.ABUNDANT_SCORCHED_TREE_PLACED_TREE_KEY);
     }
 
+    // small spruces in little groups, for open ground away from forest (see OpenSpruces)
+    public static void addOpenSpruceGroups(List<RegistryKey<PlacedFeature>> vegetation) {
+        vegetation.add(OpenSpruces.COMMON_OPEN_SPRUCE_GROUP);
+    }
+    public static void addScarceOpenSpruceGroups(List<RegistryKey<PlacedFeature>> vegetation) {
+        vegetation.add(OpenSpruces.SCARCE_OPEN_SPRUCE_GROUP);
+    }
+    public static void addRareOpenSpruceGroups(List<RegistryKey<PlacedFeature>> vegetation) {
+        vegetation.add(OpenSpruces.RARE_OPEN_SPRUCE_GROUP);
+    }
+
     public static void addAbundantSpruceTrees(List<RegistryKey<PlacedFeature>> vegetation) {
         vegetation.add(TreePlacedFeatureRegistryME.FOOTHILLS_SPRUCE_PLACED_TREE_KEY);
     }
@@ -430,9 +442,6 @@ public class BiomeFeaturesME {
         vegetation.add(TreePlacedFeatureRegistryME.SPRUCE_BUSH_PLACED_TREE_KEY);
     }
     public static void addVeryRareSpruceTrees(List<RegistryKey<PlacedFeature>> vegetation) {
-        vegetation.add(TreePlacedFeatureRegistryME.VERY_RARE_SPRUCE_PLACED_TREE_KEY);
-    }
-    public static void addExtremelyRareSpruceTrees(List<RegistryKey<PlacedFeature>> vegetation) {
         vegetation.add(TreePlacedFeatureRegistryME.VERY_RARE_SPRUCE_PLACED_TREE_KEY);
     }
 

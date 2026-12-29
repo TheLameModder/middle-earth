@@ -6,6 +6,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.world.World;
+import net.sevenstars.middleearth.features.meals.MealShare;
 import net.sevenstars.middleearth.registries.DynamicRegistriesME;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,7 +27,7 @@ public record SpitRoast(Item input, ItemStack portion, int portions, int time, j
     ).apply(instance, SpitRoast::new));
 
     public static @Nullable SpitRoast of(World world, ItemStack stack) {
-        if (stack.isEmpty()) return null;
+        if (stack.isEmpty() || MealShare.partEaten(stack)) return null;
         for (SpitRoast roast : world.getRegistryManager().getOrThrow(DynamicRegistriesME.SPIT_ROAST)) {
             if (stack.isOf(roast.input())) return roast;
         }

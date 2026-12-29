@@ -22,8 +22,7 @@ public abstract class RiverFlowMixin {
         if (!state.isIn(FluidTags.WATER) || RiverFlow.SKIP.get()) return;
         boolean middleEarth = view instanceof World world ? world.getRegistryKey() == DimensionRegistryME.ME_WORLD_KEY : RiverFlow.clientInMiddleEarth;
         if (!middleEarth) return;
-        float[] flow = RiverFlow.at(pos.getX(), pos.getZ());
-        if (flow == null) return;
-        cir.setReturnValue(cir.getReturnValue().add(flow[0], 0, flow[1]));
+        Vec3d velocity = cir.getReturnValue(), flowing = RiverFlow.withFlow(velocity, pos.getX(), pos.getZ());
+        if (flowing != velocity) cir.setReturnValue(flowing);
     }
 }

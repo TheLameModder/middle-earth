@@ -100,11 +100,11 @@ public final class PotClicks {
             done(world, holder, SoundEvents.ITEM_BOTTLE_FILL);
             return true;
         }
-        if (!CookPot.accepts(main)) return false;
+        if (!CookPot.accepts(main, world)) return false;
         if (!pot.dish().isEmpty()) return message(world, player, "serve_first");
         if (pot.ingredients().size() >= CookPot.MAX_INGREDIENTS) return message(world, player, "full");
         if (client) return true;
-        pot.addIngredients(main, player.isSneaking(), player.isCreative());
+        pot.addIngredients(main, world, player.isSneaking(), player.isCreative());
         ItemStack left = pot.takeLeftovers();
         if (!left.isEmpty()) player.getInventory().offerOrDrop(left);
         done(world, holder, SoundEvents.ENTITY_GENERIC_SPLASH);

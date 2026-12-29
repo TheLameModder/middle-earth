@@ -142,16 +142,16 @@ class TableActivity extends RoutineActivity {
     private void converse(Random random) {
         NpcRoutine other = companion.getDayRoutine();
         if(!other.isInCompany()) {
-            if(random.nextInt(COMPANION_RECHECK_ONE_IN) == 0)
+            if(routine.cue(random, COMPANION_RECHECK_ONE_IN))
                 companion = null;
             return;
         }
         if(npc.getTalk() != NpcEntity.Talk.NONE)
             return;
         if(companion.getTalk().isSpoken()) {
-            if(random.nextInt(NOD_ONE_IN) == 0)
+            if(routine.cue(random, NOD_ONE_IN))
                 npc.talk(NpcEntity.Talk.NOD, NOD_TIME);
-        } else if(random.nextInt(SPEAK_ONE_IN) == 0) {
+        } else if(routine.cue(random, SPEAK_ONE_IN)) {
             npc.talk(NpcEntity.Talk.SPOKEN.get(random.nextInt(NpcEntity.Talk.SPOKEN.size())), SPEAK_TIME + random.nextInt(SPEAK_TIME_VARIATION));
             other.turnTo(npc);
         }

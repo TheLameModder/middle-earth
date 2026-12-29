@@ -8,12 +8,13 @@ import net.minecraft.registry.tag.BlockTags;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.parts.TreeParts;
 
 /**
- * Leaf, tree-wood and natural-ground answers kept on each block state. Scanners that walk whole chunks (the far-view
- * tree cache) asked the tag sets for every block, which was most of their time. Worked out once per state and again
- * after tags reload.
+ * Leaf, tree-wood, natural-ground and climbable answers kept on each block state. Scanners that walk whole chunks (the
+ * far-view tree cache) asked the tag sets for every block, which was most of their time, and every living entity in a
+ * crowd asks whether each neighbour stands in something climbable, once per neighbour per tick. Worked out once per
+ * state and again after tags reload.
  */
 public final class StateFlags {
-    public static final int LEAF = 1, TREE_WOOD = 2, NATURAL = 4;
+    public static final int LEAF = 1, TREE_WOOD = 2, NATURAL = 4, CLIMBABLE = 8;
     private static final int KNOWN = 1 << 7;
     private static volatile int epoch = 1;
 
@@ -41,6 +42,11 @@ public final class StateFlags {
         return (flags(s) & NATURAL) != 0;
     }
 
+    /** The same answer as s.isIn(BlockTags.CLIMBABLE). */
+    public static boolean isClimbable(BlockState s) {
+        return (flags(s) & CLIMBABLE) != 0;
+    }
+
     public static int flags(BlockState s) {
         Holder h = (Holder) s;
         int stored = h.middleearth$stateFlags(), e = epoch;
@@ -51,6 +57,7 @@ public final class StateFlags {
         if (s.isIn(BlockTags.DIRT) || s.isIn(BlockTags.SAND) || s.isIn(BlockTags.BASE_STONE_OVERWORLD) || s.isIn(BlockTags.SNOW)
                 || s.isIn(BlockTags.ICE) || s.isIn(BlockTags.TERRACOTTA) || s.isOf(Blocks.GRAVEL) || s.isOf(Blocks.CLAY) || s.isOf(Blocks.MOSS_BLOCK))
             f |= NATURAL;
+        if (s.isIn(BlockTags.CLIMBABLE)) f |= CLIMBABLE;
         h.middleearth$setStateFlags(e << 8 | KNOWN | f);
         return f;
     }

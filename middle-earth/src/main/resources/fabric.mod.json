@@ -25,6 +25,7 @@
     "main": [
       "net.sevenstars.middleearth.MiddleEarth",
       "net.sevenstars.middleearth.features.generation.gen.structure.StructureFit",
+      "net.sevenstars.middleearth.features.recipeunlocks.RecipeUnlocks",
       "net.sevenstars.middleearth.features.generation.gen.structure.StructureGround",
       "net.sevenstars.middleearth.common.weather.WeatherSetup"
     ],
@@ -53,7 +54,9 @@
     "middle-earth-ruins.mixins.json",
     "middle-earth-carving.mixins.json",
     "middle-earth-climate.mixins.json",
-    "middle-earth-coldsave.mixins.json"
+    "middle-earth-coldsave.mixins.json",
+    "middle-earth-profile.mixins.json",
+    "middle-earth-meals.mixins.json"
   ],
 
   "accessWidener" : "middle-earth.accesswidener",

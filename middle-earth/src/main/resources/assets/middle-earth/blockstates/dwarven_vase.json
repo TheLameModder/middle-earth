@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=east": {
+    "facing=north,mended=false": {
+      "model": "middle-earth:block/dwarven_vase"
+    },
+    "facing=north,mended=true": {
+      "model": "middle-earth:block/mended_dwarven_vase"
+    },
+    "facing=east,mended=false": {
       "model": "middle-earth:block/dwarven_vase",
       "y": 90
     },
-    "facing=north": {
-      "model": "middle-earth:block/dwarven_vase"
+    "facing=east,mended=true": {
+      "model": "middle-earth:block/mended_dwarven_vase",
+      "y": 90
     },
-    "facing=south": {
+    "facing=south,mended=false": {
       "model": "middle-earth:block/dwarven_vase",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,mended=true": {
+      "model": "middle-earth:block/mended_dwarven_vase",
+      "y": 180
+    },
+    "facing=west,mended=false": {
       "model": "middle-earth:block/dwarven_vase",
+      "y": 270
+    },
+    "facing=west,mended=true": {
+      "model": "middle-earth:block/mended_dwarven_vase",
       "y": 270
     }
   }

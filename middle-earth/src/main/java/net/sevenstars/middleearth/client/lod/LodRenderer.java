@@ -1,6 +1,7 @@
 package net.sevenstars.middleearth.client.lod;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
@@ -12,6 +13,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.MappableRingBuffer;
@@ -22,14 +24,18 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.sevenstars.middleearth.MiddleEarth;
+import net.sevenstars.middleearth.client.render.FrameStats;
 import net.sevenstars.middleearth.features.generation.dimension.DimensionRegistryME;
+import net.sevenstars.middleearth.features.water.client.WaterLook;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import net.sevenstars.middleearth.features.generation.chunkgen.map.MiddleEarthHeightMap;
 import net.minecraft.client.texture.NativeImage;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import net.minecraft.client.render.chunk.ChunkBuilder;
 import net.minecraft.client.render.chunk.ChunkRenderData;
 import net.minecraft.util.math.ChunkSectionPos;
@@ -44,13 +50,10 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -58,8 +61,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Long views: far terrain drawn from the map's own height function in nested rings of tiles, each ring twice as
- * coarse as the one inside it, between the sky and the world. It draws with its own far projection into a cleared
- * depth buffer, then clears depth again so the real world always lands on top. Singleplayer only for now.
+ * coarse as the one inside it, between the sky and the world. It draws with its own far projection into its own depth
+ * buffer, so the real world's depth is never touched. The tiles are settled at the start of the frame; the land is
+ * drawn after the world's opaque terrain, where a depth mask marks every pixel that terrain covers, so far-view
+ * fragments are only shaded where sky would show. Pixels the terrain covers took its colour whole either way, and the
+ * terrain's edge band dissolves by discarding, which leaves those pixels open, so the frame comes out the same as
+ * drawing the far land first. Singleplayer only for now.
  * -Dmiddleearth.lod=false turns it off, -Dmiddleearth.lodRange sets the reach in blocks (default 24000, about Erebor to the Misty Mountains).
  * It stays off beside Distant Horizons or Voxy, and steps aside while a shader pack draws the world.
  */
@@ -98,14 +105,30 @@ public final class LodRenderer {
             .withVertexFormat(VertexFormats.POSITION_COLOR_LIGHT, VertexFormat.DrawMode.QUADS)
             .build();
 
+    // marks the pixels the near world's opaque terrain already covers in the far land's own depth (me_lod_mask.fsh)
+    public static final RenderPipeline DEPTH_MASK = RenderPipeline.builder()
+            .withLocation(Identifier.of(MiddleEarth.MOD_ID, "pipeline/me_lod_mask"))
+            .withVertexShader(Identifier.of(MiddleEarth.MOD_ID, "core/me_hiz"))
+            .withFragmentShader(Identifier.of(MiddleEarth.MOD_ID, "core/me_lod_mask"))
+            .withSampler("DepthSampler")
+            .withColorWrite(false)
+            .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+            .withDepthWrite(true)
+            .withCull(false)
+            .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
+            .build();
+    // the far view draws first among the listeners after opaque terrain, where it stood before them when it drew ahead
+    // of the terrain
+    private static final Identifier DRAW_PHASE = Identifier.of(MiddleEarth.MOD_ID, "far_view");
+
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("ME long views");
     private static final Matrix4f VIEW = new Matrix4f();
     private static final Matrix4f PROJECTION = new Matrix4f();
     private static final Vector4f FOG = new Vector4f(0.75f, 0.83f, 0.95f, 1);
     private static boolean registered;
 
-    private static final Map<Long, Tile> tiles = new HashMap<>();
-    private static final Set<Long> pending = new HashSet<>();
+    private static final Long2ObjectOpenHashMap<Tile> tiles = new Long2ObjectOpenHashMap<>();
+    private static final LongOpenHashSet pending = new LongOpenHashSet();
     private static final ConcurrentLinkedQueue<Built> ready = new ConcurrentLinkedQueue<>();
     private static final AtomicInteger inFlight = new AtomicInteger();
     private static ExecutorService workers;
@@ -113,9 +136,20 @@ public final class LodRenderer {
     private static GpuTexture depth;
     private static GpuTextureView depthView;
     private static final Matrix4f INV_VIEW_PROJ = new Matrix4f();
-    private static boolean drewThisFrame;
-    private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<float[]> coverCache = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+    // drewThisFrame: the frame's far land is set up (the terrain's edge band reads it); renderedThisFrame: it is drawn
+    private static boolean drewThisFrame, renderedThisFrame;
+    // what the start of the frame settles for the draw after the opaque terrain; cleared once that draw has run
+    private static boolean drawPending;
+    // whether the far land still draws after the opaque terrain, or first, as it falls back to when that point never runs
+    private static final LateDraw LATE = new LateDraw();
+    private static GpuTextureView pendingTreeAtlas, pendingLeaf;
+    private static GpuBuffer pendingHorizonSun, pendingFadeBuffer;
+    private static GpuBufferSlice[] pendingFadeSlots;
+    private static int pendingMaxQuads;
+    private static final Long2ObjectOpenHashMap<float[]> coverCache = new Long2ObjectOpenHashMap<>();
     private static float realReach;
+    // the outer reach of the block-column rings: me_lod.fsh starts its one-block contour stairs there
+    private static float steppedReach;
     private static volatile float fadeOuter;   // the real chunks thin out to nothing at this horizontal distance (0: off)
     static final float FADE_BAND = 64;
     // which chunks around the camera the world has actually drawn this moment; the far land stays under the outer ring
@@ -136,14 +170,30 @@ public final class LodRenderer {
     private static MappableRingBuffer fadeUbo;
     private static int fadeStride;
     private static final int FADE_BYTES = 48;   // MeFade: Fade, Quad, Rect
-    // quad: per-quarter dissolve thresholds for a coarse stand-in (null: the whole tile uses threshold)
-    private record Draw(Tile tile, float threshold, float outgoing, float[] quad) {
-        Draw(Tile tile, float threshold, float outgoing) {
-            this(tile, threshold, outgoing, null);
-        }
-    }
-    private static final java.util.Map<Tile, Double> leaving = new java.util.HashMap<>();
-    private static java.util.Set<Tile> lastDrawn = new java.util.HashSet<>();
+    // the frame's draws as parallel arrays, reused every frame: tile, dissolve threshold, outgoing flag, and quad, the
+    // per-quarter dissolve thresholds for a coarse stand-in (null: the whole tile uses threshold)
+    private static Tile[] drawTile = new Tile[256];
+    private static float[] drawThreshold = new float[256], drawOutgoing = new float[256];
+    private static float[][] drawQuad = new float[256][];
+    private static int drawCount;
+    // tiles dissolving out (each keeps the time it started in Tile.leftAt), and the tiles drawn this frame and last;
+    // the two drawn sets swap every frame instead of being made anew
+    private static final ArrayList<Tile> leaving = new ArrayList<>();
+    private static ReferenceOpenHashSet<Tile> lastDrawn = new ReferenceOpenHashSet<>();
+    private static ReferenceOpenHashSet<Tile> drawnNow = new ReferenceOpenHashSet<>();
+    private static final ArrayList<Tile> visible = new ArrayList<>();
+    private static final ArrayList<long[]> missing = new ArrayList<>();
+    private static final ReferenceOpenHashSet<Tile> covered = new ReferenceOpenHashSet<>();
+    private static final ReferenceOpenHashSet<Tile> incoming = new ReferenceOpenHashSet<>();
+    // quadCover's answers, one float[4] each, handed out from a pool reset every frame
+    private static final ArrayList<float[]> coverPool = new ArrayList<>();
+    private static int coverUsed;
+    // MeFade slices per ring buffer and draw slot, made once: the ring hands back the same few buffers in turn
+    private static final GpuBuffer[] fadeSliceOwner = new GpuBuffer[4];
+    private static final GpuBufferSlice[][] fadeSlices = new GpuBufferSlice[4][];
+    private static final Matrix4f FAR_VIEW_PROJ = new Matrix4f();
+    // the time-based keep sweep only needs to run now and then: tiles stay KEEP_FRAMES unused before they go
+    private static final int KEEP_SWEEP_EVERY = 64;
     private static final int[] boundX0 = new int[12], boundZ0 = new int[12], boundX1 = new int[12], boundZ1 = new int[12];
     private static ClientWorld lastWorld;
     private static int idleFrames;
@@ -167,6 +217,12 @@ public final class LodRenderer {
         final int x0, z0, size;
         long lastUsed;
         double shownAt = -1;
+        // when it started dissolving out, or NaN while it isn't (LodRenderer.leaving holds those that are)
+        double leftAt = Double.NaN;
+
+        boolean isLeaving() {
+            return !Double.isNaN(leftAt);
+        }
 
         float alpha(double now) {
             return shownAt < 0 ? 0 : (float) Math.min(1, (now - shownAt) / FADE_SECONDS);
@@ -212,14 +268,12 @@ public final class LodRenderer {
         PROJECTION.set(projection);
         if (!registered && ENABLED) {
             registered = true;
-            WorldRenderEvents.START_MAIN.register(context -> {
-                net.sevenstars.middleearth.client.settings.PassTimer.begin("far view");
-                try {
-                    draw();
-                } finally {
-                    net.sevenstars.middleearth.client.settings.PassTimer.end("far view");
-                }
-            });
+            // the tiles, fades and buffers are settled before the world draws (the terrain reads this frame's edge band);
+            // the far land itself is drawn after the opaque terrain, behind a mask of what that terrain covers, so
+            // only pixels still showing sky are shaded
+            WorldRenderEvents.START_MAIN.register(context -> timed(LodRenderer::prepare));
+            WorldRenderEvents.BEFORE_ENTITIES.addPhaseOrdering(DRAW_PHASE, Event.DEFAULT_PHASE);
+            WorldRenderEvents.BEFORE_ENTITIES.register(DRAW_PHASE, context -> timed(LodRenderer::render));
             LodTreeCache.register();
             // leaving a world frees the far land at once instead of holding it until the next world draws
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
@@ -230,9 +284,25 @@ public final class LodRenderer {
         }
     }
 
-    /** The far land's depth this frame and the matrix that turns it back into camera-relative positions, or null. */
+    // both halves of the far view count as one pass on the timers
+    private static void timed(Runnable step) {
+        net.sevenstars.middleearth.client.settings.PassTimer.begin("far view");
+        long span = FrameStats.spanStart();
+        try {
+            step.run();
+        } finally {
+            FrameStats.spanEnd(span);
+            net.sevenstars.middleearth.client.settings.PassTimer.end("far view");
+        }
+    }
+
+    /**
+     * The far land's depth this frame and the matrix that turns it back into camera-relative positions, or null.
+     * Where the near world's opaque terrain covers a pixel the depth holds the mask's nearest value instead; readers
+     * take the near world's own depth there.
+     */
     public static GpuTextureView depthThisFrame() {
-        return drewThisFrame ? depthView : null;
+        return drewThisFrame && renderedThisFrame ? depthView : null;
     }
 
     public static Matrix4f inverseViewProjection() {
@@ -269,8 +339,16 @@ public final class LodRenderer {
 
 
     private static int lastTreeSettings = -1;
+    private static int lastFarDetail = -1;
 
-    private static void draw() {
+    private static void prepare() {
+        // the draw after the opaque terrain missed several frames running (a renderer that replaces the world's passes
+        // skips that point): from now on the far land draws first again, unmasked, as it did before the mask existed
+        boolean wasLate = LATE.late();
+        if (!LATE.frameStart(drawPending) && wasLate)
+            LOG.warn("No draw point after the opaque terrain; the far view draws before the world instead");
+        renderedThisFrame = false;
+        drawPending = false;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.world != lastWorld) {
             clear();
@@ -284,6 +362,13 @@ public final class LodRenderer {
         if (treeSettings != lastTreeSettings) {
             if (lastTreeSettings >= 0) clear();
             lastTreeSettings = treeSettings;
+        }
+        // Far detail sets how many rings are stepped; tiles built under the old value are dropped by clear()
+        int farDetail = net.sevenstars.middleearth.client.settings.MeOptions.farViewDetail();
+        if (farDetail != lastFarDetail) {
+            LodTiles.farDetail(farDetail);
+            if (lastFarDetail >= 0) clear();
+            lastFarDetail = farDetail;
         }
         drewThisFrame = false;
         coverCache.clear();
@@ -299,8 +384,10 @@ public final class LodRenderer {
 
         uploadReady();
         rebuildStale();
-        List<Tile> visible = new ArrayList<>();
-        List<long[]> missing = new ArrayList<>();
+        visible.clear();
+        missing.clear();
+        drawCount = 0;
+        coverUsed = 0;
         // rings start at the edge of the real chunks and double outward: 1-block cells for the first 64 blocks past
         // it, 2-block for the next 128, then 4, 8 ... so detail falls away gradually from what the world itself draws
         // the world draws its sections within a sphere of the render distance, so high up the ground below falls out of
@@ -312,15 +399,15 @@ public final class LodRenderer {
         // well inside that the far land never shows (after a teleport the world loads in its own way); further out it
         // fills every chunk the world has not drawn, read from the world itself, so no sky shows at the seam
         realReach = Math.max(0, radius * 0.75f - 16);
+        steppedReach = radius + 64 * ((1 << LodTiles.steppedLevels()) - 1);
         // high up, lower ground nearby may already lie past the world's vertical reach: the disc shrinks away between
         // 0.4 and 0.5 of the view distance up and leaves it all to the mask
         realReach *= (float) Math.max(0, Math.min(1, (viewRadius * 0.5 - above) / (viewRadius * 0.1)));
         updateMask(client, cam, viewRadius);
         int fx0 = 0, fz0 = 0, fx1 = 0, fz1 = 0;
         double now = Util.getMeasuringTimeNano() / 1e9;
-        List<Draw> draws = new ArrayList<>();
-        java.util.Set<Tile> covered = new java.util.HashSet<>();
-        java.util.Set<Tile> incoming = new java.util.HashSet<>();
+        covered.clear();
+        incoming.clear();
         for (int level = 0; level < 12; level++) {
             int size = LodTiles.tileSize(level);
             int reach = radius + 64 * ((2 << level) - 1);
@@ -351,7 +438,7 @@ public final class LodRenderer {
                         }
                         held.lastUsed = frame;
                         visible.add(held);
-                        draws.add(new Draw(held, under, 1, quad));
+                        addDraw(held, under, 1, quad);
                         continue;
                     }
                     if (farthest(cam, x0, z0, size) < realReach) continue;
@@ -361,10 +448,13 @@ public final class LodRenderer {
                     if (tile != null) {
                         tile.lastUsed = frame;
                         visible.add(tile);
-                        Double left = leaving.remove(tile);
-                        double gone = left != null ? Math.min(1, (now - left) / FADE_SECONDS) : 1;
+                        double gone = 1;
+                        if (tile.isLeaving()) {
+                            gone = Math.min(1, (now - tile.leftAt) / FADE_SECONDS);
+                            stopLeaving(tile);
+                        }
                         if (tile.shownAt < 0) tile.shownAt = now - (1 - gone) * FADE_SECONDS;
-                        draws.add(new Draw(tile, tile.alpha(now), 0));
+                        addDraw(tile, tile.alpha(now), 0, null);
                         incoming.add(tile);
                     } else if (!pending.contains(k)) {
                         missing.add(new long[]{k, level, tx, tz, (long) nearest(cam, x0, z0, size)});
@@ -378,33 +468,38 @@ public final class LodRenderer {
         }
         request(missing);
         // tiles that dropped out dissolve away: in step with the coarser tile replacing them once it shows, else on a timer
-        java.util.Set<Tile> drawnNow = new java.util.HashSet<>(visible);
+        drawnNow.clear();
+        for (int i = 0, n = visible.size(); i < n; i++) drawnNow.add(visible.get(i));
         for (Tile t : lastDrawn) {
-            if (!drawnNow.contains(t) && !covered.contains(t) && !leaving.containsKey(t)) {
-                leaving.put(t, now);
+            if (!drawnNow.contains(t) && !covered.contains(t) && !t.isLeaving()) {
+                t.leftAt = now;
+                leaving.add(t);
                 t.shownAt = -1;
             }
         }
-        var it = leaving.entrySet().iterator();
-        while (it.hasNext()) {
-            var e = it.next();
-            Tile t = e.getKey();
+        int kept = 0;
+        for (int i = 0, n = leaving.size(); i < n; i++) {
+            Tile t = leaving.get(i);
             if (t.vertices.isClosed()) {
-                it.remove();
+                t.leftAt = Double.NaN;
                 continue;
             }
             Tile parent = t.level < 11 ? tiles.get(key(t.level + 1, Math.floorDiv(t.x0, t.size * 2), Math.floorDiv(t.z0, t.size * 2))) : null;
-            double timed = (now - e.getValue()) / FADE_SECONDS;
+            double timed = (now - t.leftAt) / FADE_SECONDS;
             double gone = parent != null && incoming.contains(parent) ? parent.alpha(now) : timed;
             if (gone >= 1) {
-                it.remove();
+                t.leftAt = Double.NaN;
                 continue;
             }
+            leaving.set(kept++, t);
             t.lastUsed = frame;
             visible.add(t);
-            draws.add(new Draw(t, (float) gone, 1));
+            addDraw(t, (float) gone, 1, null);
         }
+        for (int i = leaving.size() - 1; i >= kept; i--) leaving.remove(i);
+        ReferenceOpenHashSet<Tile> swap = lastDrawn;
         lastDrawn = drawnNow;
+        drawnNow = swap;
         evict();
         if (visible.isEmpty()) return;
         // the last band of the real world dissolves into the far land drawn under it, so the two meet without a line
@@ -414,27 +509,30 @@ public final class LodRenderer {
         fadeOuter = viewRadius - 24 - FADE_BAND >= realReach ? viewRadius - 24 : 0;
 
         int maxQuads = 0;
-        for (Tile t : visible) maxQuads = Math.max(maxQuads, Math.max(t.indices == null ? t.indexCount / 6 : 0, t.treeQuads));
-        RenderSystem.ShapeIndexBuffer quadIndices = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
-        GpuBuffer indices = quadIndices.getIndexBuffer(maxQuads * 6);
+        for (int i = 0, n = visible.size(); i < n; i++) {
+            Tile t = visible.get(i);
+            maxQuads = Math.max(maxQuads, Math.max(t.indices == null ? t.indexCount / 6 : 0, t.treeQuads));
+        }
         if (ubo == null) ubo = new MappableRingBuffer(() -> "ME LOD UBO", 130, UBO_SIZE);
         if (fadeUbo == null) {
             int align = RenderSystem.getDevice().getUniformOffsetAlignment();
             fadeStride = (FADE_BYTES + align - 1) / align * align;
             fadeUbo = new MappableRingBuffer(() -> "ME LOD fade", 130, fadeStride * MAX_DRAWS);
         }
-        try (var mapped = RenderSystem.getDevice().createCommandEncoder().mapBuffer(fadeUbo.getBlocking(), false, true)) {
+        GpuBuffer fadeBuffer = fadeUbo.getBlocking();
+        GpuBufferSlice[] fadeSlots = fadeSlicesFor(fadeBuffer);
+        try (var mapped = RenderSystem.getDevice().createCommandEncoder().mapBuffer(fadeBuffer, false, true)) {
             ByteBuffer data = mapped.data().order(java.nio.ByteOrder.nativeOrder());
             // slot 0 is spare; draw i writes slot i + 1 (draws past the cap share the last slot)
-            for (int i = 0; i < Math.min(draws.size(), MAX_DRAWS - 2); i++) {
+            for (int i = 0; i < Math.min(drawCount, MAX_DRAWS - 2); i++) {
                 int o = (i + 1) * fadeStride;
-                Draw d = draws.get(i);
-                data.putFloat(o, d.threshold());
-                data.putFloat(o + 4, d.outgoing());
-                data.putFloat(o + 8, d.quad() != null ? 1 : 0);
+                float[] quad = drawQuad[i];
+                data.putFloat(o, drawThreshold[i]);
+                data.putFloat(o + 4, drawOutgoing[i]);
+                data.putFloat(o + 8, quad != null ? 1 : 0);
                 data.putFloat(o + 12, 0);
-                for (int q = 0; q < 4; q++) data.putFloat(o + 16 + 4 * q, d.quad() != null ? d.quad()[q] : 0);
-                Tile t = d.tile();
+                for (int q = 0; q < 4; q++) data.putFloat(o + 16 + 4 * q, quad != null ? quad[q] : 0);
+                Tile t = drawTile[i];
                 data.putFloat(o + 32, t.x0);
                 data.putFloat(o + 36, t.z0);
                 data.putFloat(o + 40, t.size * 0.5f);
@@ -444,14 +542,14 @@ public final class LodRenderer {
             data.putFloat((MAX_DRAWS - 1) * fadeStride + 4, 0);
             data.putFloat((MAX_DRAWS - 1) * fadeStride + 8, 0);
         }
-        Matrix4f viewProj = farProjection(PROJECTION, 12, (client.options.getClampedViewDistance() * 16 + range()) * 1.6f).mul(VIEW);
+        Matrix4f viewProj = farProjection(PROJECTION, 12, (client.options.getClampedViewDistance() * 16 + range()) * 1.6f, FAR_VIEW_PROJ).mul(VIEW);
         try (var mapped = RenderSystem.getDevice().createCommandEncoder().mapBuffer(ubo.getBlocking(), false, true)) {
             Std140Builder.intoBuffer(mapped.data())
                     .putMat4f(viewProj)
                     .putVec4((float) cam.x, (float) cam.y, (float) cam.z, 0)
                     .putVec4(0, 0, 0, client.options.getClampedViewDistance() * 16 + range())
                     .putVec4(realReach, maskX * 16f, maskZ * 16f, MASK * 16f)
-                    .putVec4(Math.max(0, fadeOuter - FADE_BAND), net.sevenstars.middleearth.client.settings.MeOptions.farTreeDetail() >= 2 ? 1 : 0, 0, 0);
+                    .putVec4(Math.max(0, fadeOuter - FADE_BAND), net.sevenstars.middleearth.client.settings.MeOptions.farTreeDetail() >= 2 ? 1 : 0, WaterLook.quality(), steppedReach);
         }
 
         Framebuffer main = client.getFramebuffer();
@@ -464,14 +562,48 @@ public final class LodRenderer {
         }
         INV_VIEW_PROJ.set(viewProj).invert();
         drewThisFrame = true;
+        // uploaded before any pass opens: no texture writes while a render pass is open; the horizon sun is taken here,
+        // at the start of the frame, as it always was
+        pendingTreeAtlas = LodTreeCards.atlas();
+        pendingLeaf = leafPattern();
+        pendingHorizonSun = net.sevenstars.middleearth.client.shadows.TerrainHorizons.sunUbo();
+        pendingFadeBuffer = fadeBuffer;
+        pendingFadeSlots = fadeSlots;
+        pendingMaxQuads = maxQuads;
+        drawPending = true;
+        if (!LATE.late()) render();
+    }
+
+    /** The far land, after the opaque terrain: the mask first, then the land and its tree cards where sky still shows. */
+    private static void render() {
+        if (!drawPending) return;
+        drawPending = false;
+        LATE.drawn();
+        MinecraftClient client = MinecraftClient.getInstance();
+        Framebuffer main = client.getFramebuffer();
+        GpuTextureView treeAtlas = pendingTreeAtlas, leaf = pendingLeaf;
+        GpuBuffer horizonSun = pendingHorizonSun, fadeBuffer = pendingFadeBuffer;
+        GpuBufferSlice[] fadeSlots = pendingFadeSlots;
+        pendingTreeAtlas = pendingLeaf = null;
+        pendingHorizonSun = pendingFadeBuffer = null;
+        pendingFadeSlots = null;
+        if (depth.getWidth(0) != main.textureWidth || depth.getHeight(0) != main.textureHeight) return;
+        // fetched here, not with the rest: the terrain drawn in between may have grown the shared index buffer
+        RenderSystem.ShapeIndexBuffer quadIndices = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
+        GpuBuffer indices = quadIndices.getIndexBuffer(pendingMaxQuads * 6);
+        VertexFormat.IndexType indexType = quadIndices.getIndexType();
         var samplers = RenderSystem.getSamplerCache();
-        GpuTextureView treeAtlas = LodTreeCards.atlas();
-        // uploaded before the pass opens: no texture writes while a render pass is open
-        GpuTextureView leaf = leafPattern();
-        GpuBuffer horizonSun = net.sevenstars.middleearth.client.shadows.TerrainHorizons.sunUbo();
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        WaterLook.beginFar();
         try (RenderPass pass = encoder.createRenderPass(() -> "ME long views", main.getColorAttachmentView(), OptionalInt.empty(),
                 depthView, OptionalDouble.of(1.0))) {
+            if (LATE.late()) {
+                net.sevenstars.middleearth.client.settings.PassTimer.begin("far view mask");
+                pass.setPipeline(DEPTH_MASK);
+                pass.bindTexture("DepthSampler", main.getDepthAttachmentView(), samplers.get(FilterMode.NEAREST));
+                pass.draw(0, 3);
+                net.sevenstars.middleearth.client.settings.PassTimer.end("far view mask");
+            }
             pass.setPipeline(PIPELINE);
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("MeLod", ubo.getBlocking());
@@ -481,15 +613,15 @@ public final class LodRenderer {
             // always bound (a declared sampler left unbound fails the draw): the mask stands in until the pattern exists
             GpuTextureView leafOr = leaf != null ? leaf : maskView;
             if (leafOr != null) pass.bindTexture("LeafSampler", leafOr, samplers.get(FilterMode.NEAREST));
-            pass.setIndexBuffer(indices, quadIndices.getIndexType());
-            for (int i = 0; i < draws.size(); i++) {
-                Draw d = draws.get(i);
-                if (!(d.outgoing() == 0 && d.threshold() <= 0)) {
-                    pass.setUniform("MeFade", fadeUbo.getBlocking().slice((long) Math.min(i + 1, MAX_DRAWS - 1) * fadeStride, FADE_BYTES));
-                    pass.setVertexBuffer(0, d.tile().vertices);
-                    if (d.tile().indices != null) pass.setIndexBuffer(d.tile().indices, d.tile().indexType);
-                    else pass.setIndexBuffer(indices, quadIndices.getIndexType());
-                    pass.drawIndexed(0, 0, d.tile().indexCount, 1);
+            pass.setIndexBuffer(indices, indexType);
+            for (int i = 0; i < drawCount; i++) {
+                Tile t = drawTile[i];
+                if (!(drawOutgoing[i] == 0 && drawThreshold[i] <= 0)) {
+                    pass.setUniform("MeFade", fadeSlot(fadeSlots, fadeBuffer, i));
+                    pass.setVertexBuffer(0, t.vertices);
+                    if (t.indices != null) pass.setIndexBuffer(t.indices, t.indexType);
+                    else pass.setIndexBuffer(indices, indexType);
+                    pass.drawIndexed(0, 0, t.indexCount, 1);
                 }
             }
             // the tree cards after all the land, each with its tile's own fade
@@ -497,16 +629,19 @@ public final class LodRenderer {
             if (treeAtlas != null) {
                 pass.setPipeline(LodTreeCards.PIPELINE);
                 pass.bindTexture("TreeAtlas", treeAtlas, samplers.get(FilterMode.NEAREST, true));
-                pass.setIndexBuffer(indices, quadIndices.getIndexType());
-                for (int i = 0; i < draws.size(); i++) {
-                    Draw d = draws.get(i);
-                    if (d.tile().treeVertices == null || (d.outgoing() == 0 && d.threshold() <= 0)) continue;
-                    pass.setUniform("MeFade", fadeUbo.getBlocking().slice((long) Math.min(i + 1, MAX_DRAWS - 1) * fadeStride, FADE_BYTES));
-                    pass.setVertexBuffer(0, d.tile().treeVertices);
-                    pass.drawIndexed(0, 0, d.tile().treeQuads * 6, 1);
+                pass.setIndexBuffer(indices, indexType);
+                for (int i = 0; i < drawCount; i++) {
+                    Tile t = drawTile[i];
+                    if (t.treeVertices == null || (drawOutgoing[i] == 0 && drawThreshold[i] <= 0)) continue;
+                    pass.setUniform("MeFade", fadeSlot(fadeSlots, fadeBuffer, i));
+                    pass.setVertexBuffer(0, t.treeVertices);
+                    pass.drawIndexed(0, 0, t.treeQuads * 6, 1);
                 }
             }
+        } finally {
+            WaterLook.endFar();
         }
+        renderedThisFrame = true;
         ubo.rotate();
         fadeUbo.rotate();
     }
@@ -721,11 +856,51 @@ public final class LodRenderer {
     }
 
     // the frame's projection (bob and hurt tilt included) with its near and far planes moved out for distant land
-    static Matrix4f farProjection(Matrix4f p, float near, float far) {
+    static Matrix4f farProjection(Matrix4f p, float near, float far, Matrix4f dest) {
         float a = (far + near) / (far - near), b = -2 * far * near / (far - near);
-        Matrix4f m = new Matrix4f(p);
-        m.m02(a * p.m03()).m12(a * p.m13()).m22(a * p.m23()).m32(a * p.m33() + b);
-        return m;
+        dest.set(p);
+        dest.m02(a * p.m03()).m12(a * p.m13()).m22(a * p.m23()).m32(a * p.m33() + b);
+        return dest;
+    }
+
+    private static void addDraw(Tile tile, float threshold, float outgoing, float[] quad) {
+        if (drawCount == drawTile.length) {
+            int n = drawCount * 2;
+            drawTile = Arrays.copyOf(drawTile, n);
+            drawThreshold = Arrays.copyOf(drawThreshold, n);
+            drawOutgoing = Arrays.copyOf(drawOutgoing, n);
+            drawQuad = Arrays.copyOf(drawQuad, n);
+        }
+        drawTile[drawCount] = tile;
+        drawThreshold[drawCount] = threshold;
+        drawOutgoing[drawCount] = outgoing;
+        drawQuad[drawCount] = quad;
+        drawCount++;
+    }
+
+    private static void stopLeaving(Tile tile) {
+        tile.leftAt = Double.NaN;
+        leaving.remove(tile);
+    }
+
+    private static int fadeSliceNext;
+
+    // the slices of one ring buffer, kept while the ring keeps handing that buffer back
+    private static GpuBufferSlice[] fadeSlicesFor(GpuBuffer buffer) {
+        for (int i = 0; i < fadeSliceOwner.length; i++) if (fadeSliceOwner[i] == buffer) return fadeSlices[i];
+        int i = fadeSliceNext;
+        fadeSliceNext = (i + 1) % fadeSliceOwner.length;
+        fadeSliceOwner[i] = buffer;
+        fadeSlices[i] = new GpuBufferSlice[MAX_DRAWS];
+        return fadeSlices[i];
+    }
+
+    // draw i reads slot i + 1; draws past the cap share the last slot
+    private static GpuBufferSlice fadeSlot(GpuBufferSlice[] slots, GpuBuffer buffer, int i) {
+        int slot = Math.min(i + 1, MAX_DRAWS - 1);
+        GpuBufferSlice s = slots[slot];
+        if (s == null) slots[slot] = s = buffer.slice((long) slot * fadeStride, FADE_BYTES);
+        return s;
     }
 
 
@@ -833,6 +1008,7 @@ public final class LodRenderer {
             Tile tile = new Tile(buffer, triangles, wide ? VertexFormat.IndexType.INT : VertexFormat.IndexType.SHORT, indexCount,
                     trees, b.trees != null ? b.trees.limit() / LodTreeCards.VERTEX_BYTES / 4 : 0, level, tx * size, tz * size, size);
             tileBytes += tile.bytes();
+            FrameStats.farUpload(tile.bytes());
             Tile old = tiles.put(b.key, tile);
             MemoryUtil.memFree(b.data);
             if (b.indices != null) MemoryUtil.memFree(b.indices);
@@ -848,25 +1024,32 @@ public final class LodRenderer {
     }
 
     private static void evict() {
-        tiles.entrySet().removeIf(e -> {
-            if (frame - e.getValue().lastUsed < KEEP_FRAMES) return false;
-            e.getValue().close();
-            return true;
-        });
+        if (frame % KEEP_SWEEP_EVERY == 0) {
+            for (var it = tiles.long2ObjectEntrySet().fastIterator(); it.hasNext(); ) {
+                Tile t = it.next().getValue();
+                if (frame - t.lastUsed < KEEP_FRAMES) continue;
+                it.remove();
+                if (t.isLeaving()) stopLeaving(t);
+                lastDrawn.remove(t);
+                t.close();
+            }
+        }
         if (tileBytes <= TILE_BUDGET) return;
         // over budget: tiles not drawn this frame go, longest unused first, then coarsest
-        List<Map.Entry<Long, Tile>> idle = new ArrayList<>();
-        for (Map.Entry<Long, Tile> e : tiles.entrySet()) if (e.getValue().lastUsed < frame) idle.add(e);
-        idle.sort((a, b) -> a.getValue().lastUsed != b.getValue().lastUsed
-                ? Long.compare(a.getValue().lastUsed, b.getValue().lastUsed)
-                : Integer.compare(b.getValue().level, a.getValue().level));
-        for (Map.Entry<Long, Tile> e : idle) {
-            if (tileBytes <= TILE_BUDGET) break;
-            Tile t = tiles.remove(e.getKey());
+        ArrayList<Tile> idle = new ArrayList<>();
+        for (Tile t : tiles.values()) if (t.lastUsed < frame) idle.add(t);
+        idle.sort(LodRenderer::evictOrder);
+        for (int i = 0, n = idle.size(); i < n && tileBytes > TILE_BUDGET; i++) {
+            Tile t = idle.get(i);
+            tiles.remove(key(t.level, Math.floorDiv(t.x0, t.size), Math.floorDiv(t.z0, t.size)));
             lastDrawn.remove(t);
-            leaving.remove(t);
+            if (t.isLeaving()) stopLeaving(t);
             t.close();
         }
+    }
+
+    private static int evictOrder(Tile a, Tile b) {
+        return a.lastUsed != b.lastUsed ? Long.compare(a.lastUsed, b.lastUsed) : Integer.compare(b.level, a.level);
     }
 
     /** how far the finer tiles over a tile have faded in (0..1, the least of them); skipped or culled ones count as in */
@@ -882,7 +1065,7 @@ public final class LodRenderer {
         long ck = key(level, tx, tz);
         float[] seen = coverCache.get(ck);
         if (seen != null) return seen;
-        float[] q = {1, 1, 1, 1};
+        float[] q = coverArray();
         int cl = level - 1, cs = LodTiles.tileSize(cl);
         for (int i = 0; i < 4; i++) {
             int cx = tx * 2 + (i & 1), cz = tz * 2 + (i >> 1), x0 = cx * cs, z0 = cz * cs;
@@ -898,10 +1081,25 @@ public final class LodRenderer {
         return q;
     }
 
+    private static float[] coverArray() {
+        if (coverUsed == coverPool.size()) coverPool.add(new float[4]);
+        float[] q = coverPool.get(coverUsed++);
+        Arrays.fill(q, 1);
+        return q;
+    }
+
     private static void clear() {
         generation++;
+        for (int i = 0, n = leaving.size(); i < n; i++) leaving.get(i).leftAt = Double.NaN;
         leaving.clear();
-        lastDrawn = new java.util.HashSet<>();
+        lastDrawn.clear();
+        drawnNow.clear();
+        Arrays.fill(drawTile, null);
+        drawCount = 0;
+        drawPending = false;
+        pendingTreeAtlas = pendingLeaf = null;
+        pendingHorizonSun = pendingFadeBuffer = null;
+        pendingFadeSlots = null;
         for (Tile t : tiles.values()) t.close();
         tiles.clear();
         tileBytes = 0;

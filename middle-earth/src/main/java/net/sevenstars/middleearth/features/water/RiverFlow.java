@@ -3,6 +3,7 @@ package net.sevenstars.middleearth.features.water;
 import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.biome.Biome;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.features.generation.biomes.BiomeKeyRegistryME;
@@ -28,9 +29,16 @@ import java.util.concurrent.CompletableFuture;
  * until it reaches the sea (a Poisson solve over the water network, sea held at 0); water runs down the resulting head.
  * Unlike a plain distance to the sea, this has no false divides where channels braid or loop: each branch of a loop
  * carries the flow from its upstream end to its downstream end, and the bigger river wins at a fork. Built once, off-thread.
+ * Flow is worked out at the centre of each 4-block cell and read bilinearly between centres, so it ramps across cells and
+ * across river, shore and still borders instead of stepping. Everything here reads the painted map and the height map,
+ * never world chunks, so no read can load or generate a chunk; all caches are per thread.
  */
 public final class RiverFlow {
     private static final int CELL_SHIFT = 2;
+    private static final int CELL = 1 << CELL_SHIFT;
+    private static final int CELL_CENTRE = CELL / 2;
+    // a column that isn't sea but has at least this many of its four neighbours at sea counts as sea
+    private static final int SEA_FILL = 3;
     private static final int CACHE = 1 << 12;
     private static final int SHORE_NODE = 2;
     private static final int[] SHORE_RADII = {2, 4, 6, 8};
@@ -63,26 +71,65 @@ public final class RiverFlow {
         return k;
     });
     private static final ThreadLocal<boolean[]> LAND_VALUES = ThreadLocal.withInitial(() -> new boolean[CACHE * 4]);
+    private static final ThreadLocal<long[]> SEA_KEYS = ThreadLocal.withInitial(() -> {
+        long[] k = new long[CACHE * 4];
+        java.util.Arrays.fill(k, Long.MIN_VALUE);
+        return k;
+    });
+    private static final ThreadLocal<boolean[]> SEA_VALUES = ThreadLocal.withInitial(() -> new boolean[CACHE * 4]);
+    // the four cell vectors round a column (x, z pairs), and a reading handed to callers that only want a result
+    private static final ThreadLocal<float[]> CORNERS = ThreadLocal.withInitial(() -> new float[8]);
+    private static final ThreadLocal<float[]> SCRATCH = ThreadLocal.withInitial(() -> new float[2]);
 
     private RiverFlow() {
     }
 
     /** The flow at a block column, x and z of a vector, or null where the water lies still. */
     public static float[] at(int x, int z) {
-        int cx = x >> CELL_SHIFT, cz = z >> CELL_SHIFT;
+        float[] out = new float[2];
+        return flow(x, z, out) ? out : null;
+    }
+
+    /** The flow at a block column written into out (x, z); false where the water lies still or the field isn't traced yet. */
+    public static boolean flow(int x, int z, float[] out) {
+        int sx = x - CELL_CENTRE, sz = z - CELL_CENTRE;
+        int cx = sx >> CELL_SHIFT, cz = sz >> CELL_SHIFT;
+        float tx = (sx & (CELL - 1)) / (float) CELL, tz = (sz & (CELL - 1)) / (float) CELL;
+        float[] c = CORNERS.get();
+        if (!cell(cx, cz, c, 0) || !cell(cx + 1, cz, c, 2) || !cell(cx, cz + 1, c, 4) || !cell(cx + 1, cz + 1, c, 6)) return false;
+        out[0] = FlowBlend.bilinear(c[0], c[2], c[4], c[6], tx, tz);
+        out[1] = FlowBlend.bilinear(c[1], c[3], c[5], c[7], tx, tz);
+        return out[0] != 0 || out[1] != 0;
+    }
+
+    /** The water's speed at a block column, or 0 where it lies still. */
+    public static float speed(int x, int z) {
+        float[] v = SCRATCH.get();
+        return flow(x, z, v) ? (float) Math.hypot(v[0], v[1]) : 0;
+    }
+
+    /** A fluid velocity with this column's flow added; the same vector where the water lies still. */
+    public static Vec3d withFlow(Vec3d velocity, int x, int z) {
+        float[] v = SCRATCH.get();
+        return flow(x, z, v) ? velocity.add(v[0], 0, v[1]) : velocity;
+    }
+
+    // one cell's vector, from the cache or worked out at its centre, into c at i; false while the field is being traced
+    private static boolean cell(int cx, int cz, float[] c, int i) {
         long key = ((long) cx << 32) | (cz & 0xFFFFFFFFL);
         int slot = (int) ((key * 0x9E3779B97F4A7C15L) >>> 52) & (CACHE - 1);
         long[] keys = KEYS.get();
         float[] values = VALUES.get();
         if (keys[slot] != key) {
-            float[] v = compute((cx << CELL_SHIFT) + 2, (cz << CELL_SHIFT) + 2);
-            if (v == NOT_READY) return null; // the river field is still being traced: don't remember a still cell
+            float[] v = compute((cx << CELL_SHIFT) + CELL_CENTRE, (cz << CELL_SHIFT) + CELL_CENTRE);
+            if (v == NOT_READY) return false; // don't remember a still cell while the river field is being traced
             keys[slot] = key;
             values[slot * 2] = v == null ? 0 : v[0];
             values[slot * 2 + 1] = v == null ? 0 : v[1];
         }
-        float vx = values[slot * 2], vz = values[slot * 2 + 1];
-        return vx == 0 && vz == 0 ? null : new float[]{vx, vz};
+        c[i] = values[slot * 2];
+        c[i + 1] = values[slot * 2 + 1];
+        return true;
     }
 
     private static float[] compute(int x, int z) {
@@ -360,6 +407,28 @@ public final class RiverFlow {
 
     /** Whether a column's water belongs to a sea, where shore waves roll. */
     public static boolean seaWater(int x, int z) {
+        if (paintedSea(x, z)) return true;
+        // a one- or two-column pocket inside the sea is sea too, so the shore foam has no holes
+        int around = (paintedSea(x + 1, z) ? 1 : 0) + (paintedSea(x - 1, z) ? 1 : 0) + (paintedSea(x, z + 1) ? 1 : 0) + (paintedSea(x, z - 1) ? 1 : 0);
+        return around >= SEA_FILL;
+    }
+
+    /** How much of the 3x3 columns round this one are painted sea, 0 to 1, for blending sea looks across a coast. */
+    public static float seaShare(int x, int z) {
+        int n = 0;
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++)
+                if (paintedSea(x + dx, z + dz)) n++;
+        return n / 9f;
+    }
+
+    // the painted map's sea at a column, kept per thread; nothing is kept while the map isn't loaded
+    private static boolean paintedSea(int x, int z) {
+        long key = ((long) x << 32) | (z & 0xFFFFFFFFL);
+        int slot = (int) ((key * 0x9E3779B97F4A7C15L) >>> 50) & (CACHE * 4 - 1);
+        long[] keys = SEA_KEYS.get();
+        boolean[] values = SEA_VALUES.get();
+        if (keys[slot] == key) return values[slot];
         MiddleEarthMapRuntime map;
         try {
             map = MiddleEarthMapRuntime.getInstance();
@@ -368,8 +437,10 @@ public final class RiverFlow {
         }
         if (map == null) return false;
         MapBasedCustomBiome under = map.getBiome(x, z);
-        if (under != null && SEAS.contains(under.getBiomeKey())) return true;
-        return Coasts.seaAt(map, x, z) != null;
+        boolean sea = (under != null && SEAS.contains(under.getBiomeKey())) || Coasts.seaAt(map, x, z) != null;
+        keys[slot] = key;
+        values[slot] = sea;
+        return sea;
     }
 
     /** Blocks from a point on the sea to land, smooth between 2-block nodes, WAVE_REACH out on open water. */

@@ -23,10 +23,11 @@ import java.util.Optional;
  * its colour is the paste, {@code rind} the rind's (-1 for a darker paste).
  * {@code aging} sets how many times longer its effects last once fully aged (fine is halfway; unset keeps 1.25 / 1.5)
  * and lets a drink without alcohol age too; {@code harm} is health taken on drinking, never the last half-heart.
+ * {@code ages} false marks a drink that is drunk young (the clear spirits): no grade, so no grade name, stretch or bonus.
  */
 public record Brew(int color, int strength, int ferment, int nutrition, float saturation, List<StatusEffectInstance> effects, boolean frothy, int foam,
                    boolean hot, List<RegistryEntry<StatusEffect>> clears, boolean cheese, int rind,
-                   float aging, float harm) {
+                   float aging, float harm, boolean ages) {
     public static final Codec<Brew> CODEC = RecordCodecBuilder.create(instance -> instance.group(
         Codec.INT.fieldOf("color").forGetter(Brew::color),
         Codec.intRange(0, 4).optionalFieldOf("strength", 1).forGetter(Brew::strength),
@@ -41,7 +42,8 @@ public record Brew(int color, int strength, int ferment, int nutrition, float sa
         Codec.BOOL.optionalFieldOf("cheese", false).forGetter(Brew::cheese),
         Codec.INT.optionalFieldOf("rind", -1).forGetter(Brew::rind),
         Codec.floatRange(0, 10).optionalFieldOf("aging", 0F).forGetter(Brew::aging),
-        Codec.floatRange(0, 20).optionalFieldOf("harm", 0F).forGetter(Brew::harm)
+        Codec.floatRange(0, 20).optionalFieldOf("harm", 0F).forGetter(Brew::harm),
+        Codec.BOOL.optionalFieldOf("ages", true).forGetter(Brew::ages)
     ).apply(instance, Brew::new));
 
     public static boolean isHot(World world, Identifier id) {

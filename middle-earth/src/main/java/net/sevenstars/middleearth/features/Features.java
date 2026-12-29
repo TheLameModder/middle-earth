@@ -9,6 +9,7 @@ import net.sevenstars.middleearth.features.artisan.Artisan;
 import net.sevenstars.middleearth.features.farming.Farming;
 import net.sevenstars.middleearth.features.world.WorldUpdate;
 import net.sevenstars.middleearth.features.crystals.LuminousCrystals;
+import net.sevenstars.middleearth.features.silmarils.Silmarils;
 
 import java.util.List;
 
@@ -25,6 +26,7 @@ public class Features {
             new net.sevenstars.middleearth.features.wildlife.Wildlife(),
             new net.sevenstars.middleearth.features.deepcreatures.DeepCreatures(),
             new LuminousCrystals(),
+            new Silmarils(),
             new net.sevenstars.middleearth.features.dunes.Dunes(),
             new net.sevenstars.middleearth.features.barrows.Barrows(),
             new net.sevenstars.middleearth.features.carving.StoneCarvings(),
@@ -35,8 +37,11 @@ public class Features {
             new net.sevenstars.middleearth.features.drinks.DrinkIngredients(),
             new net.sevenstars.middleearth.features.drinks.Drinks(),
             new net.sevenstars.middleearth.features.dishes.DishIngredients(),
+            new net.sevenstars.middleearth.features.curing.Curing(),
             new net.sevenstars.middleearth.features.dishes.Dishes(),
+            new net.sevenstars.middleearth.features.meals.Meals(),
             new net.sevenstars.middleearth.features.instruments.Instruments(),
-            new net.sevenstars.middleearth.features.boardgames.BoardGames()
+            new net.sevenstars.middleearth.features.boardgames.BoardGames(),
+            new net.sevenstars.middleearth.features.ruinworks.RuinWorks()
     );
 }

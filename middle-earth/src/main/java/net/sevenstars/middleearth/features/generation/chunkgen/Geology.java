@@ -1,6 +1,5 @@
 package net.sevenstars.middleearth.features.generation.chunkgen;
 
-import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.sevenstars.middleearth.block.registration.StoneTransitionsME;
@@ -21,7 +20,7 @@ import java.util.List;
 //  VOLCANIC  flood basalt: flows 3-5 blocks with a rubbly ashen top, thin tuff beds between, 1-block feeder dikes
 //  BANDED    banded iron: iron-rich and hematite bands of 2-3 blocks alternating, about half and half
 // Where two rocks meet, a 1-3 block band of their transition stone; around granite cores a contact shell of the
-// granite transition, or marble where the core meets limestone, travertine, chalk or calcite.
+// granite transition.
 public final class Geology {
     public enum Style { DIPPING, FOLDED, CHALK, VOLCANIC, BANDED }
 
@@ -44,9 +43,6 @@ public final class Geology {
     private static final BlockState BLACKSTONE = StoneBlockSetRegistryME.BLACKSTONE_SET.baseBlocks.base().getDefaultState();
 
     private static final BlockState DEEPSLATE = Blocks.DEEPSLATE.getDefaultState();
-    private static final java.util.Set<Block> CARBONATES = java.util.Set.copyOf(java.util.List.of(Blocks.CALCITE,
-            StoneBlockSetRegistryME.CALCITE_SET.baseBlocks.base(), StoneBlockSetRegistryME.CHALK_SET.baseBlocks.base(),
-            StoneBlockSetRegistryME.LIMESTONE_SET.baseBlocks.base(), StoneBlockSetRegistryME.TRAVERTINE_SET.baseBlocks.base()));
 
     private static final ThreadLocal<Column> COLUMN = ThreadLocal.withInitial(Column::new);
     private static final ThreadLocal<Column> NEIGHBOUR = ThreadLocal.withInitial(Column::new);
@@ -65,13 +61,6 @@ public final class Geology {
     // mountains with granite cores but no folding
     private static boolean plutons(BlocksLayeringData layers) {
         return layers == BiomeDataConfigsME.gonluinLayers || layers == BiomeDataConfigsME.lonelyMountainLayers;
-    }
-
-    private static BlockState marble(BlocksLayeringData layers) {
-        if (layers == BiomeDataConfigsME.gonluinLayers) return StoneTransitionsME.BLUE_MARBLE.getDefaultState();
-        if (layers == BiomeDataConfigsME.lonelyMountainLayers) return StoneTransitionsME.GREEN_MARBLE.getDefaultState();
-        if (layers == BiomeDataConfigsME.whiteMountainsLayers) return StoneTransitionsME.RED_MARBLE.getDefaultState();
-        return null;
     }
 
     // the transition band's thickness here, 1-3 blocks, wandering over a few dozen
@@ -107,7 +96,6 @@ public final class Geology {
         private double offset, x, z;
         private Style style;
         private int plutonTop = Integer.MIN_VALUE, shellTop = Integer.MIN_VALUE, band;
-        private BlockState marble;
         private boolean vein, dike, flintHere;
 
         Column set(int x, int z, long seed, BlocksLayeringData layering, int bottom, int top) {
@@ -120,7 +108,6 @@ public final class Geology {
             this.plutonTop = this.shellTop = Integer.MIN_VALUE;
             this.vein = this.dike = false;
             this.band = bandWidth(x, z, seed);
-            this.marble = marble(layering);
             List<BlocksLayeringData.LayerData> layers = layering.layers;
             int total = Math.max(1, top - bottom + 1);
 
@@ -220,10 +207,7 @@ public final class Geology {
         }
 
         private BlockState contact(int y, int shifted, BlockState state) {
-            if (shellTop != Integer.MIN_VALUE) {
-                boolean carbonate = marble != null && CARBONATES.contains(state.getBlock());
-                if (y <= shellTop + band + (carbonate ? 1 : 0)) return carbonate ? marble : transition(GRANITE, state);
-            }
+            if (shellTop != Integer.MIN_VALUE && y <= shellTop + band) return transition(GRANITE, state);
             if (y - bottom < band) return transition(DEEPSLATE, state);
             if (cursor < count - 1 && shifted > tops[cursor] - (band + 1) / 2) return transition(state, states[cursor + 1]);
             if (cursor > 0 && shifted <= tops[cursor - 1] + band / 2) return transition(states[cursor - 1], state);

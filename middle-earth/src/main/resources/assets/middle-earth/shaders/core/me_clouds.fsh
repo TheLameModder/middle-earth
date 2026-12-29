@@ -17,6 +17,8 @@ uniform sampler2D LodDepthSampler;
 uniform sampler2D WeatherSmoothSampler;
 uniform sampler2D TintSmoothSampler;
 uniform sampler2D BaseSmoothSampler;
+// the lowest any cloud could reach around each texel: main layer, mist, caps, in 5-block steps (CloudFloor)
+uniform sampler2D FloorSampler;
 
 layout(std140) uniform MeClouds {
     mat4 InvViewProj;
@@ -36,6 +38,10 @@ layout(std140) uniform MeClouds {
     vec4 Volcano;     // Orodruin from the camera (xz), lava top y + 1024 * crater mouth radius (0: none), rim y + surge 0-1
     vec4 SweepRain;   // the global weather changing: old rain cloud, new, progress 0-1
     vec4 SweepStorm;  // the same for the storm cloud
+    vec4 WindAloft;   // the mid layer's noise offset x, z, the high layer's x, z
+    vec4 FadeLow;     // a wrap coming: the low offset after it (xz) and how far its fade has gone (z, 0 none)
+    vec4 FadeMid;     // the same for the mid layer
+    vec4 FadeHigh;    // the same for the high layer
 };
 
 // a change of the global weather comes in from upwind: the far upwind sky turns first, overhead when the falling rain
@@ -46,8 +52,25 @@ float sweepAt(vec4 g, vec2 xz) {
     float q = clamp(g.z * 2.5 - 1.5 * (0.5 + 0.5 * d), 0.0, 1.0);
     return mix(g.x, g.y, q * q * (3.0 - 2.0 * q));
 }
-// cloud drift: twice the Java wind clock (an integer factor keeps the wrap seamless)
-#define WIND (Wind.xy * 2.0)
+// cloud drift, one offset a layer: twice the Java wind clocks. Low: the heaps, decks, storms, caps and mist; mid: the
+// altocumulus deck; high: cirrus. The noise has no common period, so each offset's wrap cross-fades over some 20 s
+// from the field it leaves to the one it lands in
+vec2 windLow, windMid, windHigh;
+#define WIND windLow
+#define WIND_MID windMid
+#define WIND_HIGH windHigh
+
+void useWinds(bool afterWrap) {
+    windLow = (afterWrap ? FadeLow.xy : Wind.xy) * 2.0;
+    windMid = (afterWrap ? FadeMid.xy : WindAloft.xy) * 2.0;
+    windHigh = (afterWrap ? FadeHigh.xy : WindAloft.zw) * 2.0;
+}
+
+// how far the low and mid layers' wrap fade has gone (both live in the main march's density)
+float windFade() {
+    float w = max(FadeLow.z, FadeMid.z);
+    return w * w * (3.0 - 2.0 * w);
+}
 
 // the light fades to nothing across Java's sun/moon swap at sunY -0.05 rather than jumping (sunY from the daylight
 // ramp, clamp(sunY * 3 + 0.3)). Only the sun lights the clouds from a side; at night the sky's glow lights them evenly
@@ -497,11 +520,12 @@ float density(vec3 p, Sky s, bool detail, vec2 field) {
     if (shown(3) && p.y > 560.0 && p.y < 615.0) {
         float h = (p.y - 560.0) / 55.0;
         float wet = clamp(s.rain + s.thunder, 0.0, 1.0);
-        float presence = smoothstep(0.4, 0.7, cnoise3(vec3(q.xz / 16800.0, 0.93)).r);
+        vec3 qm = vec3(p.x + WIND_MID.x, p.y, p.z + WIND_MID.y);
+        float presence = smoothstep(0.4, 0.7, cnoise3(vec3(qm.xz / 16800.0, 0.93)).r);
         float cov = clamp(s.coverage * 0.9 + wet * 0.35 - 0.45, 0.0, 1.0) * presence;   // cloudy days and ahead of weather only
         if (cov > 0.0) {
-            vec4 rows = cnoise3(vec3(q.x / 2520.0, 0.61, q.z / 2520.0));
-            vec4 puff = cnoise3(q / 420.0);
+            vec4 rows = cnoise3(vec3(qm.x / 2520.0, 0.61, qm.z / 2520.0));
+            vec4 puff = cnoise3(qm / 420.0);
             float sheet = smoothstep(0.6, 0.9, cov);
             float m = mix(puff.r * (0.6 + 0.4 * rows.r), 0.5 + 0.5 * rows.r, sheet);
             float shape = smoothstep(0.0, 0.25, h) * (1.0 - smoothstep(0.6, 1.0, h));
@@ -539,13 +563,13 @@ float cirrusFibres(vec2 w) {
 // fine fibres combed out along the wind with hooked tails, too fine for the volume's steps. Patches only, a few
 // regions at a time, and thickening ahead of a front. Returns premultiplied colour and opacity
 vec4 cirrusAt(vec3 o, vec3 d, float sceneDist) {
-    vec4 rg = cnoise3(vec3((o.xz + WIND) / 16800.0, 0.37));
+    vec4 rg = cnoise3(vec3((o.xz + WIND_HIGH) / 16800.0, 0.37));
     float cy = 1150.0 + 400.0 * rg.g;
     if (d.y < 1e-3) return vec4(0.0);
     float t = (cy - o.y) / d.y;
     if (t <= 0.0 || t > sceneDist) return vec4(0.0);
     vec3 p = o + d * t;
-    vec2 w = p.xz + WIND;
+    vec2 w = p.xz + WIND_HIGH;
     float patchN = cnoise3(vec3(w / 16800.0, 0.21)).r;
     vec3 fr = frontsAt(p.xz);
     float wet = clamp(max(sweepAt(SweepRain, p.xz) + sweepAt(SweepStorm, p.xz), fr.z), 0.0, 1.0);
@@ -569,7 +593,7 @@ vec4 cirrusAt(vec3 o, vec3 d, float sceneDist) {
     float y = (SunDir.w - 0.3) / 3.0;
     float glow = smoothstep(0.2, 0.03, y) * smoothstep(-0.1, -0.05, y);
     vec3 sv = y > -0.05 ? L : -L;
-    float f = dot(normalize(d.xz + vec2(1e-5)), normalize(sv.xz + vec2(1e-5)));
+    float f = dot(d.xz, normalize(sv.xz + vec2(1e-5)));   // eased toward the zenith, as in the deck's facing
     vec3 near = mix(vec3(1.0, 0.62, 0.3), vec3(0.9, 0.22, 0.2), smoothstep(0.03, -0.06, y));
     vec3 far = mix(vec3(1.0, 0.55, 0.62), vec3(0.62, 0.32, 0.66), smoothstep(0.0, -0.08, y));
     lit += mix(far, near, smoothstep(-0.3, 0.8, f)) * glow * (0.5 + 0.6 * max(f, 0.0)) * s.tint;
@@ -577,7 +601,68 @@ vec4 cirrusAt(vec3 o, vec3 d, float sceneDist) {
     return vec4(lit * a, a);
 }
 
+// a ray reaching no further than FLOOR_REACH whose highest point stays under the cloud floor can meet no cloud: every
+// part's gate is a height above the floor's bound, for any weather and wind the uniforms bring. The floor is dilated
+// over the ray's reach, so one read at its start covers it. The plume reaches down to the lava, so not near Orodruin
+const float FLOOR_REACH = 384.0;
+const float FLOOR_MARGIN = 8.0;
+const float FLOOR_SCALE = 1275.0;
+const float FLOOR_BOTTOM = -256.0;
+const float MID_DECK_BASE = 560.0;
+const float CIRRUS_BASE = 1150.0;
+bool underFloor(vec3 o, vec3 d, float dist) {
+    if (partOff(128) || partOff(16) || dist >= FLOOR_REACH) return false;
+    if (Volcano.z > 0.0 && dot(Volcano.xy, Volcano.xy) < 8000.0 * 8000.0) return false;
+    ivec2 ts = textureSize(FloorSampler, 0);
+    ivec2 at = clamp(ivec2(floor((o.xz - Map.xy) / Map.z * vec2(ts))), ivec2(0), ts - 1);
+    vec4 f = texelFetch(FloorSampler, at, 0) * FLOOR_SCALE + FLOOR_BOTTOM;
+    float lowest = min(min(f.r, f.b), MID_DECK_BASE);
+    if (Effects.x > 0.0) lowest = min(lowest, f.g);
+    // the march may run a fraction past the depth with its jittered end
+    float top = max(o.y, o.y + d.y * (dist + 1.0));
+    return top + FLOOR_MARGIN < min(lowest, CIRRUS_BASE);
+}
+
+// one sample of the main march: the sky (base, top) read where the ray really is, so a rising base doesn't terrace;
+// the point snapped to its block column in the wind's frame, the grid shifted by g; the plan view only inside the main
+// layer's reach
+float sampleOnce(vec3 at, float vox, vec2 g, bool fine, out vec3 p, out Sky s, out vec2 field) {
+    s = skyAt(at.xz);
+    p = at;
+    p.xz = (floor((p.xz + WIND + g) / vox) + 0.5) * vox - WIND - g;
+    field = p.y > s.base - (s.thunder > 0.05 ? 90.0 : 0.0) && p.y < s.top + 500.0 + 600.0 * s.thunder ? cloudField(p.xz + WIND, s) : vec2(0.0);
+    return density(p, s, fine, field);
+}
+
+// the same, blended with the field after a wrap while one fades in
+float sampleAt(vec3 at, float vox, vec2 g, bool fine, out vec3 p, out Sky s, out vec2 field) {
+    float d = sampleOnce(at, vox, g, fine, p, s, field);
+    float w = windFade();
+    if (w > 0.0) {
+        vec3 pb;
+        Sky sb;
+        vec2 fb;
+        useWinds(true);
+        float db = sampleOnce(at, vox, g, fine, pb, sb, fb);
+        useWinds(false);
+        d = mix(d, db, w);
+    }
+    return d;
+}
+
+vec4 cirrusFaded(vec3 o, vec3 d, float sceneDist) {
+    vec4 c = cirrusAt(o, d, sceneDist);
+    float w = FadeHigh.z * FadeHigh.z * (3.0 - 2.0 * FadeHigh.z);
+    if (w > 0.0) {
+        useWinds(true);
+        c = mix(c, cirrusAt(o, d, sceneDist), w);
+        useWinds(false);
+    }
+    return c;
+}
+
 void main() {
+    useWinds(false);
     // a quarter-size march samples the one pixel of its 2x2 block whose turn it is
     vec2 uv = texCoord + vec2(SweepRain.w, SweepStorm.w);
     float depth = texture(DepthSampler, uv).r;
@@ -600,9 +685,18 @@ void main() {
         }
     }
     vec3 origin = Camera.xyz;
+    // dropped unmarched: the same empty pixel the march would leave. Verify marches it anyway; the steps view shows it blue
+    bool skipped = underFloor(origin, dir, sceneDist);
+    if (skipped && !partOff(32)) {
+        if (partOff(64)) {
+            fragColor = vec4(0.0, 0.0, 0.6, 1.0);
+            return;
+        }
+        discard;
+    }
 
     // the slab every effect lives in
-    vec4 cirrus = Effects.w > 0.5 && shown(4) ? cirrusAt(origin, dir, sceneDist) : vec4(0.0);
+    vec4 cirrus = Effects.w > 0.5 && shown(4) ? cirrusFaded(origin, dir, sceneDist) : vec4(0.0);
     float lowY = Effects.x > 0.0 ? 56.0 : max(Wind.w, Cond.y) > 0.05 ? 80.0 : 180.0;
     float highY = max(Wind.w, Cond.y) > 0.05 ? 1450.0 : 905.0;
     // the Reek's slab is taller than any other: a ray that meets it, here or out along its way, reaches up to its top
@@ -667,7 +761,9 @@ void main() {
     float golden = smoothstep(0.23, 0.04, sunY) * smoothstep(-0.1, -0.03, sunY);
     // the true sun, also after Java has swapped the light for the moon at sunY -0.05, so the glow stays on the sun's side
     vec3 sunVec = sunY > -0.05 ? light : -light;
-    float facing = dot(normalize(dir.xz + vec2(1e-5)), normalize(sunVec.xz + vec2(1e-5)));
+    // the ray's bearing toward the sun, scaled by how far it leans from straight up: every bearing meets at the zenith,
+    // so a normalised bearing there would split the sky into a sharp sun-side fan and an away side
+    float facing = dot(dir.xz, normalize(sunVec.xz + vec2(1e-5)));
     float toward = 0.35 + 0.65 * pow(max(facing, 0.0), 2.0);
     // the low sun's light reddens as its path through the air lengthens: white gold, then orange, then red
     vec3 directCol = mix(vec3(1.0, 0.82, 0.55), vec3(1.0, 0.52, 0.22), smoothstep(0.16, 0.05, sunY));
@@ -701,26 +797,58 @@ void main() {
     vec3 color = vec3(0.0);
     float transmittance = 1.0;
     float seenAt = 0.0, seen = 0.0;
+    int marched = 0;
+    bool touched = false;
+    // where the last empty sample was, for the far steps' first meeting with cloud
+    float tPrev = tStart;
+    // this pixel's shift of the far column grid, a new one each frame
+    vec2 colShift = vec2(hashW, fract(hashW * 61.803 + jitter));
     // the last light reaching the cloud, reused once the ray is nearly solid and further samples can't show
     float lastShadow = 0.0, lastMoon = 0.0;
     for (int i = 0; i < 128; i++) {
         if (float(i) >= steps || t > t1 || transmittance < 0.02) break;
+        marched++;
         // clouds are read in block columns across the ground, in the wind's frame so they drift with the cloud, never in
         // height. The column size doubles with distance; through the upper half of each doubling a pixel takes the coarser
         // size by chance, so the change fades in rather than drawing rings round the eye
         float voxL = max(0.0, log2(t / 800.0));
         float voxLevel = floor(voxL) + (fract(sin(float(i) * 7.31 + hashW * 91.7) * 43758.5453) < smoothstep(0.4, 1.0, fract(voxL)) ? 1.0 : 0.0);
         float vox = min(32.0, 8.0 * exp2(voxLevel));
-        // each step is sampled at the pixel's own jittered point along it, not its start, so long steps don't band
-        vec3 p = origin + dir * min(t + stepLen * jitter, t1);
-        // the sky (base, top) is read where the ray really is, not per column, so a rising base doesn't terrace
-        Sky s = skyAt(p.xz);
-        p.xz = (floor((p.xz + WIND) / vox) + 0.5) * vox - WIND;
-        // the plan view is only needed inside the main layer's reach
-        vec2 field = p.y > s.base - (s.thunder > 0.05 ? 90.0 : 0.0) && p.y < s.top + 500.0 + 600.0 * s.thunder ? cloudField(p.xz + WIND, s) : vec2(0.0);
+        // far off, neighbouring rows look along nearly one bearing and would meet the same columns, each column's top a
+        // level shelf: there the grid shifts per pixel and frame, and the resolve averages the shelves into grain
+        vec2 g = colShift * vox * smoothstep(1600.0, 3200.0, t);
         // past a few km the fine detail is smaller than a pixel
-        float d = density(p, s, detail && (t < 5000.0 || partOff(16)), field);
+        bool fine = detail && (t < 5000.0 || partOff(16));
+        // each step is sampled at the pixel's own jittered point along it, not its start, so long steps don't band
+        float tS = min(t + stepLen * jitter, t1);
+        vec3 p;
+        Sky s;
+        vec2 field;
+        float d = sampleAt(origin + dir * tS, vox, g, fine, p, s, field);
+        // a stretched far step that first meets cloud halves its way back twice toward the last empty sample, so a thin
+        // top is met where it is, not wherever that pixel's jitter fell in a step of hundreds of blocks
+        if (d > 0.002 && !touched && stepLen > MAX_STEP) {
+            float lo = tPrev, hi = tS;
+            for (int k = 0; k < 2; k++) {
+                float tm = 0.5 * (lo + hi);
+                vec3 pm;
+                Sky sm;
+                vec2 fm;
+                float dm = sampleAt(origin + dir * tm, vox, g, fine, pm, sm, fm);
+                if (dm > 0.002) {
+                    hi = tm;
+                    p = pm;
+                    s = sm;
+                    field = fm;
+                    d = dm;
+                } else {
+                    lo = tm;
+                }
+            }
+        }
+        tPrev = tS;
         if (d > 0.002) {
+            touched = true;
             float sigma = d * 0.05 * (1.0 + s.darkness);
             // a ray skimming along the deck runs through thousands of blocks of it and goes solid white; far off
             // the deck thins, so distant land and the feet of mountains still show through it as haze
@@ -844,7 +972,17 @@ void main() {
     }
 
     float alpha = 1.0 - transmittance;
-    if (alpha < 0.003 && cirrus.a < 0.003) discard;
+    if (partOff(64)) {
+        fragColor = vec4(vec3(float(marched) / 128.0), 1.0);
+        return;
+    }
+    bool empty = alpha < 0.003 && cirrus.a < 0.003;
+    // verify: a ray the skip would have dropped that met any cloud at all
+    if (skipped && (touched || !empty)) {
+        fragColor = vec4(1.0, 0.0, 1.0, 1.0);
+        return;
+    }
+    if (empty) discard;
     vec3 rgb = color / max(alpha, 1e-4);
     // far clouds melt into the fog colour of the sky
     // by where the cloud actually is along the ray, not where the ray stops, so a cloud over far land fades the same

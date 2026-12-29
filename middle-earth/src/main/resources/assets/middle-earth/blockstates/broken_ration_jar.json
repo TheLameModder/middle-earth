@@ -1,0 +1,37 @@
+{
+  "variants": {
+    "shards=1": {
+      "model": "middle-earth:block/broken_ration_jar_stage1"
+    },
+    "shards=2": {
+      "model": "middle-earth:block/broken_ration_jar_stage1"
+    },
+    "shards=3": {
+      "model": "middle-earth:block/broken_ration_jar_stage1"
+    },
+    "shards=4": {
+      "model": "middle-earth:block/broken_ration_jar_stage2"
+    },
+    "shards=5": {
+      "model": "middle-earth:block/broken_ration_jar_stage2"
+    },
+    "shards=6": {
+      "model": "middle-earth:block/broken_ration_jar_stage2"
+    },
+    "shards=7": {
+      "model": "middle-earth:block/broken_ration_jar_stage3"
+    },
+    "shards=8": {
+      "model": "middle-earth:block/broken_ration_jar_stage3"
+    },
+    "shards=9": {
+      "model": "middle-earth:block/broken_ration_jar_stage3"
+    },
+    "shards=10": {
+      "model": "middle-earth:block/broken_ration_jar_stage3"
+    },
+    "shards=11": {
+      "model": "middle-earth:block/broken_ration_jar_stage3"
+    }
+  }
+}

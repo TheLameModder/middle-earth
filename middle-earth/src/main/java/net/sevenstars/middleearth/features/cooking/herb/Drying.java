@@ -31,10 +31,6 @@ public record Drying(String look, Item dried, Item smoked) {
         return FRESH.get(fresh);
     }
 
-    public static boolean isDried(Item item) {
-        return LOOKS.containsKey(item) && !FRESH.containsKey(item);
-    }
-
     /** The bunch model name for anything hung on a rack, fresh or dried; null if it never hangs there. */
     public static @Nullable String look(Item item) {
         String[] look = LOOKS.get(item);

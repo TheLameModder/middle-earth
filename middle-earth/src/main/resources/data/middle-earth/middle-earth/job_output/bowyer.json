@@ -1,0 +1,9 @@
+{
+  "items": {
+    "minecraft:arrow": 8
+  },
+  "master_items": {
+    "minecraft:bow": 1
+  },
+  "value": 6
+}

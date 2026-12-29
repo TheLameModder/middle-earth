@@ -1,0 +1,7 @@
+{
+  "parent": "middle-earth:block/calcite_statue_top",
+  "textures": {
+    "1": "middle-earth:block/calcite_statue_mossy",
+    "particle": "middle-earth:block/calcite_statue_mossy"
+  }
+}

@@ -19,6 +19,17 @@ dependencies {
     implementation(include("org.tukaani:xz:1.10"))
 }
 
+// plain unit tests (JUnit 5): src/test, run with :middle-earth:test. Pure logic only: they load no game classes
+dependencies {
+    testImplementation platform("org.junit:junit-bom:5.11.4")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+}
+
 // World Update automated in-game tests (Minecraft's GameTest system): src/gametest, run with runGameTest.
 // runClientGameTest drives a real client from the same source set (fabric-client-gametest entrypoints) in its own
 // fresh run directory, build/run/clientGameTest, and leaves its screenshots there. Not part of the shipped mod.
@@ -32,6 +43,11 @@ fabricApi {
     }
 }
 
+// gametests fail on any light-map call the sharded light maps have no sharded form for; a release flattens and logs
+tasks.matching { it.name == 'runGameTest' }.configureEach {
+    jvmArgs '-Dmiddleearth.lightShardsStrict=true'
+}
+
 loom {
     runs {
         // Java 21's G1 can throw a false OutOfMemoryError while native code holds the GC locker; retry longer
@@ -42,7 +58,7 @@ loom {
             vmArgs "-XX:+UnlockDiagnosticVMOptions", "-XX:GCLockerRetryAllocationCount=100"
         }
         clientGameTest {
-            vmArgs "-Xmx4G", "-XX:+UnlockDiagnosticVMOptions", "-XX:GCLockerRetryAllocationCount=100"
+            vmArgs "-Xmx4G", "-XX:+UnlockDiagnosticVMOptions", "-XX:GCLockerRetryAllocationCount=100", "-Dmiddleearth.lightShardsStrict=true"
             programArgs "--width", "1280", "--height", "720"
         }
         datagenClient {
@@ -135,4 +151,27 @@ tasks.register('checkMapBundle', JavaExec) {
     doFirst {
         scratch.deleteDir()
     }
+}
+
+// relief/files.txt lists the relief pack folder, so a new lore location only needs its crop_ file dropped in
+def reliefPackDir = file('src/main/resources/assets/middle-earth/relief')
+def reliefListDir = layout.buildDirectory.dir('generated/reliefList')
+tasks.register('reliefFileList') {
+    group = 'middle-earth'
+    description = 'Writes the relief pack\'s files.txt from the folder\'s contents.'
+    def packFiles = fileTree(reliefPackDir) { exclude 'files.txt', 'pack.id', 'NOTICE.txt' }
+    inputs.files(packFiles).withPropertyName('reliefPack')
+    outputs.dir(reliefListDir)
+    doLast {
+        def out = reliefListDir.get().file('assets/middle-earth/relief/files.txt').asFile
+        out.parentFile.mkdirs()
+        def names = packFiles.files.findAll { it.parentFile == reliefPackDir }.collect { it.name }.sort()
+        out.text = names.join('\n') + '\n'
+    }
+}
+
+processResources {
+    // a hand-written list or stamp left in the folder never ships; the generated list does
+    exclude { it.file.parentFile == reliefPackDir && it.name in ['files.txt', 'pack.id'] }
+    from(tasks.named('reliefFileList'))
 }

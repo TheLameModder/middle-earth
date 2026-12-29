@@ -126,8 +126,8 @@ public class MapBasedBiomePool {
         add(new Color(0x7e9481), new MapBasedCustomBiome(BiomeKeyRegistryME.TOL_MORWEN, 9, BiomeDataConfigsME.foothillModifier));
         add(new Color(0x5f8f6e), new MapBasedCustomBiome(BiomeKeyRegistryME.TOL_FUIN_HIGHLANDS, 34, BiomeDataConfigsME.foothillModifier));
         add(new Color(0x2f4a3a), new MapBasedCustomBiome(BiomeKeyRegistryME.TAUR_NU_FUIN, 44, BiomeDataConfigsME.woodlandModifier));
-        add(new Color(0x8fb07a), new MapBasedCustomBiome(BiomeKeyRegistryME.HIMLING_SLOPES, 22, BiomeDataConfigsME.foothillModifier));
-        add(new Color(0x9a9a86), new MapBasedCustomBiome(BiomeKeyRegistryME.HIMLING_CROWN, 50, BiomeDataConfigsME.foothillModifier));
+        add(new Color(0x8fb07a), new MapBasedCustomBiome(BiomeKeyRegistryME.HIMRING_SLOPES, 22, BiomeDataConfigsME.foothillModifier));
+        add(new Color(0x9a9a86), new MapBasedCustomBiome(BiomeKeyRegistryME.HIMRING_CROWN, 50, BiomeDataConfigsME.foothillModifier));
         add(new Color(0x26cf5e), new MapBasedCustomBiome(BiomeKeyRegistryME.BELFALAS, 4, BiomeDataConfigsME.landModifier));
         add(new Color(0x22C457), new MapBasedCustomBiome(BiomeKeyRegistryME.BELFALAS_FOREST, 6, BiomeDataConfigsME.landModifier));
         add(new Color(0x23ad51), new MapBasedCustomBiome(BiomeKeyRegistryME.BELFALAS_HILLS, 37, BiomeDataConfigsME.mountainModifier));

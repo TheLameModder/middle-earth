@@ -5,7 +5,6 @@ import net.minecraft.entity.ai.TargetPredicate;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.MathHelper;
 import net.sevenstars.middleearth.features.npcs.NpcEntity;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,7 +17,7 @@ final class LookAtPlayerBehaviour extends Behaviour {
 
     private @Nullable TargetPredicate predicate = null;
     private @Nullable PlayerEntity target = null;
-    // In think ticks
+    // In ticks
     private int lookTime;
 
     LookAtPlayerBehaviour() {
@@ -27,7 +26,7 @@ final class LookAtPlayerBehaviour extends Behaviour {
 
     @Override
     boolean canStart(NpcEntity npc) {
-        if(npc.getRandom().nextFloat() >= LOOK_CHANCE)
+        if(!NpcDetail.chance(npc, LOOK_CHANCE))
             return false;
         if(predicate == null) {
             Predicate<Entity> notRiding = EntityPredicates.rides(npc);
@@ -50,7 +49,7 @@ final class LookAtPlayerBehaviour extends Behaviour {
 
     @Override
     void start(NpcEntity npc) {
-        lookTime = MathHelper.ceilDiv(LOOK_TIME + npc.getRandom().nextInt(LOOK_TIME_VARIATION), 2);
+        lookTime = LOOK_TIME + npc.getRandom().nextInt(LOOK_TIME_VARIATION);
     }
 
     @Override
@@ -64,5 +63,11 @@ final class LookAtPlayerBehaviour extends Behaviour {
             return;
         npc.getLookControl().lookAt(target.getX(), target.getEyeY(), target.getZ());
         lookTime--;
+    }
+
+    // Holds the gaze every tick, so a slower thinker doesn't glance and look away
+    @Override
+    boolean runsEveryTick() {
+        return true;
     }
 }

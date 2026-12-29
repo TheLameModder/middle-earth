@@ -1,0 +1,10 @@
+{
+  "input": "middle-earth:sturgeon",
+  "look": "sturgeon",
+  "air": {
+    "id": "middle-earth:dried_sturgeon"
+  },
+  "smoke": {
+    "id": "middle-earth:smoked_sturgeon"
+  }
+}

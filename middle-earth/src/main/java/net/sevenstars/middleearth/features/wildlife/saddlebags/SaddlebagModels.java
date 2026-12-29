@@ -45,7 +45,7 @@ public final class SaddlebagModels {
         HORSE(new Fit(new String[]{"body"}, 0, -8.05F, 0.4F, 0, 5.05F, 1.0F), 8.05F, 1.0F),
         DONKEY(HORSE.fit, 8.05F, 0.87F),
         MULE(HORSE.fit, 8.05F, 0.92F),
-        PONY(new Fit(new String[]{"body"}, 0, -8.05F, 0.4F, 0, 5.05F, 0.75F), 8.05F, 1.0F),
+        PONY(new Fit(new String[]{"body"}, 0, -5.05F, -4.0F, 0, 5.05F, 0.75F), 8.05F, 1.0F),
         CAMEL(new Fit(new String[]{"body"}, 0, -12, -2.6F, 0, 7.55F, 1.2F), 0, 1.0F),
         BROADHOOF_GOAT(new Fit(new String[]{"broadhoof_goat", "body"}, 0, -9, 2.5F, 0, 6.05F, 1.1F), 0, 1.0F),
         GREAT_HORN(new Fit(new String[]{"root", "body", "front_half", "back_body"}, 0, -4.7F, 4.5F, 0, 5.75F, 1.1F), 0, 1.0F),
@@ -85,7 +85,8 @@ public final class SaddlebagModels {
         public EntityModel<?> model(boolean overChest) {
             ModelPart root = bags(overChest).createModel();
             return switch (this) {
-                case HORSE, DONKEY, MULE, PONY -> new HorseBags(root);
+                case HORSE, DONKEY, MULE -> new HorseBags(root);
+                case PONY -> new ShirePonyRenderer.Model(root);
                 case CAMEL -> new CamelEntityModel(root);
                 case BROADHOOF_GOAT -> new BroadhoofGoatModel(root);
                 case GREAT_HORN -> new GreatHornModel(root);
@@ -115,7 +116,7 @@ public final class SaddlebagModels {
                 .cuboid(-side - 0.5F, -0.5F, 2, side * 2 + 1, 1, 1), ModelTransform.NONE);
     }
 
-    /** Horse, donkey, mule and pony share the horse family's part names and poses. */
+    /** Horse, donkey and mule share the horse family's part names and poses. */
     public static class HorseBags extends AbstractHorseEntityModel<LivingHorseEntityRenderState> {
         public HorseBags(ModelPart root) {
             super(root);

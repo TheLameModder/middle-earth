@@ -122,8 +122,7 @@ public class SimpleItemModel {
             add(ResourceItemsME.CITRINE_SHARD);
             // The focused lamps show their 3D block model instead (assets/middle-earth/items).
             for (Item lapidary : ResourceItemsME.LAPIDARY_ITEMS) {
-                if (!(lapidary instanceof BlockItem) // the lamps and pumps have their own models
-                        && lapidary != ResourceItemsME.STANDARD_PUMP && lapidary != ResourceItemsME.NUMENOREAN_PUMP) {
+                if (!(lapidary instanceof BlockItem)) { // the lamps have their own models
                     add(lapidary);
                 }
             }

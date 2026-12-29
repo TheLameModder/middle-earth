@@ -3,8 +3,7 @@ package net.sevenstars.middleearth.features.generation.chunkgen.map;
 import net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkGenerator;
 import net.sevenstars.middleearth.features.generation.noise.SaltedSimplexNoise;
 
-import java.util.HashMap;
-import java.util.Map;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
 // Named hills set by hand on top of the map height. Positions in initial map pixels, sizes in blocks.
 public final class MapHills {
@@ -72,7 +71,9 @@ public final class MapHills {
         }
     }
 
-    private static final Map<Long, Hill[]> BY_CELL = new HashMap<>();
+    // filled once in the static block and only read after, so worker threads share it safely; primitive keys, as raise
+    // runs for every column generated
+    private static final Long2ObjectOpenHashMap<Hill[]> BY_CELL = new Long2ObjectOpenHashMap<>();
 
     static {
         // Heights at ~5 m a block, "vista first": each sized to read from where it is seen in the books and films.

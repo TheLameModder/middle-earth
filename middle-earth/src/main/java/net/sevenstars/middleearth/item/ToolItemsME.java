@@ -64,14 +64,11 @@ public class ToolItemsME {
     private static final float IRON_HOE_ATTACK_SPEED = -2f;
 
     public static final Item BRONZE_CHISEL = registerItemHandheld("bronze_chisel",
-            Item::new, new Item.Settings().maxCount(1).repairable(ItemTagsME.BRONZE_TOOL_MATERIALS)
-                    .component(DataComponentTypes.MAX_DAMAGE, 2));
+            Item::new, new Item.Settings().maxDamage(2).repairable(ItemTagsME.BRONZE_TOOL_MATERIALS));
     public static final Item IRON_CHISEL = registerItemHandheld("iron_chisel",
-            Item::new, new Item.Settings().maxCount(1).repairable(ItemTags.IRON_TOOL_MATERIALS)
-                    .component(DataComponentTypes.MAX_DAMAGE, 4));
+            Item::new, new Item.Settings().maxDamage(4).repairable(ItemTags.IRON_TOOL_MATERIALS));
     public static final Item STEEL_CHISEL = registerItemHandheld("steel_chisel",
-            Item::new, new Item.Settings().maxCount(1).repairable(ItemTagsME.STEEL_TOOL_MATERIALS)
-                    .component(DataComponentTypes.MAX_DAMAGE, 16));
+            Item::new, new Item.Settings().maxDamage(16).repairable(ItemTagsME.STEEL_TOOL_MATERIALS));
     public static final Item MITHRIL_CHISEL = registerItemHandheld("mithril_chisel",
             Item::new, new Item.Settings().maxCount(1));
 

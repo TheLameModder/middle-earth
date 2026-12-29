@@ -2,17 +2,20 @@ package net.sevenstars.middleearth.features.world.settlement;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * A settlement's numbers: hidden prosperity and its target, treasury in copper, tax rate, unpaid upkeep days,
  * the copy of its store chests, the item changes still to be made to those chests, timed effects and the small
- * price nudges left by recent player trade.
+ * price nudges left by recent player trade, and its work in progress (see SettlementWork).
  */
 public class SettlementEconomy {
     public record Effect(String id, int value, int days) {
@@ -37,7 +40,9 @@ public class SettlementEconomy {
             Effect.CODEC.listOf().optionalFieldOf("effects", List.of()).forGetter(e -> e.effects),
             Codec.LONG.optionalFieldOf("last_income", 0L).forGetter(e -> e.lastIncome),
             Codec.LONG.optionalFieldOf("last_upkeep", 0L).forGetter(e -> e.lastUpkeep),
-            Codec.unboundedMap(Identifier.CODEC, Codec.DOUBLE).optionalFieldOf("nudges", Map.of()).forGetter(e -> e.nudges)
+            Codec.unboundedMap(Identifier.CODEC, Codec.DOUBLE).optionalFieldOf("nudges", Map.of()).forGetter(e -> e.nudges),
+            SettlementWork.CODEC.optionalFieldOf("work").forGetter(e -> Optional.of(e.work)),
+            Codec.BOOL.optionalFieldOf("steward_trade", false).forGetter(e -> e.stewardTrade)
     ).apply(i, SettlementEconomy::new));
 
     public int prosperity;
@@ -52,10 +57,13 @@ public class SettlementEconomy {
     public long lastIncome;
     public long lastUpkeep;
     public final Map<Identifier, Double> nudges = new HashMap<>();
+    public final SettlementWork work;
+    /** Whether a player-stewarded settlement trades with the faction on its own; NPC-run ones always do. */
+    public boolean stewardTrade;
 
     public SettlementEconomy(int prosperity, int target, int rapidDays, long treasury, int taxRate, int unpaidDays,
                              Map<Identifier, Integer> stores, Map<Identifier, Integer> pending, List<Effect> effects, long lastIncome, long lastUpkeep,
-                             Map<Identifier, Double> nudges) {
+                             Map<Identifier, Double> nudges, Optional<SettlementWork> work, boolean stewardTrade) {
         this.prosperity = prosperity;
         this.target = target;
         this.rapidDays = rapidDays;
@@ -68,11 +76,13 @@ public class SettlementEconomy {
         this.lastIncome = lastIncome;
         this.lastUpkeep = lastUpkeep;
         this.nudges.putAll(nudges);
+        this.work = work.orElseGet(SettlementWork::new);
+        this.stewardTrade = stewardTrade;
     }
 
     public static SettlementEconomy start(SettlementRules rules, long treasury) {
         return new SettlementEconomy(rules.prosperity().start(), rules.prosperity().start(), 0, treasury, rules.money().npcTax(), 0,
-                Map.of(), Map.of(), List.of(), 0, 0, Map.of());
+                Map.of(), Map.of(), List.of(), 0, 0, Map.of(), Optional.empty(), false);
     }
 
     /** Adds to (or with a negative count takes from) the copy, and remembers the change for the real chests. */
@@ -87,6 +97,14 @@ public class SettlementEconomy {
             pending.remove(item);
     }
 
+    /** A whole stack (with its components) made for the stores: counted in the copy by its item, and queued for the chests. */
+    public void addStack(ItemStack stack, int count) {
+        if (count <= 0 || stack.isEmpty())
+            return;
+        stores.merge(Registries.ITEM.getId(stack.getItem()), count, Integer::sum);
+        work.addLot(stack, count);
+    }
+
     public int count(Identifier item) {
         return stores.getOrDefault(item, 0);
     }
@@ -96,7 +114,7 @@ public class SettlementEconomy {
         return o instanceof SettlementEconomy e && prosperity == e.prosperity && target == e.target && rapidDays == e.rapidDays
                 && treasury == e.treasury && taxRate == e.taxRate && unpaidDays == e.unpaidDays && stores.equals(e.stores)
                 && pending.equals(e.pending) && effects.equals(e.effects) && lastIncome == e.lastIncome && lastUpkeep == e.lastUpkeep
-                && nudges.equals(e.nudges);
+                && nudges.equals(e.nudges) && work.equals(e.work) && stewardTrade == e.stewardTrade;
     }
 
     @Override

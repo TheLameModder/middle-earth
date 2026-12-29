@@ -10,15 +10,17 @@ import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
 import net.sevenstars.middleearth.MiddleEarth;
 
-// The ghost on the player body, see-through and glowing faintly whatever the light; fainter still while it only
-// drifts about its spot
+// The ghost on the player body, see-through and fully lit whatever the light; fainter still while it only drifts
+// about its spot. Its see-through layer keeps the ghost's depth, so clouds and water sort behind it, not over it
 @Environment(EnvType.CLIENT)
 public class HimringGhostRenderer extends BipedEntityRenderer<HimringGhostEntity, HimringGhostRenderState, BipedEntityModel<HimringGhostRenderState>> {
     private static final Identifier ROUSED = MiddleEarth.id("textures/entities/himring_ghost/ghost.png");
     private static final Identifier FADED = MiddleEarth.id("textures/entities/himring_ghost/ghost_faded.png");
     private static final float SCALE = 1.05f;
+    private static final int FULL_LIGHT = 15;
 
     public HimringGhostRenderer(EntityRendererFactory.Context context) {
         super(context, new BipedEntityModel<>(context.getPart(EntityModelLayers.PLAYER)), 0.0f);
@@ -42,7 +44,12 @@ public class HimringGhostRenderer extends BipedEntityRenderer<HimringGhostEntity
 
     @Override
     protected RenderLayer getRenderLayer(HimringGhostRenderState state, boolean showBody, boolean translucent, boolean showOutline) {
-        return RenderLayers.entityTranslucentEmissive(getTexture(state));
+        return RenderLayers.entityTranslucent(getTexture(state));
+    }
+
+    @Override
+    protected int getBlockLight(HimringGhostEntity ghost, BlockPos pos) {
+        return FULL_LIGHT;
     }
 
     @Override

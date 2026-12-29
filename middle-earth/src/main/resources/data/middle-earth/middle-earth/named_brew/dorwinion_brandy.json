@@ -1,0 +1,12 @@
+{
+  "brew": "middle-earth:grape_brandy",
+  "name": "Dorwinion Brandy",
+  "made_by": "brewers of Dorwinion",
+  "job": "middle-earth:brewer",
+  "biomes": [
+    "middle-earth:dorwinion",
+    "middle-earth:dorwinion_hills",
+    "middle-earth:dorwinion_lavender_field"
+  ],
+  "grades": 2
+}

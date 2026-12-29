@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "middle-earth:broken_burial_urn",
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "middle-earth:broken_burial_urn",
+              "properties": [
+                "shards"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

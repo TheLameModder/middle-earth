@@ -2,6 +2,7 @@
   "type": "minecraft:block",
   "pools": [
     {
+      "rolls": 1.0,
       "bonus_rolls": 0.0,
       "conditions": [
         {
@@ -11,19 +12,119 @@
       "entries": [
         {
           "type": "minecraft:item",
+          "name": "middle-earth:calcite_statue",
           "conditions": [
             {
-              "block": "middle-earth:calcite_statue",
               "condition": "minecraft:block_state_property",
+              "block": "middle-earth:calcite_statue",
               "properties": {
                 "half": "lower"
               }
             }
           ],
-          "name": "middle-earth:calcite_statue"
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "middle-earth:calcite_statue",
+              "properties": [
+                "condition"
+              ],
+              "conditions": [
+                {
+                  "condition": "minecraft:inverted",
+                  "term": {
+                    "condition": "minecraft:block_state_property",
+                    "block": "middle-earth:calcite_statue",
+                    "properties": {
+                      "condition": "intact"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "function": "minecraft:copy_state",
+              "block": "middle-earth:calcite_statue",
+              "properties": [
+                "aged"
+              ],
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "middle-earth:calcite_statue",
+                  "properties": {
+                    "aged": "true"
+                  }
+                }
+              ]
+            },
+            {
+              "function": "minecraft:copy_state",
+              "block": "middle-earth:calcite_statue",
+              "properties": [
+                "mossy"
+              ],
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "middle-earth:calcite_statue",
+                  "properties": {
+                    "mossy": "true"
+                  }
+                }
+              ]
+            },
+            {
+              "function": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "item.middle-earth.calcite_statue.cracked"
+              },
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "middle-earth:calcite_statue",
+                  "properties": {
+                    "condition": "cracked"
+                  }
+                }
+              ]
+            },
+            {
+              "function": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "item.middle-earth.calcite_statue.ruined"
+              },
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "middle-earth:calcite_statue",
+                  "properties": {
+                    "condition": "ruined"
+                  }
+                }
+              ]
+            },
+            {
+              "function": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "item.middle-earth.calcite_statue.broken"
+              },
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "middle-earth:calcite_statue",
+                  "properties": {
+                    "condition": "broken"
+                  }
+                }
+              ]
+            }
+          ]
         }
-      ],
-      "rolls": 1.0
+      ]
     }
   ]
 }

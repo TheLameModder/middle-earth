@@ -64,7 +64,7 @@ public class NpcRelations {
     private static Relation ofPlayer(NpcEntity npc, PlayerEntity player) {
         if(player.getEntityWorld().isClient() || !player.canTakeDamage())
             return Relation.NEUTRAL;
-        PlayerData playerData = StateSaverAndLoader.getPlayerState(player);
+        PlayerData playerData = StateSaverAndLoader.findPlayerState(player);
         Identifier playerFaction = playerData == null ? null : playerData.getFaction();
         Faction faction = npc.getFaction();
         // Good factions leave a player who hasn't joined a faction alone

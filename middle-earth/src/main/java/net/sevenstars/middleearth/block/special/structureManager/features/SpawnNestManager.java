@@ -231,6 +231,7 @@ public class SpawnNestManager {
             job = guardDuty(world, hostPos, site);
         job.ifPresent(npc::takeJob);
         npc.assignHost(hostPos);
+        npc.setTier(Settlements.tierFor(world, hostPos, npc.getJobId(), world.getRandom()));
         Settlements.arrived(world, hostPos, npc.getJobId());
         if(npc.isPrisoner()) {
             npc.setPrisonCell(PrisonCell.around(world, npc.getBlockPos()));

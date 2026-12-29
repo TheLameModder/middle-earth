@@ -1,0 +1,9 @@
+{
+  "slots": {
+    "head": {"chance": 0.5, "items": [{"item": "minecraft:iron_helmet"}]},
+    "chest": {"chance": 0.5, "items": [{"item": "minecraft:iron_chestplate"}]},
+    "legs": {"chance": 0.5, "items": [{"item": "minecraft:iron_leggings", "weight": 3}, {"item": "minecraft:iron_helmet"}]},
+    "feet": {"chance": 0.5, "items": [{"item": "minecraft:iron_boots"}]}
+  },
+  "min": 1
+}

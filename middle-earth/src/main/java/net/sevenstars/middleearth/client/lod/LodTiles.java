@@ -25,6 +25,7 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -40,9 +41,21 @@ import java.util.regex.Pattern;
 @Environment(EnvType.CLIENT)
 final class LodTiles {
     static final int CELLS = 64;
-    // real block columns only for 1- and 2-block cells; coarser columns read as big cubes, so the smooth rings
-    // beyond carry the voxel look as a fine shaded cell grain (me_lod.fsh)
+    // real block columns for 1- and 2-block cells; past them, Far detail adds terrace rings (4- and 8-block cells at
+    // whole-block heights, coloured like the smooth rings and carrying me_lod.fsh's cell grain, so they read as stepped
+    // ground rather than big cubes) before the smooth rings take over
     static final int BLOCKY_LEVELS = 2;
+    private static final int[] STEPPED_LEVELS = {BLOCKY_LEVELS, BLOCKY_LEVELS + 1, BLOCKY_LEVELS + 2};
+    // set on the render thread when Far detail changes, which also rebuilds every tile
+    private static volatile int steppedLevels = BLOCKY_LEVELS;
+
+    static int steppedLevels() {
+        return steppedLevels;
+    }
+
+    static void farDetail(int detail) {
+        steppedLevels = STEPPED_LEVELS[Math.max(0, Math.min(STEPPED_LEVELS.length - 1, detail))];
+    }
     // box trees (no silhouettes file) stop here; tree cards reach a level further than the block columns
     private static final int TREE_LEVELS = 3;
     static final int CARD_LEVELS = 5;
@@ -57,9 +70,17 @@ final class LodTiles {
     // foothills), so a dense wood never turns to a flat sheet beside one that keeps its trees
     private static final float GREAT_DENSITY = 10f;
 
+    // biome ids by path, made once per biome rather than once per tile (asked from the far-view workers)
+    private static final ConcurrentHashMap<String, Identifier> BIOME_IDS = new ConcurrentHashMap<>();
+    private static final Identifier WATER_STILL = Identifier.ofVanilla("block/water_still");
+
+    private static Identifier biomeId(String path) {
+        return Identifier.of("middle-earth", path);
+    }
+
     private static boolean great(String biomePath) {
         if (GREAT_FORESTS.contains(biomePath)) return true;
-        LodTrees.Mix m = LodTrees.mix(Identifier.of("middle-earth", biomePath));
+        LodTrees.Mix m = LodTrees.mix(BIOME_IDS.computeIfAbsent(biomePath, LodTiles::biomeId));
         return m != null && m.perChunk() >= GREAT_DENSITY;
     }
 
@@ -131,7 +152,8 @@ final class LodTiles {
     private static final class Mesh {
         ByteBuffer buf = MemoryUtil.memAlloc(1 << 20);
         final int level;
-        // CROWN on a real tree's crown: me_lod.fsh drops it wherever the real chunk is drawn, so the two never overlap
+        // CROWN on a real tree's crown: me_lod.fsh drops it wherever the real chunk is drawn, so the two never overlap;
+        // WATER on open water, which me_lod.fsh gives the near water's sky sheen
         int flag;
         // the tile's baked skyline, null for open sky
         TerrainHorizons.Grid horizon;
@@ -217,7 +239,10 @@ final class LodTiles {
     static Output build(int level, int tx, int tz) {
         int cell = cellSize(level);
         int x0 = tx * tileSize(level), z0 = tz * tileSize(level);
-        boolean blocky = level < BLOCKY_LEVELS;
+        boolean blocky = level < steppedLevels;
+        // a terrace cell stands for many blocks: its colour is the slope's ground mix, as on the smooth rings
+        boolean terrace = blocky && level >= BLOCKY_LEVELS;
+        boolean mixed = !blocky || terrace;
         // blocky cells are sampled at their centres, smooth ones at their corners
         int n = CELLS + 2 * B + 1;
         float off = blocky ? cell * 0.5f : 0;
@@ -275,7 +300,7 @@ final class LodTiles {
                     // a block and a half under: at the loaded world's edge (300-500 blocks out) the depth buffer resolves only
                     // a few tenths of a block, so at 0.6 under the two waters still fought in specks
                     top[c] = waterY - 1.6f;
-                    colour[c] = tint(LodColours.texture(Identifier.ofVanilla("block/water_still")), mc != null ? mc.getWaterColor() : 0x3F76E4);
+                    colour[c] = tint(LodColours.texture(WATER_STILL), mc != null ? mc.getWaterColor() : 0x3F76E4);
                     side[c] = colour[c];
                     continue;
                 }
@@ -287,12 +312,12 @@ final class LodTiles {
                 if (block == Blocks.GRAVEL) block = gravel = localGravel(biome, x, z, y);
                 int snow = Snowline.at(biome != null ? biome.getBiomeKey() : null, x, z, y, angle);
                 block = climate(block, snow, biome);
-                if (snow == 1 && blocky) block = Blocks.SNOW_BLOCK;
+                if (snow == 1 && !mixed) block = Blocks.SNOW_BLOCK;
                 top[c] = blocky ? blockTop : y;
                 colour[c] = tinted(LodColours.face(block, Direction.UP), mc, x, z, false);
                 side[c] = tinted(LodColours.face(block, Direction.NORTH), mc, x, z, false);
                 float snowCover = 0;
-                if (!blocky) {
+                if (mixed) {
                     // smooth rings stand for many blocks: the slope's ground blocks averaged over a span of angles, and
                     // snow as a share of white, so neighbouring vertices never flip between unlike colours
                     int r = 0, g = 0, bl = 0;
@@ -309,13 +334,13 @@ final class LodTiles {
                     snowCover = Snowline.cover(biome != null ? biome.getBiomeKey() : null, x, z, y, angle);
                     if (snowCover > 0) colour[c] = mix(colour[c], LodColours.face(Blocks.SNOW_BLOCK, Direction.UP), snowCover);
                 }
-                if (snow == 2 && blocky) {
+                if (snow == 2 && !mixed) {
                     // snow on every ledge of a steep face reads from afar as rock streaked white
                     int white = LodColours.face(Blocks.SNOW_BLOCK, Direction.UP);
                     colour[c] = mix(colour[c], white, 0.8f);
                     side[c] = mix(side[c], white, 0.25f);
                 }
-                if (blocky) {
+                if (!mixed) {
                     // a little block-to-block variation, the way textured ground never reads as one flat colour
                     float jitter = 0.9f + (mixHash(x * 73856093L ^ z * 19349663L) & 0xFF) / 255f * 0.1f;
                     colour[c] = darken(colour[c], jitter);
@@ -328,7 +353,7 @@ final class LodTiles {
                         || id.contains("loam") || id.contains("peat") || id.contains("soil");
                 LodTrees.Mix treeMix = silhouettes && biome != null && biome.getBiomeKey() != null ? LodTrees.mix(biome.getBiomeKey().getValue()) : null;
                 trees[c] = !(soil && angle < 40) ? 0 : silhouettes ? (treeMix != null ? SILHOUETTE : 0) : treeClass(key);
-                if (!blocky && snowCover > 0.5f) trees[c] = 0;   // no trees standing out of the snow
+                if (mixed && snowCover > 0.5f) trees[c] = 0;   // no trees standing out of the snow
                 if (silhouettes && level >= 1 && level < cardLevels(key) && treeMix != null && trees[c] > 0) {
                     // cards thin out with level; the floor of a dense forest takes on its leaves instead
                     float f = Math.min(1, treeMix.perChunk() / 10f) * (1 - cardKeep(level, key)) * FOREST_FLOOR * (1 - snowCover);
@@ -487,7 +512,9 @@ final class LodTiles {
             for (int i = 0; i < CELLS; i++) {
                 int c = j * cols + i;
                 float ax = x0 + i * cell, az = z0 + j * cell, bx = ax + cell, bz = az + cell, y = top[c];
+                m.flag = water[c] ? WATER : 0;
                 m.quad(new float[]{ax, y, az}, new float[]{ax, y, bz}, new float[]{bx, y, bz}, new float[]{bx, y, az}, colour[c], UP);
+                m.flag = 0;
                 // side faces down to the lower neighbour; at the tile's edge a skirt hides cracks against coarser tiles.
                 // Water is flat and needs none, as its skirts would show through the real world's clear water
                 float edgeY = water[c] ? y : y - skirt;
@@ -510,9 +537,11 @@ final class LodTiles {
         for (int j = 0; j <= CELLS; j++) {
             for (int i = 0; i <= CELLS; i++) {
                 int a = j * cols + i;
+                m.flag = water[a] ? WATER : 0;
                 m.v(x0 + i * cell, top[a], z0 + j * cell, colour[a], stairShade(top, cols, i, j, cell));
             }
         }
+        m.flag = 0;
         m.gridVerts = (CELLS + 1) * (CELLS + 1);
         for (int j = 0; j < CELLS; j++) {
             for (int i = 0; i < CELLS; i++) {
@@ -745,7 +774,7 @@ final class LodTiles {
         return true;
     }
 
-    private static final int CROWN = 32, TRUNK = 64;
+    private static final int CROWN = 32, TRUNK = 64, WATER = 128;
 
     private static void side(Mesh m, float x, float z, int side, float y0, float y1, int rgb) {
         if (y1 <= y0) return;

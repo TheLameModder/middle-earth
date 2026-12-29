@@ -1,11 +1,13 @@
 package net.sevenstars.middleearth.client.settings;
 
 import net.sevenstars.middleearth.client.render.FrameContext;
+import net.sevenstars.middleearth.client.render.FrameStats;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.toast.SystemToast;
 import net.minecraft.text.Text;
+import net.sevenstars.middleearth.perf.memory.MemoryGovernor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,6 +49,7 @@ public final class FrameGovernor {
     /** Called at the start of every frame on the render thread. */
     public static void onFrame() {
         long now = System.nanoTime();
+        FrameStats.closeFrame();
         MinecraftClient client = MinecraftClient.getInstance();
         if (MeOptions.detectedTier < 0 || MeOptions.detectVersion < HardwareProfile.VERSION) detect(client);
         HardwarePopupScreen.maybeShow(client);
@@ -55,6 +58,7 @@ public final class FrameGovernor {
             hudSynced = true;
         }
         boolean playing = client.world != null && client.currentScreen == null && !client.isPaused() && client.isWindowFocused();
+        PlayActivity.update(client, now);
         if (!playing) {
             settleUntil = now + 2_000_000_000L; // loading and menus don't count, nor the first moments back
             last = 0;
@@ -69,6 +73,7 @@ public final class FrameGovernor {
                 e.target = targetFps();
                 e.step = step;
                 FrameContext.fill(e, client, now);
+                FrameStats.fill(e);
                 e.commit();
             }
             head = (head + 1) % CAP;
@@ -159,7 +164,7 @@ public final class FrameGovernor {
         long healthBudget = (long) (1e9 / healthLine);
         boolean healthMiss = avgFps < healthLine || p99 > healthBudget * 2;
         net.sevenstars.middleearth.perf.cpu.CoreBudget.reportFrame(healthMiss, avgFps >= healthLine * 1.25 && p99 < healthBudget * 3 / 2);
-        net.sevenstars.middleearth.perf.memory.MemoryGovernor.reportFrame(healthMiss);
+        MemoryGovernor.reportFrame(healthMiss);
         CoreBudgetHud.ensure(client);
         MemoryHud.ensure(client);
         if (target > 0) {

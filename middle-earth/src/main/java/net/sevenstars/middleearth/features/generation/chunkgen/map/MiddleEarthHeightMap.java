@@ -183,7 +183,7 @@ public final class MiddleEarthHeightMap {
     }
 
     // blurred river depth from which base's carve puts the bed under the water (3.1); below it a river column is bank
-    private static final float BANK_BLUE = 4;
+    static final float BANK_BLUE = 4;
 
     private static final java.util.Set<RegistryKey<Biome>> RIVER_WATER = java.util.Set.of(BiomeKeyRegistryME.RIVER,
             BiomeKeyRegistryME.GREAT_RIVER, BiomeKeyRegistryME.MIRKWOOD_RIVER, BiomeKeyRegistryME.MORGUL_RIVER,
@@ -202,11 +202,22 @@ public final class MiddleEarthHeightMap {
      */
     static float gradedRiverLevel(RegistryKey<Biome> key, int x, int z) {
         if (!ReliefLayer.ENABLED || !ReliefLayer.hasRiverSurface() || standingWater(key)) return Float.NaN;
+        // a river leaving a lake starts at the lake's level and steps down to the bake
+        if (riverBlue(x, z) > 0) {
+            float outlet = LakeOutlets.water(x, z);
+            if (!Float.isNaN(outlet)) return outlet;
+        }
+        return bakedRiverLevel(key, x, z);
+    }
+
+    /** gradedRiverLevel without the lake outlets, for levelling the lakes themselves. */
+    static float bakedRiverLevel(RegistryKey<Biome> key, int x, int z) {
+        if (!ReliefLayer.ENABLED || !ReliefLayer.hasRiverSurface() || standingWater(key)) return Float.NaN;
         float s = ReliefLayer.riverSurface(x, z);
         // a river the bake missed still falls along its course (the river profile, else its valley floor) rather
         // than lying at its biome's level
         if (Float.isNaN(s) && RIVER_WATER.contains(key)) s = riverSurface(x, z);
-        return Float.isNaN(s) ? Float.NaN : s + net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkGenerator.DIRT_HEIGHT;
+        return Float.isNaN(s) ? Float.NaN : s + MiddleEarthChunkGenerator.DIRT_HEIGHT;
     }
 
     static float riverSurface(int x, int z) {
@@ -230,6 +241,11 @@ public final class MiddleEarthHeightMap {
         } catch (RuntimeException e) {
             return false;
         }
+    }
+
+    /** The valley floor less a block, from the relief alone (relative to DIRT_HEIGHT). */
+    static float valleyFloor(int x, int z) {
+        return localSurface(x, z);
     }
 
     // the old valley-floor level, for a channel off every river pixel the profile knows
@@ -263,7 +279,7 @@ public final class MiddleEarthHeightMap {
     public static int riverWaterY(int x, int z) {
         if (!RiverChannels.isCode(riverChannel(map().getHeightRgb(x, z)))) return Integer.MIN_VALUE;
         // rounded as gradedRiverLevel's callers round it, so a channel and its riverside never disagree by a block
-        return Math.round(net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkGenerator.DIRT_HEIGHT + riverSurface(x, z));
+        return Math.round(MiddleEarthChunkGenerator.DIRT_HEIGHT + riverSurface(x, z));
     }
 
     private static float getImageHeight(int xWorld, int zWorld) {
@@ -284,7 +300,7 @@ public final class MiddleEarthHeightMap {
             float graded = gradedRiverLevel(meBiome.getBiomeKey(), xWorld, zWorld);
             // the narrowed-off edge of a painted river is bank: never below its water, so it can't flood back to full width
             if (!Float.isNaN(graded) && river < BANK_BLUE)
-                return Math.max(height, Math.round(graded) - net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkGenerator.DIRT_HEIGHT);
+                return Math.max(height, Math.round(graded) - MiddleEarthChunkGenerator.DIRT_HEIGHT);
             int body = Float.isNaN(graded) && ReliefLayer.ENABLED ? StandingWater.level(meBiome, xWorld, zWorld) : Integer.MIN_VALUE;
             float waterDifference = !Float.isNaN(graded)
                     ? Math.max(meBiome.getWaterHeight(), Math.round(graded)) - MapBasedCustomBiome.DEFAULT_WATER_HEIGHT
@@ -295,6 +311,12 @@ public final class MiddleEarthHeightMap {
             height *= percentage;
             height += waterDifference;
             height -= river * WATER_MULTIPLIER;
+            // an outlet's bed lies under its water by at most a channel's depth (so it can't drain the lake), and through
+            // a rim it is cut down to the water
+            if (river >= BANK_BLUE && !Float.isNaN(graded)) {
+                float outlet = LakeOutlets.water(xWorld, zWorld) - MiddleEarthChunkGenerator.DIRT_HEIGHT;
+                if (!Float.isNaN(outlet)) height = MathHelper.clamp(height, outlet - LakeOutlets.DEPTH, outlet - 1);
+            }
         }
         return height;
     }
@@ -315,7 +337,7 @@ public final class MiddleEarthHeightMap {
         float graded = gradedRiverLevel(biome.getBiomeKey(), x, z);
         if (Float.isNaN(graded)) return height;
         // water fills to waterHeight inclusive: ground whose top block sits at that y is flush with the water, no lip
-        float floor = Math.max(biome.getWaterHeight(), Math.round(graded)) - net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkGenerator.DIRT_HEIGHT;
+        float floor = Math.max(biome.getWaterHeight(), Math.round(graded)) - MiddleEarthChunkGenerator.DIRT_HEIGHT;
         if (height >= floor) return height;
         for (int ring = 0; ring < BANK_RINGS.length; ring++) {
             int d = BANK_RINGS[ring];
@@ -371,7 +393,7 @@ public final class MiddleEarthHeightMap {
             level = Math.max(level, inner);
             dist -= LIP_STEP / 2;
         }
-        float gap = level + 1 - net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkGenerator.DIRT_HEIGHT - height;
+        float gap = level + 1 - MiddleEarthChunkGenerator.DIRT_HEIGHT - height;
         if (gap <= 0) return height;
         float reach = MathHelper.clamp(2 * gap, LIP_REACH_MIN, LIP_REACH_MAX);
         float t = MathHelper.clamp((dist - LIP_STEP) / (reach - LIP_STEP), 0, 1);
@@ -382,7 +404,7 @@ public final class MiddleEarthHeightMap {
         for (int ring = 0; ring < BANK_RINGS.length; ring++) {
             int highest = ringLevel(x, z, BANK_RINGS[ring], false);
             if (highest == Integer.MIN_VALUE) continue;
-            float floor = highest - net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkGenerator.DIRT_HEIGHT;
+            float floor = highest - MiddleEarthChunkGenerator.DIRT_HEIGHT;
             return height >= floor ? height : height + Math.min(SHORE_RAISE, floor - height) * BANK_SHARE[ring];
         }
         return height;
@@ -634,7 +656,7 @@ public final class MiddleEarthHeightMap {
     private static float seaFloor(int x, int z, float height) {
         MapBasedCustomBiome biome = map().getBiome(x, z);
         if (biome == null || standingWater(biome.getBiomeKey()) || RIVER_WATER.contains(biome.getBiomeKey()) || RIVER_BANKS.contains(biome.getBiomeKey())) return height;
-        float floor = biome.getWaterHeight() - net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkGenerator.DIRT_HEIGHT;
+        float floor = biome.getWaterHeight() - MiddleEarthChunkGenerator.DIRT_HEIGHT;
         if (height >= floor) return height;
         float own = riverChannel(map().getHeightRgb(x, z));
         if (own > 0 || RiverChannels.isCode((int) own)) return height;
@@ -648,18 +670,28 @@ public final class MiddleEarthHeightMap {
         return SOFT_CEILING_START + range * (float) Math.tanh((y - SOFT_CEILING_START) / range) - MiddleEarthChunkGenerator.DIRT_HEIGHT;
     }
 
-    // a chunk's columns plus a margin for slope samples, blended from lazily computed lattice corners
+    /**
+     * A chunk's columns plus a margin for slope samples, blended from lazily computed lattice corners. Entries live in
+     * a small per-thread cache and are recycled when evicted, so a caller that keeps one past a single lookup (across
+     * other height lookups) must hold it (holdChunkHeights / releaseChunkHeights); a held entry is never recycled.
+     */
     public static final class ChunkHeights {
         private static final int CHUNK_SIZE = 16;
         public static final int MARGIN = 16; // the wide slope sample's reach
         private static final int CORNER_OFFSET = (MARGIN + LATTICE - 1) / LATTICE; // corners west and north of the chunk
         private static final int CORNERS = CORNER_OFFSET + (CHUNK_SIZE + MARGIN) / LATTICE + 2;
-        private final long seed;
-        private final int chunkX;
-        private final int chunkZ;
+        // owned by one thread's cache, so plain fields
+        private long seed;
+        private int chunkX;
+        private int chunkZ;
+        private int holds;
         private final float[] corners = new float[CORNERS * CORNERS];
 
         private ChunkHeights(long seed, int chunkX, int chunkZ) {
+            reset(seed, chunkX, chunkZ);
+        }
+
+        private void reset(long seed, int chunkX, int chunkZ) {
             this.seed = seed;
             this.chunkX = chunkX;
             this.chunkZ = chunkZ;
@@ -694,13 +726,31 @@ public final class MiddleEarthHeightMap {
         return null;
     }
 
+    /** The chunk's heights, good for lookups until the next height lookup on this thread; hold it to keep it longer. */
     public static ChunkHeights getChunkHeights(int chunkX, int chunkZ) {
         ChunkHeights heights = findChunkHeights(chunkX, chunkZ);
-        if(heights == null) {
-            heights = new ChunkHeights(getSeed(), chunkX, chunkZ);
-            chunkCache.get()[(chunkX * 31 + chunkZ) & (CHUNK_CACHE_SIZE - 1)] = heights;
+        if(heights != null) return heights;
+        ChunkHeights[] cache = chunkCache.get();
+        int slot = (chunkX * 31 + chunkZ) & (CHUNK_CACHE_SIZE - 1);
+        ChunkHeights evicted = cache[slot];
+        if(evicted != null && evicted.holds == 0) {
+            evicted.reset(getSeed(), chunkX, chunkZ);
+            return evicted;
         }
+        heights = new ChunkHeights(getSeed(), chunkX, chunkZ);
+        cache[slot] = heights;
         return heights;
+    }
+
+    /** The chunk's heights, kept from recycling until released; for a pass that reads them across other lookups. */
+    public static ChunkHeights holdChunkHeights(int chunkX, int chunkZ) {
+        ChunkHeights heights = getChunkHeights(chunkX, chunkZ);
+        heights.holds++;
+        return heights;
+    }
+
+    public static void releaseChunkHeights(ChunkHeights heights) {
+        heights.holds--;
     }
 
     private static float lerp(float a, float b, float interpolation) {

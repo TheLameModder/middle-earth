@@ -17,7 +17,7 @@ public class GondorBiomeEventPool {
     static {
         DEFAULT = new BiomeEventData(false, List.of(
                 new WildSpawnEventData(NpcRegistry.GONDOR_PEASANT).withWeight(4).withSameNpcClass(2, 256).lightShouldBeAtLeast(8),
-                new WildSpawnEventData(NpcRegistry.GONDOR_PEASANT).withWeight(2).withSameNpcClass(2, 256).lightShouldBeAtLeast(8).withParty(PartyData.create().ledBy(NpcJobs.DROVER).addAnimals(EntityType.DONKEY, 1, 1)),
+                new WildSpawnEventData(NpcRegistry.GONDOR_PEASANT).withWeight(2).withSameNpcClass(2, 256).lightShouldBeAtLeast(8).withParty(PartyData.create().ledBy(NpcJobs.HERDSMAN).addAnimals(EntityType.DONKEY, 1, 1)),
                 new WildSpawnEventData(NpcRegistry.GONDOR_MILITIA).withWeight(3).withSameNpcClass(5, 128).withParty(PartyData.create().add(NpcRegistry.GONDOR_MILITIA, 1, 2)),
                 new WildSpawnEventData(NpcRegistry.GONDOR_SOLDIER).withWeight(2).withSameNpcClass(3, 128).withParty(PartyData.create().add(NpcRegistry.GONDOR_MILITIA, 1, 2)),
                 new WildSpawnEventData(NpcRegistry.GONDOR_KNIGHT).withWeight(2).withSameNpcClass(1, 256).withParty(PartyData.create().add(NpcRegistry.GONDOR_SOLDIER, 2, 3)),

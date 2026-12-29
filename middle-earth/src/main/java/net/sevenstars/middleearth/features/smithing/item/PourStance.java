@@ -1,7 +1,7 @@
 package net.sevenstars.middleearth.features.smithing.item;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
@@ -35,20 +35,20 @@ public record PourStance(Vec3d spot, Vec3d lip, Vec3d land, float yaw, float pit
         return new PourStance(spot, lip, land, MathHelper.wrapDegrees(yaw), PITCH);
     }
 
-    public static PourStance of(PlayerEntity player, BlockPos block, Vec3d land, Direction side) {
-        return of(block, land, side, player.getDimensions(EntityPose.STANDING).eyeHeight());
+    public static PourStance of(Entity smith, BlockPos block, Vec3d land, Direction side) {
+        return of(block, land, side, smith.getDimensions(EntityPose.STANDING).eyeHeight());
     }
 
-    /** The side to pour from: the nearest to the player whose spot is free and floored at the target's level; null if none. */
-    public static @Nullable Direction side(World world, PlayerEntity player, BlockPos block, Vec3d land) {
+    /** The side to pour from: the nearest to the smith whose spot is free and floored at the target's level; null if none. */
+    public static @Nullable Direction side(World world, Entity smith, BlockPos block, Vec3d land) {
         List<Direction> sides = new ArrayList<>(Direction.Type.HORIZONTAL.stream().toList());
-        Vec3d away = player.getEntityPos().subtract(land);
+        Vec3d away = smith.getEntityPos().subtract(land);
         sides.sort(Comparator.comparingDouble(d -> -(away.x * d.getOffsetX() + away.z * d.getOffsetZ())));
         for (Direction side : sides) {
-            Vec3d spot = of(player, block, land, side).spot();
-            Box box = player.getDimensions(EntityPose.STANDING).getBoxAt(spot);
+            Vec3d spot = of(smith, block, land, side).spot();
+            Box box = smith.getDimensions(EntityPose.STANDING).getBoxAt(spot);
             BlockPos floor = BlockPos.ofFloored(spot.x, spot.y - 0.01, spot.z);
-            if (world.isSpaceEmpty(player, box) && !world.getBlockState(floor).getCollisionShape(world, floor).isEmpty()) return side;
+            if (world.isSpaceEmpty(smith, box) && !world.getBlockState(floor).getCollisionShape(world, floor).isEmpty()) return side;
         }
         return null;
     }

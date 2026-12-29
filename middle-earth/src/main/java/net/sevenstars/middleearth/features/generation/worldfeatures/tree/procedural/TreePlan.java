@@ -31,7 +31,8 @@ import java.util.function.Predicate;
 
 /**
  * A procedural tree worked out in memory from a seed and an age, without touching the world: the trunk placer,
- * foliage placer and decorators run against a view where only the tree's own planned blocks exist. The same seed
+ * foliage placer and decorators run against a view where only the tree's own planned blocks exist, standing on level
+ * ground (everything under its base is dirt), so a thin trunk reaches down into the ground as it does in worldgen. The same seed
  * and age always give the same plan, so a stored tree can be replanned later to find exactly which blocks are
  * its own. Leaf distances are set here, as TreeFeature would. Beehives are left out, so ageing never moves bees.
  */
@@ -92,7 +93,8 @@ public final class TreePlan {
         BlockState state = wood.get(pos);
         if (state == null) state = leaves.get(pos);
         if (state == null) state = decor.get(pos);
-        return state == null ? Blocks.AIR.getDefaultState() : state;
+        if (state != null) return state;
+        return pos.getY() < base.getY() ? Blocks.DIRT.getDefaultState() : Blocks.AIR.getDefaultState();
     }
 
     private TestableWorld view() {

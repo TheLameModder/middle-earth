@@ -80,6 +80,18 @@ public class LargeDoorBlock extends Block implements NpcDoor {
     }
 
     //Get the origin of the door based on the state and pos
+    /** Where the given part of the door that the block at {@code pos} belongs to stands. */
+    protected BlockPos partPos(BlockPos pos, BlockState state, int part) {
+        return getOrigin(pos, state).offset(columnDirection(state), part / doorHeight).up(part % doorHeight);
+    }
+
+    // columns run along the facing when open, away from the hinge when closed
+    private static Direction columnDirection(BlockState state) {
+        Direction facing = state.get(HORIZONTAL_FACING);
+        if (state.get(OPEN)) return facing;
+        return state.get(HINGE) == DoorHinge.LEFT ? facing.rotateYClockwise() : facing.rotateYCounterclockwise();
+    }
+
     private BlockPos getOrigin(BlockPos pos, BlockState state){
         BlockPos blockPos;
         int part = state.get(getPart());
@@ -375,40 +387,23 @@ public class LargeDoorBlock extends Block implements NpcDoor {
     }
 
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        Direction direction = (Direction) state.get(HORIZONTAL_FACING);
-        VoxelShape var10000 = null;
-        if (state.get(HINGE) == DoorHinge.LEFT) {
-            if (!state.get(OPEN)) {
-                return switch (direction) {
-                    case WEST -> EAST_SHAPE;
-                    case EAST -> WEST_SHAPE;
-                    case SOUTH -> NORTH_SHAPE;
-                    default -> SOUTH_SHAPE;
-                };
-            } else {
-                return switch (direction) {
-                    case WEST -> SOUTH_SHAPE;
-                    case EAST -> NORTH_SHAPE;
-                    case SOUTH -> EAST_SHAPE;
-                    default -> WEST_SHAPE;
-                };
-            }
-        } else {
-            if (!state.get(OPEN)) {
-                return switch (direction) {
-                    case WEST -> EAST_SHAPE;
-                    case EAST -> WEST_SHAPE;
-                    case SOUTH -> NORTH_SHAPE;
-                    default -> SOUTH_SHAPE;
-                };
-            } else {
-                return switch (direction) {
-                    case WEST -> NORTH_SHAPE;
-                    case EAST -> SOUTH_SHAPE;
-                    case SOUTH -> WEST_SHAPE;
-                    default -> EAST_SHAPE;
-                };
-            }
-        }
+        return shapeAgainst(leafSide(state));
+    }
+
+    /** The side of its block the leaf lies against: the back when closed, the hinge-side wall when open. */
+    private static Direction leafSide(BlockState state) {
+        Direction facing = state.get(HORIZONTAL_FACING);
+        if (!state.get(OPEN)) return facing.getOpposite();
+        return state.get(HINGE) == DoorHinge.LEFT ? facing.rotateYCounterclockwise() : facing.rotateYClockwise();
+    }
+
+    /** The leaf's shape lying against the given side; thicker doors override this. */
+    protected VoxelShape shapeAgainst(Direction side) {
+        return switch (side) {
+            case NORTH -> NORTH_SHAPE;
+            case EAST -> EAST_SHAPE;
+            case WEST -> WEST_SHAPE;
+            default -> SOUTH_SHAPE;
+        };
     }
 }

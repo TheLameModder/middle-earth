@@ -66,6 +66,11 @@
           "type": "minecraft:item",
           "name": "minecraft:nautilus_shell",
           "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "middle-earth:feanorean_pottery_shard",
+          "weight": 1
         }
       ]
     }

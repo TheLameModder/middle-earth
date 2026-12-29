@@ -1,0 +1,7 @@
+{
+  "parent": "middle-earth:block/khagalaban_statue_ruined_bottom",
+  "textures": {
+    "0": "middle-earth:block/khagalaban_statue_ruined_aged",
+    "particle": "middle-earth:block/khagalaban_statue_ruined_aged"
+  }
+}

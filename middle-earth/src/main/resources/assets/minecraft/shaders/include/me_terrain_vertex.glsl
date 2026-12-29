@@ -2,11 +2,12 @@
 // (the packed 16-byte ones), so both draw terrain the same. Needs fog.glsl, globals.glsl, chunksection.glsl and
 // projection.glsl imported first, and Sampler2 declared.
 //
-// Light comes from the light bricks when the region has a row in the lookup table (RegionLightTable.java): MeLightRow
-// is that row + 1, or 0 to keep the vertex's own light, as for every draw vanilla makes and every section the bricks
-// don't cover yet. These are plain uniforms the game itself never sets.
+// Light colour comes from the light bricks when the region has a row in the lookup table (RegionLightTable.java);
+// brightness is always the vertex's own light. MeLightRow is that row + 1, or 0 for vanilla's light alone, as for every
+// draw vanilla makes and every section the bricks don't cover yet. These are plain uniforms the game itself never sets.
 
 #moj_import <minecraft:me_light.glsl>
+#moj_import <minecraft:me_water.glsl>
 
 uniform int MeLightRow;
 uniform sampler3D MeLightBricks;
@@ -22,6 +23,26 @@ out vec3 meRel;
 // how dark full shade from the sun would leave this vertex (only its sky light dims), for the sun shadows; stored as
 // -shade - 1 on cross-shaped plants (diagonal faces), which the shadow pass treats softer
 out float meShade;
+// water only (w 0 elsewhere): xz flow in blocks a tick, y depth to the floor in blocks, w 1 + sea + 2 x frost level
+out vec4 meWater;
+// sky light reaching the vertex, 0..1
+out float meSky;
+// water on Low only: the sky this corner mirrors (rgb) and how much (a); see me_water_corner_mirror
+out vec4 meMirror;
+
+// Reads a water payload out of a vertex normal (WaterSurfaceCode.java): true, with the decoded water, for a payload;
+// false, with water 0, for a real normal. Real normals are at least 125 long in bytes, payloads under 110
+bool meWaterPayload(vec3 normal, out vec4 water) {
+    water = vec4(0.0);
+    ivec3 b = ivec3(round(normal * 127.0));
+    if (b.y == 0 || dot(b, b) >= 118 * 118) return false;
+    int v = b.y < 0 ? b.y + 64 : b.y + 63;
+    vec2 flow = vec2(b.xz) / 63.0;
+    float depth = float(v & 15) / 15.0;
+    water = vec4(sign(flow.x) * flow.x * flow.x * 3.0, depth * depth * 16.0, sign(flow.y) * flow.y * flow.y * 3.0,
+            1.0 + float((v >> 4) & 1) + 2.0 * float(v >> 5));
+    return true;
+}
 
 vec4 minecraft_sample_lightmap(sampler2D lightMap, ivec2 uv) {
     return texture(lightMap, clamp((uv / 256.0) + 0.5 / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0)));
@@ -45,7 +66,7 @@ bool meBrickAt(vec3 position, int face, out vec4 brick) {
 
 // position: relative to ChunkPosition; face: a Direction index (0-5), or 6 for cross plants; sway: 0 none, 0.5 the
 // joint of a two-block plant, 1 full
-void meTerrainVertex(vec3 position, vec4 color, vec2 uv0, ivec2 uv2, int face, float sway) {
+void meTerrainVertexWater(vec3 position, vec4 color, vec2 uv0, ivec2 uv2, int face, float sway, vec4 water) {
     vec3 pos = position + (ChunkPosition - CameraBlockPos) + CameraOffset;
     // wind sway for plants whose models mark it (middle-earth models/block/sway_*.json). Gusts roll across the land,
     // with a flutter on top; every rate is whole cycles a day, so the day's wrap is seamless
@@ -63,16 +84,25 @@ void meTerrainVertex(vec3 position, vec4 color, vec2 uv0, ivec2 uv2, int face, f
     vec4 lit;
     vec4 brick;
     if (meBrickAt(position, face, brick)) {
-        lit = vec4(me_light(Sampler2, brick), 1.0);
-        meShade = me_light_shade(Sampler2, brick);
+        lit = vec4(me_light(Sampler2, brick, uv2), 1.0);
+        meShade = me_light_shade(Sampler2, brick, uv2);
+        meSky = clamp(float(uv2.y) / 240.0, 0.0, 1.0);
     } else {
         lit = minecraft_sample_lightmap(Sampler2, uv2);
         vec4 shaded = minecraft_sample_lightmap(Sampler2, ivec2(uv2.x, int(float(uv2.y) * 0.62)));
         const vec3 luma = vec3(0.299, 0.587, 0.114);
         meShade = clamp(dot(shaded.rgb, luma) / max(dot(lit.rgb, luma), 1e-3), 0.0, 1.0);
+        meSky = clamp(float(uv2.y) / 240.0, 0.0, 1.0);
     }
     if (face == 6) meShade = -meShade - 1.0;
     vertexColor = color * lit;
     texCoord0 = uv0;
     meRel = pos;
+    meWater = water;
+    meMirror = me_water_corner_mirror(pos, water, meSky, FogColor.rgb);
+}
+
+// every vertex that is not water
+void meTerrainVertex(vec3 position, vec4 color, vec2 uv0, ivec2 uv2, int face, float sway) {
+    meTerrainVertexWater(position, color, uv0, uv2, face, sway, vec4(0.0));
 }

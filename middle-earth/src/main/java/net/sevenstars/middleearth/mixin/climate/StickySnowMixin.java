@@ -32,7 +32,7 @@ public abstract class StickySnowMixin {
         if (!DimensionRegistryME.isInMiddleEarth(world)) return;
         BlockPos top = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING, pos);
         if (!world.getBlockState(top).isOf(NatureBlockRegistryME.STICKY_SNOW)) return;
-        float t = Climate.at(world, top);
+        float t = Climate.snowAt(world, top);
         if (t > 0.5f && world.random.nextFloat() < Math.min(1, t / 6f)) world.setBlockState(top, Blocks.AIR.getDefaultState());
     }
 
@@ -47,7 +47,7 @@ public abstract class StickySnowMixin {
     @WrapOperation(method = "tickIceAndSnow", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/world/ServerWorld;setBlockState(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;)Z", ordinal = 2))
     private boolean middleearth$stickyFirst(ServerWorld world, BlockPos pos, BlockState snow, Operation<Boolean> original) {
         if (!DimensionRegistryME.isInMiddleEarth(world)) return original.call(world, pos, snow);
-        float t = Climate.at(world, pos);
+        float t = Climate.snowAt(world, pos);
         if (world.getBlockState(pos).isOf(NatureBlockRegistryME.STICKY_SNOW)) {
             return t < STICK_C && original.call(world, pos, snow);
         }

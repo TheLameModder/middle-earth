@@ -45,8 +45,8 @@ final class RefractionBoard {
         {"...#.", "..#..", ".#...", "..#..", "...#.", "..#..", ".#..."},
     };
 
-    private final LapidaryScreen screen;
-    private final LapidaryScreenHandler handler;
+    private final GemStudyScreen screen;
+    private final GemStudyScreenHandler handler;
     private final LapidaryParticles particles;
     private final MinecraftClient client = MinecraftClient.getInstance();
 
@@ -63,7 +63,7 @@ final class RefractionBoard {
     private double gemDragAccumulated;
     private int lastState = -1;
     private int lastLocked;
-    private final long[] lockFlash = new long[LapidaryScreenHandler.MAX_RUNES];
+    private final long[] lockFlash = new long[GemStudyScreenHandler.MAX_RUNES];
     private long finishFlash;
     private StudyGrade aimGrade;
     private StudyGrade previousAim;
@@ -75,7 +75,7 @@ final class RefractionBoard {
     private int beamHitY;
     private float beamMoteSpawn;
 
-    RefractionBoard(LapidaryScreen screen, LapidaryParticles particles) {
+    RefractionBoard(GemStudyScreen screen, LapidaryParticles particles) {
         this.screen = screen;
         this.handler = screen.getScreenHandler();
         this.particles = particles;
@@ -83,10 +83,10 @@ final class RefractionBoard {
 
     void init(int x, int y) {
         studyButton = screen.add(ButtonWidget.builder(Text.translatable("gui.middle-earth.lapidary.study"),
-                button -> screen.click(LapidaryScreenHandler.START))
-            .dimensions(x + LapidaryScreen.PANEL_X + 4, y + 44, 72, 18).build());
-        turnLeft = screen.add(new ArrowButton(x + LapidaryScreen.PANEL_X + 4, y + 66, 35, 18, true, () -> turnGem(1)));
-        turnRight = screen.add(new ArrowButton(x + LapidaryScreen.PANEL_X + 41, y + 66, 35, 18, false, () -> turnGem(-1)));
+                button -> screen.click(GemStudyScreenHandler.START))
+            .dimensions(x + LapidaryScreenBase.PANEL_X + 4, y + 44, 72, 18).build());
+        turnLeft = screen.add(new ArrowButton(x + LapidaryScreenBase.PANEL_X + 4, y + 66, 35, 18, true, () -> turnGem(1)));
+        turnRight = screen.add(new ArrowButton(x + LapidaryScreenBase.PANEL_X + 41, y + 66, 35, 18, false, () -> turnGem(-1)));
         localLamp = handler.getLamp();
         localGem = handler.getGemStep();
         lastState = handler.getState();
@@ -97,17 +97,17 @@ final class RefractionBoard {
         int state = handler.getState();
         if (state != lastState) {
             pendingTicks = 0;
-            if (state == LapidaryScreenHandler.STATE_DONE) {
+            if (state == GemStudyScreenHandler.STATE_DONE) {
                 finishFlash = Util.getMeasuringTimeMs();
             }
-            if (state == LapidaryScreenHandler.STATE_STUDYING) {
+            if (state == GemStudyScreenHandler.STATE_STUDYING) {
                 aimGrade = null;
                 previousAim = null;
             }
             lastState = state;
         }
         int locked = lockedMask();
-        for (int rune = 0; rune < LapidaryScreenHandler.MAX_RUNES; rune++) {
+        for (int rune = 0; rune < GemStudyScreenHandler.MAX_RUNES; rune++) {
             if ((locked & ~lastLocked & (1 << rune)) != 0) {
                 lockFlash[rune] = Util.getMeasuringTimeMs();
                 particles.burst(runeOffset(rune), 10, 0xFFBFE6FF);
@@ -120,30 +120,15 @@ final class RefractionBoard {
             localLamp = handler.getLamp();
             localGem = handler.getGemStep();
         }
-        LapidaryScreenHandler.Setup setup = setup();
-        boolean studying = state == LapidaryScreenHandler.STATE_STUDYING;
+        GemStudyScreenHandler.Setup setup = setup();
+        boolean studying = state == GemStudyScreenHandler.STATE_STUDYING;
         studyButton.active = !studying && setup != null && !handler.hasNotesWaiting()
             && handler.hasPaper()
             && (client.player.isCreative() || client.player.experienceLevel >= setup.band().xpLevels());
-        studyButton.setMessage(Text.translatable(state == LapidaryScreenHandler.STATE_DONE
+        studyButton.setMessage(Text.translatable(state == GemStudyScreenHandler.STATE_DONE
             ? "gui.middle-earth.lapidary.study_again" : "gui.middle-earth.lapidary.study"));
         turnLeft.active = studying;
         turnRight.active = studying;
-    }
-
-    boolean isBusy() {
-        return studying();
-    }
-
-    void setVisible(boolean visible) {
-        studyButton.visible = visible;
-        turnLeft.visible = visible;
-        turnRight.visible = visible;
-    }
-
-    void release() {
-        draggingLamp = false;
-        draggingGem = false;
     }
 
     void frame(float seconds) {
@@ -156,11 +141,11 @@ final class RefractionBoard {
     }
 
     private boolean studying() {
-        return handler.getState() == LapidaryScreenHandler.STATE_STUDYING;
+        return handler.getState() == GemStudyScreenHandler.STATE_STUDYING;
     }
 
-    private LapidaryScreenHandler.Setup setup() {
-        return LapidaryScreenHandler.setup(handler.getGem(),
+    private GemStudyScreenHandler.Setup setup() {
+        return GemStudyScreenHandler.setup(handler.getGem(),
             client.world == null ? null : client.world.getRegistryManager());
     }
 
@@ -178,7 +163,7 @@ final class RefractionBoard {
         }
         localGem = Math.floorMod(localGem + steps, RefractionReading.STEPS);
         pendingTicks = 10;
-        screen.click(steps > 0 ? LapidaryScreenHandler.GEM_LEFT : LapidaryScreenHandler.GEM_RIGHT);
+        screen.click(steps > 0 ? GemStudyScreenHandler.GEM_LEFT : GemStudyScreenHandler.GEM_RIGHT);
         screen.playClick(1.4F);
     }
 
@@ -188,8 +173,8 @@ final class RefractionBoard {
         }
         localLamp = Math.floorMod(localLamp + steps, RefractionReading.STEPS);
         pendingTicks = 10;
-        screen.click(LapidaryScreenHandler.GRAB_LAMP);
-        screen.click(LapidaryScreenHandler.SET_LAMP + localLamp);
+        screen.click(GemStudyScreenHandler.GRAB_LAMP);
+        screen.click(GemStudyScreenHandler.SET_LAMP + localLamp);
         screen.playClick(1.8F);
     }
 
@@ -203,20 +188,20 @@ final class RefractionBoard {
         if (step != localLamp) {
             localLamp = step;
             pendingTicks = 10;
-            screen.click(LapidaryScreenHandler.SET_LAMP + step);
+            screen.click(GemStudyScreenHandler.SET_LAMP + step);
             screen.playClick(1.8F);
         }
     }
 
     void drawBackground(DrawContext context, int x, int y, int mouseX, int mouseY) {
         if (handler.getSlot(1).getStack().isEmpty()) {
-            context.drawItem(new ItemStack(Items.PAPER), x + LapidaryScreenHandler.PAPER_SLOT_X,
-                y + LapidaryScreenHandler.GEM_SLOT_Y);
-            context.fill(x + LapidaryScreenHandler.PAPER_SLOT_X, y + LapidaryScreenHandler.GEM_SLOT_Y,
-                x + LapidaryScreenHandler.PAPER_SLOT_X + 16, y + LapidaryScreenHandler.GEM_SLOT_Y + 16, 0xAA8B8B8B);
+            context.drawItem(new ItemStack(Items.PAPER), x + GemStudyScreenHandler.PAPER_SLOT_X,
+                y + GemStudyScreenHandler.GEM_SLOT_Y);
+            context.fill(x + GemStudyScreenHandler.PAPER_SLOT_X, y + GemStudyScreenHandler.GEM_SLOT_Y,
+                x + GemStudyScreenHandler.PAPER_SLOT_X + 16, y + GemStudyScreenHandler.GEM_SLOT_Y + 16, 0xAA8B8B8B);
         }
-        int cx = x + LapidaryScreen.BOARD_X;
-        int cy = y + LapidaryScreen.BOARD_Y;
+        int cx = x + LapidaryScreenBase.BOARD_X;
+        int cy = y + LapidaryScreenBase.BOARD_Y;
         long now = Util.getMeasuringTimeMs();
         float time = now / 50.0F;
 
@@ -225,7 +210,7 @@ final class RefractionBoard {
             LapidaryDrawing.drawCircle(context, cx, cy, RefractionReading.LAMP_RING * SCALE, 0x90FFD27A);
         }
 
-        LapidaryScreenHandler.Setup setup = setup();
+        GemStudyScreenHandler.Setup setup = setup();
         RefractionReading.Beam beam = null;
         if (setup != null) {
             int gemColor = GemTypeRegistry.get(client.world.getRegistryManager(), setup.gem())
@@ -240,7 +225,7 @@ final class RefractionBoard {
             drawBeam(context, cx, cy, beam, time);
         }
 
-        if (handler.getState() != LapidaryScreenHandler.STATE_IDLE) {
+        if (handler.getState() != GemStudyScreenHandler.STATE_IDLE) {
             float pulse = 0.5F + 0.5F * MathHelper.sin(time * 0.4F);
             for (int rune = 0; rune < handler.getRuneCount(); rune++) {
                 drawRune(context, cx, cy, rune, beam, pulse, now);
@@ -258,7 +243,7 @@ final class RefractionBoard {
         particles.draw(context, cx, cy, x, y, false);
 
         StudyGrade grade = handler.getLastGrade();
-        if (handler.getState() == LapidaryScreenHandler.STATE_DONE && grade != null) {
+        if (handler.getState() == GemStudyScreenHandler.STATE_DONE && grade != null) {
             drawStamp(context, cx, cy, grade, now);
         }
     }
@@ -488,15 +473,15 @@ final class RefractionBoard {
 
     void drawPanel(DrawContext context, int mouseX, int mouseY) {
         boolean overHelp = screen.isOverHelp(mouseX, mouseY);
-        context.drawText(screen.getTextRenderer(), "?", LapidaryScreen.PANEL_X + 68, 4,
-            overHelp ? 0xFFFFFFFF : LapidaryScreen.COLOR_LABEL, overHelp);
+        context.drawText(screen.getTextRenderer(), "?", LapidaryScreenBase.PANEL_X + 68, 4,
+            overHelp ? 0xFFFFFFFF : LapidaryScreenBase.COLOR_LABEL, overHelp);
 
-        int px = LapidaryScreen.PANEL_X + 5;
+        int px = LapidaryScreenBase.PANEL_X + 5;
         int line = 90;
-        LapidaryScreenHandler.Setup setup = setup();
+        GemStudyScreenHandler.Setup setup = setup();
         if (setup == null) {
             screen.wrapped(context, Text.translatable("gui.middle-earth.lapidary.place_gem"), px, line,
-                LapidaryScreen.INK_DIM);
+                LapidaryScreenBase.INK_DIM);
             return;
         }
         int cost = setup.band().xpLevels();
@@ -504,22 +489,22 @@ final class RefractionBoard {
         line += 13;
 
         int state = handler.getState();
-        int runes = state == LapidaryScreenHandler.STATE_IDLE ? setup.band().runes() : handler.getRuneCount();
-        RefractionReading.Beam beam = state == LapidaryScreenHandler.STATE_STUDYING
+        int runes = state == GemStudyScreenHandler.STATE_IDLE ? setup.band().runes() : handler.getRuneCount();
+        RefractionReading.Beam beam = state == GemStudyScreenHandler.STATE_STUDYING
             ? RefractionReading.trace(setup.outline(), setup.band().index(), localLamp, localGem) : null;
         for (int rune = 0; rune < runes; rune++) {
-            boolean locked = state != LapidaryScreenHandler.STATE_IDLE && handler.isLocked(rune);
+            boolean locked = state != GemStudyScreenHandler.STATE_IDLE && handler.isLocked(rune);
             boolean lit = beam != null && RefractionReading.lights(beam.exitDegrees(), handler.getRune(rune));
             LapidaryDrawing.drawPip(context, px + 3 + rune * 11, line + 3, locked ? 0xFFC98A10 : lit ? 0xFFFFF2B0 : 0,
-                LapidaryScreen.INK);
+                LapidaryScreenBase.INK);
         }
         line += 12;
 
-        if (state != LapidaryScreenHandler.STATE_IDLE) {
+        if (state != GemStudyScreenHandler.STATE_IDLE) {
             context.drawText(screen.getTextRenderer(), Text.translatable("gui.middle-earth.lapidary.moves",
-                handler.getMoves()), px, line, LapidaryScreen.INK, false);
+                handler.getMoves()), px, line, LapidaryScreenBase.INK, false);
             line += 10;
-            if (state == LapidaryScreenHandler.STATE_STUDYING) {
+            if (state == GemStudyScreenHandler.STATE_STUDYING) {
                 StudyGrade goal = StudyGrade.fromMovesOverPar(handler.getMoves() - handler.getPar(),
                     handler.getRuneCount());
                 long now = Util.getMeasuringTimeMs();
@@ -546,12 +531,12 @@ final class RefractionBoard {
             }
         }
         StudyGrade held = handler.getGem().get(DataComponentTypesME.STUDY_GRADE);
-        if (handler.hasNotesWaiting() && state != LapidaryScreenHandler.STATE_STUDYING) {
+        if (handler.hasNotesWaiting() && state != GemStudyScreenHandler.STATE_STUDYING) {
             screen.wrapped(context, Text.translatable("gui.middle-earth.lapidary.take_notes"), px, line,
-                LapidaryScreen.INK_BAD);
-        } else if (held != null && state == LapidaryScreenHandler.STATE_IDLE) {
+                LapidaryScreenBase.INK_BAD);
+        } else if (held != null && state == GemStudyScreenHandler.STATE_IDLE) {
             context.drawText(screen.getTextRenderer(), Text.translatable("gui.middle-earth.lapidary.studied"), px, line,
-                LapidaryScreen.INK_DIM, false);
+                LapidaryScreenBase.INK_DIM, false);
             context.drawText(screen.getTextRenderer(), Text.translatable(held.translationKey()), px, line + 10,
                 gradeInk(held), false);
         }
@@ -567,7 +552,7 @@ final class RefractionBoard {
         if (grade != StudyGrade.ROUGH_NOTES) {
             int limit = handler.getPar() + grade.maxOverPar(handler.getRuneCount());
             context.drawText(screen.getTextRenderer(), Text.translatable("gui.middle-earth.lapidary.aim", limit), gx,
-                gy + 10, (a << 24) | (LapidaryScreen.INK_DIM & 0xFFFFFF), false);
+                gy + 10, (a << 24) | (LapidaryScreenBase.INK_DIM & 0xFFFFFF), false);
         }
     }
 
@@ -591,13 +576,13 @@ final class RefractionBoard {
     }
 
     private double boardDistance(double mouseX, double mouseY) {
-        return Math.hypot(mouseX - (screen.left() + LapidaryScreen.BOARD_X),
-            mouseY - (screen.top() + LapidaryScreen.BOARD_Y));
+        return Math.hypot(mouseX - (screen.left() + LapidaryScreenBase.BOARD_X),
+            mouseY - (screen.top() + LapidaryScreenBase.BOARD_Y));
     }
 
     private double boardAngle(double mouseX, double mouseY) {
-        return Math.toDegrees(Math.atan2(-(mouseY - (screen.top() + LapidaryScreen.BOARD_Y)),
-            mouseX - (screen.left() + LapidaryScreen.BOARD_X)));
+        return Math.toDegrees(Math.atan2(-(mouseY - (screen.top() + LapidaryScreenBase.BOARD_Y)),
+            mouseX - (screen.left() + LapidaryScreenBase.BOARD_X)));
     }
 
     private boolean overLampRing(double mouseX, double mouseY) {
@@ -610,11 +595,11 @@ final class RefractionBoard {
         }
         for (int rune = 0; rune < handler.getRuneCount(); rune++) {
             int[] offset = runeOffset(rune);
-            int rx = screen.left() + LapidaryScreen.BOARD_X + offset[0];
-            int ry = screen.top() + LapidaryScreen.BOARD_Y + offset[1];
+            int rx = screen.left() + LapidaryScreenBase.BOARD_X + offset[0];
+            int ry = screen.top() + LapidaryScreenBase.BOARD_Y + offset[1];
             if (Math.abs(mouseX - rx) <= 6 && Math.abs(mouseY - ry) <= 6) {
                 if (!handler.isLocked(rune)) {
-                    screen.click(LapidaryScreenHandler.LOCK_RUNE + rune);
+                    screen.click(GemStudyScreenHandler.LOCK_RUNE + rune);
                 }
                 return true;
             }
@@ -627,7 +612,7 @@ final class RefractionBoard {
         }
         if (overLampRing(mouseX, mouseY)) {
             draggingLamp = true;
-            screen.click(LapidaryScreenHandler.GRAB_LAMP);
+            screen.click(GemStudyScreenHandler.GRAB_LAMP);
             dragLamp(mouseX, mouseY);
             return true;
         }

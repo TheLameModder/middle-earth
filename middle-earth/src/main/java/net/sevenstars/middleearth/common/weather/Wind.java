@@ -1,5 +1,7 @@
 package net.sevenstars.middleearth.common.weather;
 
+import net.sevenstars.middleearth.common.weather.sky.AirMass;
+import net.sevenstars.middleearth.common.weather.sky.LayerWinds;
 import net.sevenstars.middleearth.config.WeatherConfigME;
 
 import java.util.ArrayList;
@@ -20,7 +22,8 @@ public final class Wind {
     // lows are born a little more often to make up for those highs keep from forming
     private static final double LOW_MAKEUP = 1.12, HIGH_CHANCE = 0.7;
     // a point on the Shire, for callers that want one map-wide steering wind
-    private static final double REF_X = 60000, REF_Z = 58000;
+    /** the Shire, where the map-wide steering and the sky's drift are read */
+    public static final double REF_X = 60000, REF_Z = 58000;
 
     /** a low or a high: where it was born and how it moves; steady systems sit at their pattern's centre */
     public record Sys(boolean low, boolean steady, double x0, double z0, long born, long life, double trackX, double trackZ,
@@ -55,8 +58,10 @@ public final class Wind {
     private Wind() {
     }
 
-    /** drops every cached system and grid value, after the wind data or the weather config changes */
+    /** drops every cached system and grid value, and the sky layers built on them, after the wind data or the weather config changes */
     public static void clearCache() {
+        LayerWinds.clearCache();
+        AirMass.clearCache();
         LOWS.clear();
         HIGHS.clear();
         NEAR_LOWS.clear();
@@ -71,9 +76,8 @@ public final class Wind {
         return -Math.cos(2 * Math.PI * (share - 15.5 / 365));
     }
 
-    /** the prevailing wind: unit direction it blows toward, speed in blocks a tick, and a 0..1 gustiness of the day */
-    public static double[] prevailing(double x, double z, long tick) {
-        double s = summer();
+    /** the zones' weighted wind at a place and season (-1 midwinter, 1 midsummer), {vx, vz, variability}, before its wander; null outside all zones */
+    public static double[] prevailingMean(double x, double z, double s) {
         double vx = 0, vz = 0, var = 0, w = 0;
         List<WindData.Zone> zones = WindData.table().zones();
         int defaults = 0;
@@ -99,10 +103,15 @@ public final class Wind {
             }
             w = 1;
         }
-        if (w <= 0) return new double[]{1, 0, 0, 0};
-        vx /= w;
-        vz /= w;
-        var /= w;
+        if (w <= 0) return null;
+        return new double[]{vx / w, vz / w, var / w};
+    }
+
+    /** the prevailing wind: unit direction it blows toward, speed in blocks a tick, and a 0..1 gustiness of the day */
+    public static double[] prevailing(double x, double z, long tick) {
+        double[] mean = prevailingMean(x, z, summer());
+        if (mean == null) return new double[]{1, 0, 0, 0};
+        double vx = mean[0], vz = mean[1], var = mean[2];
         double mag = Math.hypot(vx, vz);
         double t = tick / 30000.0;
         // the heading wanders regionally as well as in time, so neighbouring lands can disagree for a while
@@ -296,6 +305,22 @@ public final class Wind {
 
     /** the wind in blocks a tick at a point: the cached grid, blended in space and time, with gusts */
     public static Climate.Wind at(double x, double z, long tick) {
+        double[] v = blend(x, z, tick);
+        // gusts: a fast wobble in speed, stronger toward a storm's edge
+        double g = 1 + v[2] * (WeatherFronts.valueNoise(x / 1500.0, z / 1500.0 + 31.7, tick / 50.0) - 0.5) * 1.0;
+        double k = Math.max(0.2, g) * WeatherConfigME.WIND_STRENGTH * WeatherOverrides.current().windScale();
+        return new Climate.Wind((float) (v[0] * k), (float) (v[1] * k));
+    }
+
+    /** the same wind without its gusts: what moves the low cloud */
+    public static Climate.Wind steady(double x, double z, long tick) {
+        double[] v = blend(x, z, tick);
+        double k = WeatherConfigME.WIND_STRENGTH * WeatherOverrides.current().windScale();
+        return new Climate.Wind((float) (v[0] * k), (float) (v[1] * k));
+    }
+
+    // {wx, wz, gustiness} from the cached grid, blended in space and time
+    private static double[] blend(double x, double z, long tick) {
         long b0 = Math.floorDiv(tick, REFRESH);
         double ft = (tick - b0 * REFRESH) / (double) REFRESH;
         double fx = x / NODE, fz = z / NODE;
@@ -311,10 +336,7 @@ public final class Wind {
             wz += k * n[1];
             gust += k * n[2];
         }
-        // gusts: a fast wobble in speed, stronger toward a storm's edge
-        double g = 1 + gust * (WeatherFronts.valueNoise(x / 1500.0, z / 1500.0 + 31.7, tick / 50.0) - 0.5) * 1.0;
-        double k = Math.max(0.2, g) * WeatherConfigME.WIND_STRENGTH * WeatherOverrides.current().windScale();
-        return new Climate.Wind((float) (wx * k), (float) (wz * k));
+        return new double[]{wx, wz, gust};
     }
 
     private static float[] node(int i, int j, long bucket) {
@@ -391,9 +413,9 @@ public final class Wind {
         return new float[]{(float) wx, (float) wz, (float) Math.min(1, gust)};
     }
 
-    // flow round a centre at (rx, rz) from it: positive amount turns anticlockwise seen from above, north up; `turn`
-    // is the share pulled in (out, for a negative amount)
-    private static double[] swirl(double rx, double rz, double radius, double amount, double turn) {
+    /** flow round a centre at (rx, rz) from it: positive amount turns anticlockwise seen from above, north up; `turn`
+     * is the share pulled in (out, for a negative amount) */
+    public static double[] swirl(double rx, double rz, double radius, double amount, double turn) {
         double d = Math.hypot(rx, rz);
         double r = d / radius;
         if (r > 2.5 || d < 1) return new double[]{0, 0};

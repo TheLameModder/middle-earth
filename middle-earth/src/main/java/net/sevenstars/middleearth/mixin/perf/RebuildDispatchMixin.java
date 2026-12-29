@@ -35,7 +35,7 @@ public abstract class RebuildDispatchMixin {
         return original.call(chunk) && RebuildBudget.admit(chunk, camera);
     }
 
-    @WrapOperation(method = "updateChunks", at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"))
+    @WrapOperation(method = "updateChunks", at = @At(value = "INVOKE", target = "Ljava/util/List;add(Ljava/lang/Object;)Z"), require = 1, allow = 1)
     private boolean middleearth$take(List<Object> list, Object chunk, Operation<Boolean> original) {
         RebuildBudget.took();
         return original.call(list, chunk);

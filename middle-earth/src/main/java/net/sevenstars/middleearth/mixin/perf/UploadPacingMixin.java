@@ -2,6 +2,7 @@ package net.sevenstars.middleearth.mixin.perf;
 
 import net.minecraft.client.render.chunk.AbstractChunkRenderData;
 import net.minecraft.client.render.chunk.ChunkBuilder;
+import net.sevenstars.middleearth.client.render.FrameStats;
 import net.sevenstars.middleearth.client.render.SectionArena;
 import net.sevenstars.middleearth.client.settings.MeOptions;
 import org.spongepowered.asm.mixin.Final;
@@ -25,13 +26,14 @@ public abstract class UploadPacingMixin {
     private void middleearth$pacedUpload(CallbackInfo ci) {
         long budget = MeOptions.chunkUpdateBudgetNanos() / 2;
         if (uploadQueue.size() > 256) budget *= 2;
-        long end = System.nanoTime() + budget;
+        long start = System.nanoTime(), end = start + budget;
         int done = 0;
         Runnable next;
         while ((done < 8 || System.nanoTime() < end) && (next = uploadQueue.poll()) != null) {
             next.run();
             done++;
         }
+        FrameStats.sectionUploads(done, System.nanoTime() - start);
         AbstractChunkRenderData old;
         while ((old = renderQueue.poll()) != null) old.close();
         SectionArena.tick();

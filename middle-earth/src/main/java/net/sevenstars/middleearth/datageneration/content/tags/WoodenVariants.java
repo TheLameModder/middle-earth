@@ -1,6 +1,7 @@
 package net.sevenstars.middleearth.datageneration.content.tags;
 
 import net.sevenstars.middleearth.block.registration.BlockRegistryME;
+import net.sevenstars.middleearth.block.registration.DecorativeBlockRegistryME;
 import net.minecraft.block.Block;
 
 import java.util.ArrayList;
@@ -27,4 +28,11 @@ public class WoodenVariants {
     };
 
     public static List<Block> pressurePlates = new ArrayList<>();
+
+    /** Every wooden table: each wood set's table, joined as the set is generated, plus the hand-built ones. */
+    public static List<Block> tables = new ArrayList<>() {
+        {
+            add(DecorativeBlockRegistryME.TREATED_WOOD_TABLE);
+        }
+    };
 }

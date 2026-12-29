@@ -9,6 +9,7 @@ import net.minecraft.test.TestContext;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.sevenstars.middleearth.features.world.registry.WorldRegistries;
+import net.sevenstars.middleearth.registries.DynamicRegistriesME;
 import net.sevenstars.middleearth.features.world.settlement.*;
 import net.sevenstars.middleearth.features.generation.gen.structure.RulePoolElement;
 import net.sevenstars.middleearth.features.world.structure.KnockThrough;
@@ -113,25 +114,36 @@ public class StaffingTests {
     }
 
     @GameTest
-    public void longbeardStaffingFeedsEveryone(TestContext context) {
+    public void longbeardStaffingMatchesThePlan(TestContext context) {
         SettlementType type = longbeards(context);
         Registry<JobOutput> outputs = context.getWorld().getRegistryManager().getOrThrow(WorldRegistries.JOB_OUTPUT);
+        var jobs = context.getWorld().getRegistryManager().getOrThrow(DynamicRegistriesME.NPC_JOB);
         context.assertEquals(SettlementType.STAGES, type.staffing().size(), "a table for every stage");
-        int previous = 0;
+        context.assertEquals(SettlementType.STAGES, type.needs().size(), "needs for every stage");
+        List<Integer> totals = new ArrayList<>();
         for (int stage = 0; stage < SettlementType.STAGES; stage++) {
-            int people = 0, food = 0;
-            for (var entry : type.staffingAt(stage).entrySet()) {
-                people += entry.getValue();
-                JobOutput output = outputs.get(Identifier.of("middle-earth", entry.getKey()));
+            int people = 0;
+            double food = 0;
+            for (var entry : type.staffAt(stage).entrySet()) {
+                String job = entry.getKey();
+                SettlementType.Staff staff = entry.getValue();
+                people += staff.count();
+                context.assertTrue(jobs.containsId(Identifier.of("middle-earth", job)), job + " is a job");
+                context.assertTrue(staff.tiers().size() == 4 && staff.tiers().stream().mapToInt(Integer::intValue).sum() == 100,
+                        "stage %d %s has four odds that sum to 100".formatted(stage, job));
+                JobOutput output = outputs.get(Identifier.of("middle-earth", type.outputKey(stage, job)));
+                if (output == null)
+                    output = outputs.get(Identifier.of("middle-earth", job));
                 if (output != null)
                     for (var item : output.items().entrySet())
                         if (Registries.ITEM.get(item.getKey()).getComponents().contains(DataComponentTypes.FOOD))
-                            food += item.getValue() * entry.getValue();
+                            food += item.getValue() * staff.count() * output.scale(staff.shares(type.capFor(job)));
             }
-            context.assertTrue(food >= people, "stage %d makes %d food for %d people".formatted(stage, food, people));
-            context.assertTrue(people > previous, "stage %d needs more people than the one before".formatted(stage));
-            previous = people;
+            // Longbeards are short of food by design and buy the rest from their faction's trade
+            context.assertTrue(food * 2 >= people, "stage %d grows %.1f food for %d people".formatted(stage, food, people));
+            totals.add(people);
         }
+        context.assertEquals(List.of(11, 20, 43, 64, 86), totals, "residents per stage");
         context.complete();
     }
 

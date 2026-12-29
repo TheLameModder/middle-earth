@@ -1,5 +1,6 @@
 package net.sevenstars.middleearth.features.generation.worldfeatures.ores;
 
+import net.sevenstars.middleearth.features.generation.worldfeatures.snow.SnowCoverPlacementModifier;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.features.generation.worldfeatures.underground.CavesConfiguredFeatureRegistryME;
 import net.minecraft.fluid.Fluids;
@@ -303,7 +304,7 @@ public class OrePlacedFeatureRegistryME {
         PlacedFeatures.register(featureRegisterable, ABUNDANT_PODZOL_ORE, podzol, abundant,
                 SquarePlacementModifier.of(), PlacedFeatures.WORLD_SURFACE_WG_HEIGHTMAP, BiomePlacementModifier.of());
         PlacedFeatures.register(featureRegisterable, POWDER_SNOW_ORE, powderSnow, veryCommon,
-                SquarePlacementModifier.of(), PlacedFeatures.WORLD_SURFACE_WG_HEIGHTMAP, BiomePlacementModifier.of());
+                SquarePlacementModifier.of(), PlacedFeatures.WORLD_SURFACE_WG_HEIGHTMAP, BiomePlacementModifier.of(), new SnowCoverPlacementModifier(SnowCoverPlacementModifier.Cover.LASTING));
         PlacedFeatures.register(featureRegisterable, RIVER_SAND, riverSand,
                 CountPlacementModifier.of(2), SquarePlacementModifier.of(), PlacedFeatures.OCEAN_FLOOR_WG_HEIGHTMAP,
                 BlockFilterPlacementModifier.of(BlockPredicate.matchingFluids(Fluids.WATER)), BiomePlacementModifier.of());

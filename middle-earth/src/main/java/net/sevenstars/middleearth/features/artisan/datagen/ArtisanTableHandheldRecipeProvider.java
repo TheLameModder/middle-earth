@@ -1,6 +1,7 @@
 package net.sevenstars.middleearth.features.artisan.datagen;
 
 import net.sevenstars.middleearth.datageneration.providers.recipes.RecipeProvider;
+import net.sevenstars.middleearth.datageneration.providers.recipes.RecipeUnlockIndex;
 
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
 import net.fabricmc.fabric.impl.recipe.ingredient.builtin.ComponentsIngredient;
@@ -46,8 +47,8 @@ public class ArtisanTableHandheldRecipeProvider extends RecipeProvider {
     private final int XP_HEAVY_SHIELD = 4;
     private final CompletableFuture<RegistryWrapper.WrapperLookup> registryLookup;
 
-    public ArtisanTableHandheldRecipeProvider(FabricDataOutput output, CompletableFuture<RegistryWrapper.WrapperLookup> registriesFuture) {
-        super(output, registriesFuture);
+    public ArtisanTableHandheldRecipeProvider(FabricDataOutput output, CompletableFuture<RegistryWrapper.WrapperLookup> registriesFuture, RecipeUnlockIndex unlocks) {
+        super(output, registriesFuture, unlocks);
 
         this.registryLookup = registriesFuture;
     }
@@ -92,7 +93,8 @@ public class ArtisanTableHandheldRecipeProvider extends RecipeProvider {
     }
 
     @Override
-    protected RecipeGenerator getRecipeGenerator(RegistryWrapper.WrapperLookup wrapperLookup, RecipeExporter recipeExporter) {
+    protected RecipeGenerator getRecipeGenerator(RegistryWrapper.WrapperLookup wrapperLookup, RecipeExporter untracked) {
+        RecipeExporter recipeExporter = unlockTracked(untracked);
         return new RecipeGenerator(wrapperLookup, recipeExporter) {
             @Override
             public void generate() {

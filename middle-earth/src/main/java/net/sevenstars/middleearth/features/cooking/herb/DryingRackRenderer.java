@@ -55,14 +55,12 @@ public class DryingRackRenderer implements BlockEntityRenderer<DryingRackBlockEn
         };
         state.hanging = rack.getCachedState().get(DryingRackBlock.HANGING);
         for (int i = 0; i < DryingRackBlockEntity.SLOTS; i++) {
-            ItemStack bunch = rack.bunch(i);
-            String look = bunch.isEmpty() ? null : Drying.look(bunch.getItem());
+            String[] look = rack.look(i);
             ItemStack shown = ItemStack.EMPTY;
             if (look != null) {
-                String stage = Drying.driedStage(bunch.getItem());
                 shown = new ItemStack(HerbItems.HUNG_HERB_DISPLAY);
                 shown.set(DataComponentTypes.CUSTOM_MODEL_DATA, new CustomModelDataComponent(List.of(), List.of(),
-                        List.of(look, stage != null ? stage : String.valueOf(rack.stage(i))), List.of()));
+                        List.of(look[0], look[1] != null ? look[1] : String.valueOf(rack.stage(i))), List.of()));
             }
             itemModelManager.clearAndUpdate(state.bunches[i], shown, ItemDisplayContext.FIXED, world, null, (int) rack.getPos().asLong() + i);
         }

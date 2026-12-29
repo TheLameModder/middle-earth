@@ -49,6 +49,8 @@ public class WorldgenProfileTests {
 
     @GameTest(maxTicks = 20)
     public void worldgenProfile(TestContext context) throws IOException {
+        // the timing hooks are applied only for a profiling run
+        context.assertTrue(Boolean.getBoolean("middleearth.genProfile"), "run with -Dmiddleearth.genProfile=true");
         ServerWorld me = context.getWorld().getServer().getWorld(DimensionRegistryME.ME_WORLD_KEY);
         if (me == null) {
             Files.write(Path.of("worldgen_profile.txt").toAbsolutePath(), List.of("no Middle-earth world; worlds: " + context.getWorld().getServer().getWorldRegistryKeys()

@@ -70,7 +70,18 @@
       24
     ],
     "skilled_jobs": [
-      "smith"
+      "smith",
+      "weaponsmith",
+      "armourer",
+      "stonemason",
+      "woodworker",
+      "bowyer",
+      "light_master",
+      "jeweller",
+      "fine_smith",
+      "tanner",
+      "weaver",
+      "brewer"
     ],
     "stop_work_day": 1,
     "desert_day": 3,
@@ -100,6 +111,23 @@
       "smelting": 1.15,
       "stonecutting": 1.1,
       "smithing": 1.25
+    }
+  },
+  "growth": {
+    "stage_prosperity": 60,
+    "stage_days": 3,
+    "offer_days": 2,
+    "demand_kinds": {
+      "food": { "priority": 1, "expiry_days": 2, "import_days": 1 },
+      "tool": { "priority": 2, "expiry_days": 2, "import_days": 1 },
+      "fuel": { "priority": 3, "expiry_days": 2 },
+      "storage": { "priority": 4, "expiry_days": 2 },
+      "light": { "priority": 5, "expiry_days": 2 },
+      "timber": { "priority": 5, "expiry_days": 2 },
+      "input": { "priority": 6, "expiry_days": 2, "import_days": 1 },
+      "building_blocks": { "priority": 7, "expiry_days": 2 },
+      "repair": { "priority": 8, "expiry_days": 2 },
+      "room": { "priority": 9, "expiry_days": 2 }
     }
   }
 }

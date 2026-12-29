@@ -14,7 +14,6 @@ import net.minecraft.structure.pool.EmptyPoolElement;
 import net.minecraft.structure.pool.StructurePool;
 import net.minecraft.structure.pool.StructurePoolElement;
 import net.minecraft.util.BlockRotation;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -32,38 +31,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-// Lays out the Himring fortress from its jigsaw templates, with its own rules where plain jigsaw growth can't promise
+// Lays out the Himring fortress from its jigsaw templates, by the rules the structure's JSON sets (HimringLayout), where plain jigsaw growth can't promise
 // what the ruin needs. The core (walls, keep, gatehouses, well) is centred on the crown; each building plot of the core
 // takes a different outbuilding; the keep's stair and the well shaft drop to the first level. Each of the three levels
 // then grows rooms and corridors out from its entrances, and must also place its way on: the stairwell to the level
 // below, or on the last level the vault, as far from where the level was entered as it fits. Doors left open are
 // joined to a door that meets them, or capped with rubble. A level that can't place its way on is laid again. Last,
-// where a Catacombs piece lies over a Drowned Deep piece, its floor may rot through into the water (HimringBreakthroughPiece)
+// where a piece of the second-last level lies over one of the last, its floor may rot through into the water (HimringBreakthroughPiece)
 final class HimringAssembler {
-    static final Identifier DOOR = MiddleEarth.id("himring_door");
-    // a stairwell's lower door: leads on like a door, but no door above can join to it
-    private static final Identifier FOOT = MiddleEarth.id("himring_stair_foot");
-    private static final Identifier CENTER = MiddleEarth.id("himring_center");
-    private static final RegistryKey<StructurePool> CORE = pool("core");
-    private static final RegistryKey<StructurePool> OUTBUILDINGS = pool("outbuildings");
-    private static final RegistryKey<StructurePool> CAPS = pool("caps");
-    private static final int LEVEL_TRIES = 6;
-    private static final int MAX_PIECES = 70;
-    private static final int SAME_ROOM_MAX = 2;
-    private static final int WALL_CLEARANCE = 3;   // rock kept between a piece and the hillside
-    private static final float ROOM_CHANCE = 0.5f;
-    private static final int ONWARD_REACH = 18;    // how far past a level's edge its way on may stand: one stairwell's length
-    private static final int BREAKTHROUGHS = 2;
-    private static final int OVERLAP_MIN = 5;
     private static final StructureLiquidSettings LIQUIDS = StructureLiquidSettings.IGNORE_WATERLOGGING;
-
-    private record Level(RegistryKey<StructurePool> rooms, RegistryKey<StructurePool> corridors, RegistryKey<StructurePool> onward, int radius, int minRooms, int maxRooms) {
-    }
-
-    private static final List<Level> LEVELS = List.of(
-            new Level(pool("l1_rooms"), pool("l1_corridors"), pool("l1_down"), 60, 8, 14),
-            new Level(pool("l2_rooms"), pool("l2_corridors"), pool("l2_down"), 68, 8, 14),
-            new Level(pool("l3_rooms"), pool("l3_corridors"), pool("vault"), 76, 8, 14));
 
     private record Variant(List<StructureTemplate.JigsawBlockInfo> jigsaws, BlockBox box) {
     }
@@ -83,25 +59,25 @@ final class HimringAssembler {
     private final HeightLimitView heights;
     private final Random random;
     private final BlockPos center;
+    private final HimringLayout layout;
+    private final MoundGround ground;
     private final List<BlockBox> boxes = new ArrayList<>();
     private final Map<StructurePoolElement, Variant[]> variants = new IdentityHashMap<>();
     private final List<List<PoolStructurePiece>> byLevel = new ArrayList<>();
 
-    private HimringAssembler(Structure.Context context, Random random, BlockPos center) {
+    private HimringAssembler(Structure.Context context, Random random, BlockPos center, HimringLayout layout, MoundGround ground) {
         this.manager = context.structureTemplateManager();
         this.pools = context.dynamicRegistryManager().getOrThrow(RegistryKeys.TEMPLATE_POOL);
         this.heights = context.world();
         this.random = random;
         this.center = center;
-    }
-
-    private static RegistryKey<StructurePool> pool(String name) {
-        return RegistryKey.of(RegistryKeys.TEMPLATE_POOL, MiddleEarth.id("himring/" + name));
+        this.layout = layout;
+        this.ground = ground;
     }
 
     // the pieces, the core first; empty when the core's template is missing
-    static List<StructurePiece> assemble(Structure.Context context, Random random, BlockPos center, BlockRotation rotation) {
-        return new HimringAssembler(context, random, center).run(rotation);
+    static List<StructurePiece> assemble(Structure.Context context, Random random, BlockPos center, BlockRotation rotation, HimringLayout layout, MoundGround ground) {
+        return new HimringAssembler(context, random, center, layout, ground).run(rotation);
     }
 
     private List<StructurePiece> run(BlockRotation rotation) {
@@ -112,7 +88,7 @@ final class HimringAssembler {
         List<Open> entrances = new ArrayList<>();
         List<Open> plots = new ArrayList<>();
         for (StructureTemplate.JigsawBlockInfo jigsaw : jigsaws(core)) {
-            if (jigsaw.pool().equals(OUTBUILDINGS)) plots.add(new Open(core, jigsaw));
+            if (jigsaw.pool().equals(layout.outbuildings())) plots.add(new Open(core, jigsaw));
             else if (JigsawBlock.getFacing(jigsaw.info().state()) == Direction.DOWN) entrances.add(new Open(core, jigsaw));
         }
         outbuildings(plots, pieces);
@@ -127,22 +103,23 @@ final class HimringAssembler {
             pieces.add(shaft);
             for (Open door : doors(shaft, entrance)) seeds.addAll(lead(door, pieces));
         }
-        for (Level level : LEVELS) {
+        for (HimringLayout.Level level : layout.levels()) {
             seeds = level(level, seeds, pieces);
             if (seeds.isEmpty()) break;
         }
-        if (byLevel.size() == LEVELS.size()) breakthroughs(byLevel.get(1), byLevel.get(2), pieces);
+        int levels = layout.levels().size();
+        if (levels >= 2 && byLevel.size() == levels) breakthroughs(byLevel.get(levels - 2), byLevel.get(levels - 1), pieces);
         return pieces;
     }
 
     private PoolStructurePiece core(BlockRotation rotation) {
-        Optional<RegistryEntry.Reference<StructurePool>> pool = pools.getOptional(CORE);
+        Optional<RegistryEntry.Reference<StructurePool>> pool = pools.getOptional(layout.core());
         if (pool.isEmpty()) return null;
         StructurePoolElement element = pool.get().value().getRandomElement(random);
         if (element == EmptyPoolElement.INSTANCE) return null;
         Variant variant = variant(element, rotation);
         for (StructureTemplate.JigsawBlockInfo jigsaw : variant.jigsaws()) {
-            if (!CENTER.equals(jigsaw.name())) continue;
+            if (!layout.center().equals(jigsaw.name())) continue;
             BlockPos origin = center.subtract(jigsaw.info().pos());
             return piece(element, origin, rotation, variant.box().offset(origin.getX(), origin.getY(), origin.getZ()));
         }
@@ -152,7 +129,7 @@ final class HimringAssembler {
 
     // each plot takes the first outbuilding (in random order) not used yet that fits it
     private void outbuildings(List<Open> plots, List<StructurePiece> pieces) {
-        Optional<RegistryEntry.Reference<StructurePool>> pool = pools.getOptional(OUTBUILDINGS);
+        Optional<RegistryEntry.Reference<StructurePool>> pool = pools.getOptional(layout.outbuildings());
         if (pool.isEmpty()) return;
         List<StructurePoolElement> unused = new ArrayList<>(new LinkedHashSet<>(pool.get().value().getElementIndicesInRandomOrder(random)));
         List<BlockBox> buildings = new ArrayList<>();
@@ -170,26 +147,26 @@ final class HimringAssembler {
 
     // a seed door's own pool, when it isn't a level's, is a room that must come first (the cistern under the well)
     private List<Open> lead(Open door, List<StructurePiece> pieces) {
-        boolean levelPool = LEVELS.stream().anyMatch(level -> level.rooms().equals(door.jigsaw().pool()) || level.corridors().equals(door.jigsaw().pool()));
+        boolean levelPool = layout.levels().stream().anyMatch(level -> level.rooms().equals(door.jigsaw().pool()) || level.corridors().equals(door.jigsaw().pool()));
         if (levelPool) return List.of(door);
-        PoolStructurePiece first = attach(door, door.jigsaw().pool(), box -> fitsLevel(box, LEVELS.get(0)), null);
+        PoolStructurePiece first = attach(door, door.jigsaw().pool(), box -> fitsLevel(box, layout.levels().get(0)), null);
         if (first == null) return List.of();
         pieces.add(first);
         return doors(first, door);
     }
 
     // grows one level from its seed doors; returns the doors of the way on that lead down, empty when there is none
-    private List<Open> level(Level level, List<Open> seeds, List<StructurePiece> pieces) {
-        for (int attempt = 0; attempt < LEVEL_TRIES; attempt++) {
+    private List<Open> level(HimringLayout.Level level, List<Open> seeds, List<StructurePiece> pieces) {
+        for (int attempt = 0; attempt < layout.levelTries(); attempt++) {
             List<PoolStructurePiece> laid = new ArrayList<>();
             List<Open> open = new ArrayList<>(seeds);
             List<Open> dead = new ArrayList<>();
             Map<StructurePoolElement, Integer> used = new HashMap<>();
             int target = level.minRooms() + random.nextInt(level.maxRooms() - level.minRooms() + 1);
             int rooms = 0;
-            while (!open.isEmpty() && rooms < target && laid.size() < MAX_PIECES) {
+            while (!open.isEmpty() && rooms < target && laid.size() < layout.maxPieces()) {
                 Open door = open.remove(random.nextInt(open.size()));
-                boolean roomFirst = random.nextFloat() < ROOM_CHANCE;
+                boolean roomFirst = random.nextFloat() < layout.roomChance();
                 PoolStructurePiece piece = null;
                 for (int pick = 0; pick < 2 && piece == null; pick++) {
                     boolean room = roomFirst == (pick == 0);
@@ -213,7 +190,7 @@ final class HimringAssembler {
                 onward = attach(far.get(i), level.onward(), box -> fitsOnward(box, level), null);
                 if (onward != null) taken = far.get(i);
             }
-            if (onward == null && attempt < LEVEL_TRIES - 1) {
+            if (onward == null && attempt < layout.levelTries() - 1) {
                 for (PoolStructurePiece piece : laid) boxes.remove(piece.getBoundingBox());
                 continue;
             }
@@ -225,7 +202,7 @@ final class HimringAssembler {
             pieces.addAll(laid);
             byLevel.add(laid);
             if (onward == null) {
-                MiddleEarth.LOGGER.logError("Himring: no way on from level " + (LEVELS.indexOf(level) + 1) + " after " + LEVEL_TRIES + " tries");
+                MiddleEarth.LOGGER.logError("Himring: no way on from level " + (layout.levels().indexOf(level) + 1) + " after " + layout.levelTries() + " tries");
                 return List.of();
             }
             int top = taken.pos().getY();
@@ -236,8 +213,9 @@ final class HimringAssembler {
         return List.of();
     }
 
-    // a few Catacombs pieces over Drowned Deep ones, chosen at random, each offered the chance to rot through
+    // a few pieces of the upper level over ones of the lower, chosen at random, each offered the chance to rot through
     private void breakthroughs(List<PoolStructurePiece> upper, List<PoolStructurePiece> lower, List<StructurePiece> pieces) {
+        if (layout.breakthroughs() == 0) return;
         int made = 0;
         for (PoolStructurePiece top : shuffled(upper)) {
             BlockBox a = top.getBoundingBox();
@@ -246,9 +224,9 @@ final class HimringAssembler {
                 if (b.getMaxY() >= a.getMinY()) continue;
                 int x0 = Math.max(a.getMinX(), b.getMinX()) + 1, x1 = Math.min(a.getMaxX(), b.getMaxX()) - 1;
                 int z0 = Math.max(a.getMinZ(), b.getMinZ()) + 1, z1 = Math.min(a.getMaxZ(), b.getMaxZ()) - 1;
-                if (x1 - x0 + 1 < OVERLAP_MIN || z1 - z0 + 1 < OVERLAP_MIN) continue;
+                if (x1 - x0 + 1 < layout.overlapMin() || z1 - z0 + 1 < layout.overlapMin()) continue;
                 pieces.add(new HimringBreakthroughPiece(new BlockBox(x0, b.getMinY(), z0, x1, a.getMaxY(), z1), a.getMinY()));
-                if (++made >= BREAKTHROUGHS) return;
+                if (++made >= layout.breakthroughs()) return;
                 break;
             }
         }
@@ -267,7 +245,7 @@ final class HimringAssembler {
             }
         }
         for (Open door : left) {
-            PoolStructurePiece cap = attach(door, CAPS, box -> true, null);
+            PoolStructurePiece cap = attach(door, layout.caps(), box -> true, null);
             if (cap != null) laid.add(cap);
         }
     }
@@ -278,7 +256,7 @@ final class HimringAssembler {
         if (pool.isEmpty()) return null;
         for (StructurePoolElement element : new LinkedHashSet<>(pool.get().value().getElementIndicesInRandomOrder(random))) {
             if (element == EmptyPoolElement.INSTANCE) continue;
-            if (used != null && used.getOrDefault(element, 0) >= SAME_ROOM_MAX) continue;
+            if (used != null && used.getOrDefault(element, 0) >= layout.sameRoomMax()) continue;
             PoolStructurePiece piece = fitTo(door, element, test);
             if (piece == null) continue;
             if (used != null) used.merge(element, 1, Integer::sum);
@@ -304,13 +282,13 @@ final class HimringAssembler {
         return null;
     }
 
-    private boolean fitsLevel(BlockBox box, Level level) {
+    private boolean fitsLevel(BlockBox box, HimringLayout.Level level) {
         return within(box, level.radius()) && underground(box);
     }
 
     // the way on sets out from the level's outermost doors, so it may run a stairwell's length past the level's edge
-    private boolean fitsOnward(BlockBox box, Level level) {
-        return within(box, level.radius() + ONWARD_REACH) && box.getMinY() > heights.getBottomY() + 4 && underground(box);
+    private boolean fitsOnward(BlockBox box, HimringLayout.Level level) {
+        return within(box, level.radius() + layout.onwardReach()) && box.getMinY() > heights.getBottomY() + 4 && underground(box);
     }
 
     private boolean within(BlockBox box, int radius) {
@@ -324,8 +302,8 @@ final class HimringAssembler {
         int[][] spots = {{box.getMinX(), box.getMinZ()}, {box.getMaxX(), box.getMinZ()}, {box.getMinX(), box.getMaxZ()}, {box.getMaxX(), box.getMaxZ()},
                 {box.getCenter().getX(), box.getCenter().getZ()}};
         for (int[] spot : spots) {
-            if (HimringFortressPiece.oct(spot[0] - center.getX(), spot[1] - center.getZ()) <= HimringFortressPiece.OUTER_WALL) continue;
-            if (RuinKit.terrainTop(spot[0], spot[1]) < box.getMaxY() + WALL_CLEARANCE) return false;
+            if (ground.inWalls(spot[0] - center.getX(), spot[1] - center.getZ())) continue;
+            if (RuinKit.terrainTop(spot[0], spot[1]) < box.getMaxY() + layout.wallClearance()) return false;
         }
         return true;
     }
@@ -335,7 +313,7 @@ final class HimringAssembler {
         BlockPos joined = by.pos().offset(by.facing());
         List<Open> doors = new ArrayList<>();
         for (StructureTemplate.JigsawBlockInfo jigsaw : jigsaws(piece)) {
-            if (!(DOOR.equals(jigsaw.name()) || FOOT.equals(jigsaw.name())) || jigsaw.info().pos().equals(joined)) continue;
+            if (!(layout.door().equals(jigsaw.name()) || layout.stairFoot().equals(jigsaw.name())) || jigsaw.info().pos().equals(joined)) continue;
             doors.add(new Open(piece, jigsaw));
         }
         return doors;

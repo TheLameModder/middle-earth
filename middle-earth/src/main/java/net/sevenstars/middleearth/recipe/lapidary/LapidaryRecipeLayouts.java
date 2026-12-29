@@ -20,7 +20,6 @@ import net.sevenstars.middleearth.block.registration.BlockRegistryME;
 import net.sevenstars.middleearth.block.registration.DecorativeBlockRegistryME;
 import net.sevenstars.middleearth.features.building.StoneBlockSetRegistryME;
 import net.sevenstars.middleearth.item.ResourceItemsME;
-import net.sevenstars.middleearth.features.smithing.SmithingBlocks;
 
 /** Shapes of the lapidary recipes, shared by datagen and the Player Book diagrams. */
 public final class LapidaryRecipeLayouts {
@@ -118,10 +117,7 @@ public final class LapidaryRecipeLayouts {
             new Layout(art, ResourceItemsME.CITRINE_BULLSEYE_LAMP, 1, List.of("ESE", "RCG", "ERE"), Map.of(
                 'E', metal(ResourceItemsME.ARMOR_PLATE, "gold"), 'S', metal(ResourceItemsME.SHIELD_BORDER, "gold"),
                 'R', metal(ResourceItemsME.ROD, "gold"), 'C', item(Items.CANDLE),
-                'G', item(ResourceItemsME.CITRINE_GLASS))),
-            new Layout(art, ResourceItemsME.STANDARD_PUMP, 1, List.of(" PR", "RLR", "WP "), Map.of(
-                'P', metal(ResourceItemsME.ARMOR_PLATE, "steel"), 'R', metal(ResourceItemsME.ROD, "steel"),
-                'L', item(SmithingBlocks.BELLOWS), 'W', item(DecorativeBlockRegistryME.WOODEN_BUCKET))));
+                'G', item(ResourceItemsME.CITRINE_GLASS))));
     }
 
     private static List<Layout> relic() {
@@ -137,9 +133,6 @@ public final class LapidaryRecipeLayouts {
             new Layout(art, ResourceItemsME.MIRDAIN_BEAM_LAMP, 1, List.of("SRE", "RCA", "EEE"), Map.of(
                 'S', metal(ResourceItemsME.SHIELD_BORDER, "mithril"), 'R', metal(ResourceItemsME.ROD, "mithril"),
                 'C', item(DecorativeBlockRegistryME.CANDLE_HOLDER), 'A', item(ResourceItemsME.ADAMANT_GLASS),
-                'E', metal(ResourceItemsME.ARMOR_PLATE, "edhel_steel"))),
-            new Layout(art, ResourceItemsME.NUMENOREAN_PUMP, 1, List.of(" NR", "RSR", "PN "), Map.of(
-                'N', item(ResourceItemsME.MITHRIL_NUGGET), 'R', metal(ResourceItemsME.ROD, "mithril"),
-                'S', item(ResourceItemsME.STANDARD_PUMP), 'P', metal(ResourceItemsME.ARMOR_PLATE, "mithril"))));
+                'E', metal(ResourceItemsME.ARMOR_PLATE, "edhel_steel"))));
     }
 }

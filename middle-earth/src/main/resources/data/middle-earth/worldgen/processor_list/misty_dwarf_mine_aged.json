@@ -89,8 +89,7 @@
     {
       "processor_type": "middle-earth:dig_spots",
       "site": "misty_caves",
-      "dig_chance": 0.05,
-      "heap_chance": 0.012
+      "dig_chance": 0.05
     }
   ]
 }

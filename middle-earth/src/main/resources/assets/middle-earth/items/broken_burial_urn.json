@@ -1,0 +1,48 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:block_state",
+    "block_state_property": "shards",
+    "cases": [
+      {
+        "when": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "model": {
+          "type": "minecraft:model",
+          "model": "middle-earth:block/broken_burial_urn_stage1"
+        }
+      },
+      {
+        "when": [
+          "5",
+          "6",
+          "7",
+          "8"
+        ],
+        "model": {
+          "type": "minecraft:model",
+          "model": "middle-earth:block/broken_burial_urn_stage2"
+        }
+      },
+      {
+        "when": [
+          "9",
+          "10",
+          "11"
+        ],
+        "model": {
+          "type": "minecraft:model",
+          "model": "middle-earth:block/broken_burial_urn_stage3"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "middle-earth:block/broken_burial_urn_stage1"
+    }
+  }
+}

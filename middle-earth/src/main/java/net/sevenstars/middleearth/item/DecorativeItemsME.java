@@ -61,6 +61,8 @@ public class DecorativeItemsME {
 
     public static final Item LAPIDARY_TABLE = registerItem("lapidary_table",
             (settings) -> new BlockItem(DecorativeBlockRegistryME.LAPIDARY_TABLE, settings), new Item.Settings());
+    public static final Item GEM_STUDY_BENCH = registerItem("gem_study_bench",
+            (settings) -> new BlockItem(DecorativeBlockRegistryME.GEM_STUDY_BENCH, settings), new Item.Settings());
 
     public static final Item STRUCTURE_MANAGER = registerItem("structure_manager",
             (settings) -> new BlockItem(DecorativeBlockRegistryME.STRUCTURE_MANAGER, settings), new Item.Settings());
@@ -106,18 +108,6 @@ public class DecorativeItemsME {
                     .component(DataComponentTypesME.BLOCK_AUTHOR_DATA, new BlockAuthorDataComponent(BlockAuthor.SCOSHER)));
     public static final Item NOLDORIN_STATUE = registerItem("noldorin_statue",
             (settings) -> new BlockItem(DecorativeBlockRegistryME.NOLDORIN_STATUE, settings), new Item.Settings()
-                    .component(DataComponentTypesME.BLOCK_AUTHOR_DATA, new BlockAuthorDataComponent(BlockAuthor.SCOSHER)));
-    public static final Item NOLDORIN_STATUE_AGED = registerItem("noldorin_statue_aged",
-            (settings) -> new BlockItem(DecorativeBlockRegistryME.NOLDORIN_STATUE_AGED, settings), new Item.Settings()
-                    .component(DataComponentTypesME.BLOCK_AUTHOR_DATA, new BlockAuthorDataComponent(BlockAuthor.SCOSHER)));
-    public static final Item NOLDORIN_STATUE_CRACKED = registerItem("noldorin_statue_cracked",
-            (settings) -> new BlockItem(DecorativeBlockRegistryME.NOLDORIN_STATUE_CRACKED, settings), new Item.Settings()
-                    .component(DataComponentTypesME.BLOCK_AUTHOR_DATA, new BlockAuthorDataComponent(BlockAuthor.SCOSHER)));
-    public static final Item NOLDORIN_STATUE_MOSSY = registerItem("noldorin_statue_mossy",
-            (settings) -> new BlockItem(DecorativeBlockRegistryME.NOLDORIN_STATUE_MOSSY, settings), new Item.Settings()
-                    .component(DataComponentTypesME.BLOCK_AUTHOR_DATA, new BlockAuthorDataComponent(BlockAuthor.SCOSHER)));
-    public static final Item NOLDORIN_STATUE_RUINED = registerItem("noldorin_statue_ruined",
-            (settings) -> new BlockItem(DecorativeBlockRegistryME.NOLDORIN_STATUE_RUINED, settings), new Item.Settings()
                     .component(DataComponentTypesME.BLOCK_AUTHOR_DATA, new BlockAuthorDataComponent(BlockAuthor.SCOSHER)));
     public static final Item KHAGALABAN_STATUE = registerItem("khagalaban_statue",
             (settings) -> new BlockItem(DecorativeBlockRegistryME.KHAGALABAN_STATUE, settings), new Item.Settings()

@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
+import java.util.function.Supplier;
 
 /**
  * Batched terrain draws. Opaque section meshes are stored relative to their region (8x4x8 sections, see
@@ -62,7 +63,8 @@ public final class SectionDraws {
     // Regions draw nearest first, so near ground, trunks and canopy fill the depth buffer before what they hide is
     // shaded. Sections inside a region keep vanilla's order, which already runs outward from the camera
     private static final boolean DRAW_ORDER = Boolean.parseBoolean(System.getProperty("middleearth.drawOrder", "true"));
-    private static final java.util.Comparator<Sub> NEAREST_FIRST = java.util.Comparator.comparingDouble(SectionDraws::regionDistanceSq);
+    private static final List<String> SECTION_UNIFORM = List.of("ChunkSection");
+    private static final Supplier<String> OPAQUE_PASS_LABEL = () -> "Section layers for " + BlockRenderLayerGroup.OPAQUE.getName();
 
     public static boolean drawOrder() {
         return DRAW_ORDER;
@@ -118,9 +120,11 @@ public final class SectionDraws {
         return groups != null && groups.compact;
     }
 
+    // a block coordinate masked with these gives its region's origin
+    private static final int REGION_MASK_X = ~(REGION_X * 16 - 1), REGION_MASK_Y = ~(REGION_Y * 16 - 1), REGION_MASK_Z = ~(REGION_Z * 16 - 1);
+
     private static BlockPos regionOrigin(BlockPos sectionOrigin) {
-        return new BlockPos(sectionOrigin.getX() & ~(REGION_X * 16 - 1), sectionOrigin.getY() & ~(REGION_Y * 16 - 1),
-                sectionOrigin.getZ() & ~(REGION_Z * 16 - 1));
+        return new BlockPos(sectionOrigin.getX() & REGION_MASK_X, sectionOrigin.getY() & REGION_MASK_Y, sectionOrigin.getZ() & REGION_MASK_Z);
     }
 
     private static MeshGroups groups(Buffers buffers) {
@@ -147,6 +151,8 @@ public final class SectionDraws {
      */
     public static boolean take(ChunkBuilder.BuiltChunk chunk, BlockRenderLayer layer, Buffers buffers) {
         if (buffers == null) return false;
+        // hidden behind terrain: left out here as well as by HiZSectionMixin, whichever of the two runs first
+        if (!HiZ.sectionVisible(chunk.getOrigin())) return true;
         MeshGroups groups = groups(buffers);
         // vanilla can't draw a packed mesh with its 32-byte pipeline: when this class can't either, it is skipped
         boolean compact = groups != null && groups.compact;
@@ -166,7 +172,8 @@ public final class SectionDraws {
             visibility = LodRenderer.packChunkFade(fade);
         }
         boolean cull = layer.getPipeline().isCull();
-        FRAME.add(li, regionOrigin(o), buffers, groups, visibility, cull, camX - o.getX(), camY - o.getY(), camZ - o.getZ());
+        FRAME.add(li, o.getX() & REGION_MASK_X, o.getY() & REGION_MASK_Y, o.getZ() & REGION_MASK_Z, buffers, groups, visibility, cull,
+                camX - o.getX(), camY - o.getY(), camZ - o.getZ());
         return true;
     }
 
@@ -177,6 +184,7 @@ public final class SectionDraws {
     public static boolean renderOpaque(SectionRenderState state, BlockRenderLayerGroup group, GpuSampler sampler) {
         if (!frameOpen || group != BlockRenderLayerGroup.OPAQUE) return false;
         frameOpen = false;
+        long span = FrameStats.spanStart();
         GpuTextureView atlas = state.textureView();
         FRAME.prepare(frameMatrix, atlas.getWidth(0), atlas.getHeight(0), state.maxIndicesRequired());
         if (RegionLightTable.ENABLED) {
@@ -188,7 +196,7 @@ public final class SectionDraws {
         int calls = 0;
         boolean wireframe = SharedConstants.HOTKEYS && client.wireFrame;
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "Section layers for " + group.getName(), framebuffer.getColorAttachmentView(), OptionalInt.empty(),
+                OPAQUE_PASS_LABEL, framebuffer.getColorAttachmentView(), OptionalInt.empty(),
                 framebuffer.getDepthAttachmentView(), OptionalDouble.empty())) {
             RenderSystem.bindDefaultUniforms(pass);
             pass.bindTexture("Sampler2", client.gameRenderer.getLightmapTextureManager().getGlTextureView(),
@@ -203,7 +211,7 @@ public final class SectionDraws {
                 pass.bindTexture("Sampler0", atlas, sampler);
                 if (vanilla != null && !vanilla.isEmpty()) {
                     if (layer.isTranslucent()) vanilla = vanilla.reversed();
-                    pass.drawMultipleIndexed(vanilla, FRAME.indexBuffer, FRAME.indexType, List.of("ChunkSection"), state.chunkSectionInfos());
+                    pass.drawMultipleIndexed(vanilla, FRAME.indexBuffer, FRAME.indexType, SECTION_UNIFORM, state.chunkSectionInfos());
                 }
                 if (ours) calls += FRAME.draw(pass, li, false);
                 if (packed) {
@@ -215,6 +223,7 @@ public final class SectionDraws {
         }
         callsLastFrame = calls;
         sectionsLastFrame = FRAME.sections;
+        FrameStats.spanEnd(span);
         return true;
     }
 
@@ -239,11 +248,16 @@ public final class SectionDraws {
         int uniform;
         int stamp;
         int lightRow = -1;
+        // sort key for this frame (distance squared), and the uniform value kept from frame to frame: it reads the
+        // shared frame matrix, which is updated in place, so only an atlas resize makes a new one
+        double order;
+        DynamicUniforms.ChunkSectionsValue value;
+        int valueAtlasW, valueAtlasH;
 
-        Sub(BlockPos origin, GpuBuffer buffer, int visibilityBits, boolean compact) {
-            this.x = origin.getX();
-            this.y = origin.getY();
-            this.z = origin.getZ();
+        Sub(int x, int y, int z, GpuBuffer buffer, int visibilityBits, boolean compact) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
             this.buffer = buffer;
             this.visibilityBits = visibilityBits;
             this.compact = compact;
@@ -259,6 +273,8 @@ public final class SectionDraws {
         int sections;
         int maxIndices;
         GpuBufferSlice[] uniforms = new GpuBufferSlice[0];
+        DynamicUniforms.ChunkSectionsValue[] values = new DynamicUniforms.ChunkSectionsValue[0];
+        final ArrayList<Sub> lightOrder = new ArrayList<>();
         GpuBuffer indexBuffer;
         VertexFormat.IndexType indexType;
         long nativeInts;
@@ -283,7 +299,7 @@ public final class SectionDraws {
             }
         }
 
-        void add(int li, BlockPos origin, Buffers buffers, MeshGroups groups, float visibility, boolean cull, double lx, double ly, double lz) {
+        void add(int li, int rx, int ry, int rz, Buffers buffers, MeshGroups groups, float visibility, boolean cull, double lx, double ly, double lz) {
             GpuBuffer vb = buffers.getVertexBuffer();
             boolean compact = groups != null && groups.compact;
             int stride = compact ? CompactTerrain.STRIDE : STRIDE;
@@ -297,7 +313,7 @@ public final class SectionDraws {
                 base = 0;
             }
             int bits = Float.floatToIntBits(visibility);
-            long key = BlockPos.asLong(origin.getX(), origin.getY(), origin.getZ());
+            long key = BlockPos.asLong(rx, ry, rz);
             ArrayList<Sub> list = byRegion[li].get(key);
             if (list == null) byRegion[li].put(key, list = new ArrayList<>(1));
             Sub sub = null;
@@ -308,7 +324,7 @@ public final class SectionDraws {
                     break;
                 }
             }
-            if (sub == null) list.add(sub = new Sub(origin, target, bits, compact));
+            if (sub == null) list.add(sub = new Sub(rx, ry, rz, target, bits, compact));
             if (sub.stamp != stamp) {
                 sub.stamp = stamp;
                 sub.counts.clear();
@@ -349,15 +365,18 @@ public final class SectionDraws {
 
         boolean hasDraws(int li, boolean compact) {
             if (indexBuffer == null) return false;
-            for (Sub s : live[li]) if (s.compact == compact) return true;
+            ArrayList<Sub> subs = live[li];
+            for (int i = 0, n = subs.size(); i < n; i++) if (subs.get(i).compact == compact) return true;
             return false;
         }
 
         /** Uniforms and the shared quad index buffer, before the pass opens. */
         void prepare(Matrix4fc modelView, int atlasW, int atlasH, int vanillaMaxIndices) {
             if (DRAW_ORDER) {
-                live[0].sort(NEAREST_FIRST);
-                live[1].sort(NEAREST_FIRST);
+                for (ArrayList<Sub> layer : live) {
+                    for (int i = 0, n = layer.size(); i < n; i++) layer.get(i).order = regionDistanceSq(layer.get(i));
+                    sortByOrder(layer);
+                }
             }
             int n = live[0].size() + live[1].size();
             int need = Math.max(maxIndices, vanillaMaxIndices);
@@ -365,12 +384,19 @@ public final class SectionDraws {
             indexBuffer = need == 0 ? null : quads.getIndexBuffer(need);
             indexType = need == 0 ? null : quads.getIndexType();
             if (n == 0) return;
-            DynamicUniforms.ChunkSectionsValue[] values = new DynamicUniforms.ChunkSectionsValue[n];
+            // the uniform writer takes an array of exactly n values: kept while the count holds, as it does when still
+            if (values.length != n) values = new DynamicUniforms.ChunkSectionsValue[n];
             int i = 0;
             for (ArrayList<Sub> layer : live) {
-                for (Sub s : layer) {
+                for (int k = 0, m = layer.size(); k < m; k++) {
+                    Sub s = layer.get(k);
                     s.uniform = i;
-                    values[i++] = new DynamicUniforms.ChunkSectionsValue(modelView, s.x, s.y, s.z, Float.intBitsToFloat(s.visibilityBits), atlasW, atlasH);
+                    if (s.value == null || s.value.modelView() != modelView || s.valueAtlasW != atlasW || s.valueAtlasH != atlasH) {
+                        s.value = new DynamicUniforms.ChunkSectionsValue(modelView, s.x, s.y, s.z, Float.intBitsToFloat(s.visibilityBits), atlasW, atlasH);
+                        s.valueAtlasW = atlasW;
+                        s.valueAtlasH = atlasH;
+                    }
+                    values[i++] = s.value;
                 }
             }
             uniforms = RenderSystem.getDynamicUniforms().writeChunkSections(values);
@@ -378,19 +404,42 @@ public final class SectionDraws {
 
         // nearest regions first, so when rows run short it is the far ones that keep vertex light
         void assignLightRows() {
-            ArrayList<Sub> all = new ArrayList<>(live[0].size() + live[1].size());
-            all.addAll(live[0]);
-            all.addAll(live[1]);
+            lightOrder.clear();
+            // added one by one: addAll copies through a fresh array
+            for (ArrayList<Sub> layer : live) for (int i = 0, n = layer.size(); i < n; i++) lightOrder.add(layer.get(i));
             double cx = camX - REGION_X * 8, cy = camY - REGION_Y * 8, cz = camZ - REGION_Z * 8;
-            all.sort(java.util.Comparator.comparingDouble(s -> (s.x - cx) * (s.x - cx) + (s.y - cy) * (s.y - cy) + (s.z - cz) * (s.z - cz)));
-            for (Sub s : all) s.lightRow = RegionLightTable.row(s.x, s.y, s.z);
+            for (int i = 0, n = lightOrder.size(); i < n; i++) {
+                Sub s = lightOrder.get(i);
+                s.order = (s.x - cx) * (s.x - cx) + (s.y - cy) * (s.y - cy) + (s.z - cz) * (s.z - cz);
+            }
+            sortByOrder(lightOrder);
+            for (int i = 0, n = lightOrder.size(); i < n; i++) {
+                Sub s = lightOrder.get(i);
+                s.lightRow = RegionLightTable.row(s.x, s.y, s.z);
+            }
+        }
+
+        // stable insertion sort by Sub.order: allocation-free (a List.sort of this size would make TimSort scratch every
+        // frame), and the order barely changes between frames, so it runs in close to one pass
+        private static void sortByOrder(ArrayList<Sub> list) {
+            for (int i = 1, n = list.size(); i < n; i++) {
+                Sub s = list.get(i);
+                int j = i - 1;
+                while (j >= 0 && list.get(j).order > s.order) {
+                    list.set(j + 1, list.get(j));
+                    j--;
+                }
+                list.set(j + 1, s);
+            }
         }
 
         /** Draws one layer's batches of one vertex format into the open pass; returns the multi-draw calls made. */
         int draw(RenderPass pass, int li, boolean compact) {
             SectionMultiDrawer drawer = (SectionMultiDrawer) RenderSystem.getDevice().createCommandEncoder();
             int calls = 0;
-            for (Sub s : live[li]) {
+            ArrayList<Sub> subs = live[li];
+            for (int k = 0, m = subs.size(); k < m; k++) {
+                Sub s = subs.get(k);
                 int n = s.counts.size();
                 if (n == 0 || s.compact != compact) continue;
                 ensureNative(n);

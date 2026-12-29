@@ -29,10 +29,6 @@ public class SimpleBlockModel {
 
             add(BlockRegistryME.CHALKSOIL);
 
-            for (var t : net.sevenstars.middleearth.block.registration.StoneTransitionsME.ALL) add(t.block());
-            add(net.sevenstars.middleearth.block.registration.StoneTransitionsME.BLUE_MARBLE);
-            add(net.sevenstars.middleearth.block.registration.StoneTransitionsME.GREEN_MARBLE);
-            add(net.sevenstars.middleearth.block.registration.StoneTransitionsME.RED_MARBLE);
             add(BlockRegistryME.COARSE_CHALKSOIL);
 
             add(BlockRegistryME.LOAM);

@@ -1,0 +1,11 @@
+{
+  "ruin": "middle-earth:ruined_dwarven_treated_anvil",
+  "result": "middle-earth:dwarven_treated_anvil",
+  "patch": [
+    {
+      "item": "middle-earth:khazad_steel_ingot",
+      "count": 4
+    }
+  ],
+  "blows": 6
+}

@@ -109,7 +109,11 @@ public class WorldFoundationTests {
 
         ServerPlayerEntity respawned = context.getWorld().getServer().getPlayerManager()
                 .respawnPlayer(player, false, net.minecraft.entity.Entity.RemovalReason.KILLED);
-        context.assertEquals(7, WorldPlayerData.of(respawned).get(COUNTER), "counter after death");
+        try {
+            context.assertEquals(7, WorldPlayerData.of(respawned).get(COUNTER), "counter after death");
+        } finally {
+            MockPlayers.logOut(context, respawned, loggedIn);
+        }
         context.complete();
     }
 
@@ -125,13 +129,17 @@ public class WorldFoundationTests {
         context.assertEquals(0, received[0], "applied while offline");
 
         ServerPlayerEntity online = context.createMockCreativeServerPlayerInWorld();
-        PendingChanges.send(server, online.getUuid(), GIFT, amount(2));
-        context.assertEquals(2, received[0], "applied at once to an online player");
+        try {
+            PendingChanges.send(server, online.getUuid(), GIFT, amount(2));
+            context.assertEquals(2, received[0], "applied at once to an online player");
 
-        WorldState.get(server).queue(online.getUuid(), new WorldState.PendingChange(GIFT, amount(5)));
-        PendingChanges.drain(online);
-        context.assertEquals(7, received[0], "applied on join");
-        context.assertEquals(0, WorldState.get(server).pendingFor(online.getUuid()), "queue after join");
+            WorldState.get(server).queue(online.getUuid(), new WorldState.PendingChange(GIFT, amount(5)));
+            PendingChanges.drain(online);
+            context.assertEquals(7, received[0], "applied on join");
+            context.assertEquals(0, WorldState.get(server).pendingFor(online.getUuid()), "queue after join");
+        } finally {
+            MockPlayers.logOut(context, online);
+        }
         context.complete();
     }
 
@@ -139,6 +147,15 @@ public class WorldFoundationTests {
     public void killFiresEventForThatPlayerOnly(TestContext context) {
         ServerPlayerEntity killer = context.createMockCreativeServerPlayerInWorld();
         ServerPlayerEntity other = context.createMockCreativeServerPlayerInWorld();
+        try {
+            killEventsGoToTheKiller(context, killer, other);
+        } finally {
+            MockPlayers.logOut(context, killer, other);
+        }
+        context.complete();
+    }
+
+    private static void killEventsGoToTheKiller(TestContext context, ServerPlayerEntity killer, ServerPlayerEntity other) {
         List<WorldEvent> killerSaw = new ArrayList<>();
         List<WorldEvent> otherSaw = new ArrayList<>();
         var a = WorldEventBus.subscribe(killer.getUuid(), WorldEventType.KILL, killerSaw::add);
@@ -153,7 +170,6 @@ public class WorldFoundationTests {
         context.assertTrue(killerSaw.get(0).target() == zombie, "the event names the zombie");
         context.assertEquals(0, otherSaw.size(), "kill events for another player");
         context.assertTrue(!WorldEventBus.wants(WorldEventType.KILL, killer.getUuid()), "still listening after cancel");
-        context.complete();
     }
 
     @GameTest

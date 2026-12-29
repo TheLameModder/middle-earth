@@ -1,7 +1,10 @@
 package net.sevenstars.middleearth.features.generation.worldfeatures.tree.procedural;
 
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBiomeTags;
+import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.structure.StructureStart;
 import net.minecraft.structure.StructurePiece;
@@ -9,14 +12,18 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.ChunkRegion;
 import net.minecraft.world.StructureWorldAccess;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.source.BiomeSource;
 import net.minecraft.world.biome.source.util.MultiNoiseUtil;
 import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.ChunkStatus;
 import net.minecraft.world.gen.GenerationStep;
 import net.minecraft.world.gen.structure.Structure;
+import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.features.generation.biomes.BiomeTagsME;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 
@@ -25,6 +32,7 @@ import java.util.Map;
  * around this. Three parts: the biome's tier (elder forests ~0.95, ancient_forests ~0.8, ordinary forests 0.5, everything else and
  * young_trees ~0.2), how much of a ring 24 and 48 blocks out is the same biome (forest edges are younger than
  * cores), and a slow noise so old and young groves mix. Trees in a chunk an above-ground structure reaches stay sapling-sized (insideStructure keeps them off the pieces themselves).
+ * A structure tagged allows_worldgen_trees keeps the full-grown forest at its edges instead; the margin still keeps their roots off its pieces.
  * Biomes far out are read from the biome source, since worldgen may only touch nearby chunks.
  */
 public final class ForestAge {
@@ -32,7 +40,12 @@ public final class ForestAge {
     private static final double GROVE_SCALE = 96;
     // returned for trees in a chunk an above-ground structure reaches: they grow no bigger than a sapling's tree
     public static final float NEAR_STRUCTURE = -1f;
-    private static final int STRUCTURE_MARGIN = 3;
+    // how far past a structure piece a tree's trunk base is kept away
+    public static final int STRUCTURE_MARGIN = 3;
+    // how far from the chunk being decorated worldgen keeps structure starts readable (structures read them so to place their pieces)
+    static final int START_REACH = 8;
+    // structures the forest grows full-sized around, up to the margin
+    public static final TagKey<Structure> ALLOWS_WORLDGEN_TREES = TagKey.of(RegistryKeys.STRUCTURE, MiddleEarth.id("allows_worldgen_trees"));
 
     private ForestAge() {
     }
@@ -73,19 +86,24 @@ public final class ForestAge {
     // Any surface structure whose box reaches this chunk or a neighbour
     private static boolean nearSurfaceStructure(StructureWorldAccess world, BlockPos pos) {
         ChunkPos centre = new ChunkPos(pos);
+        Registry<Structure> structures = world.getRegistryManager().getOrThrow(RegistryKeys.STRUCTURE);
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 if (!world.isChunkLoaded(centre.x + dx, centre.z + dz)) continue;
                 Chunk chunk = world.getChunk(centre.x + dx, centre.z + dz);
                 for (Structure structure : chunk.getStructureReferences().keySet()) {
-                    if (aboveGround(structure)) return true;
+                    if (capsTrees(structures, structure)) return true;
                 }
                 for (Map.Entry<Structure, StructureStart> entry : chunk.getStructureStarts().entrySet()) {
-                    if (entry.getValue().hasChildren() && aboveGround(entry.getKey())) return true;
+                    if (entry.getValue().hasChildren() && capsTrees(structures, entry.getKey())) return true;
                 }
             }
         }
         return false;
+    }
+
+    private static boolean capsTrees(Registry<Structure> structures, Structure structure) {
+        return aboveGround(structure) && !structures.getEntry(structure).isIn(ALLOWS_WORLDGEN_TREES);
     }
 
     // Most ME structures build at top_layer_modification, after trees, so every above-ground step counts
@@ -108,15 +126,20 @@ public final class ForestAge {
                 for (Map.Entry<Structure, LongSet> entry : chunk.getStructureReferences().entrySet()) {
                     if (!aboveGround(entry.getKey())) continue;
                     for (long startChunk : entry.getValue()) {
-                        ChunkPos at = new ChunkPos(startChunk);
-                        if (!world.isChunkLoaded(at.x, at.z)) continue;
-                        StructureStart start = world.getChunk(at.x, at.z).getStructureStart(entry.getKey());
+                        StructureStart start = startOf(world, new ChunkPos(startChunk), entry.getKey());
                         if (start != null && touches(start, pos)) return true;
                     }
                 }
             }
         }
         return false;
+    }
+
+    // a village's start can lie several chunks off, past the ones a tree may write to
+    @Nullable
+    private static StructureStart startOf(StructureWorldAccess world, ChunkPos at, Structure structure) {
+        if (!(world instanceof ChunkRegion region) || region.getCenterPos().getChebyshevDistance(at) > START_REACH) return null;
+        return world.getChunk(at.x, at.z, ChunkStatus.STRUCTURE_STARTS).getStructureStart(structure);
     }
 
     private static boolean touches(StructureStart start, BlockPos pos) {

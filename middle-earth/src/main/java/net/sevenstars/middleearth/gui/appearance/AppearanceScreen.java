@@ -336,13 +336,15 @@ public class AppearanceScreen extends Screen {
         }
     }
 
-    /** Keeps the height inside the category's range, starting from its middle; 0 for races of one fixed height. */
+    /** Keeps the height inside the category's player range, starting from the middle of the usual range; 0 for races of one fixed height. */
     private void fixHeight() {
-        heightRange = race == null ? null : AppearanceOptions.heightRange(race, look.category());
+        heightRange = race == null ? null : AppearanceOptions.playerHeightRange(race, look.category());
         if (heightRange == null) {
             look = look.withHeight(0);
         } else if (look.height() < heightRange[0] || look.height() > heightRange[1]) {
-            look = look.withHeight((heightRange[0] + heightRange[1]) / 2);
+            float[] usual = AppearanceOptions.heightRange(race, look.category());
+            float[] from = usual != null ? usual : heightRange;
+            look = look.withHeight((from[0] + from[1]) / 2);
         }
     }
 
@@ -410,7 +412,7 @@ public class AppearanceScreen extends Screen {
                 greyed ? GREYED : TEXT_COLOR, false);
             MutableText value = !greyed || row.keepValue ? row.value.get() : Text.literal("-");
             MutableText shown = Text.literal(textRenderer.trimToWidth(value.getString(), CycledSelectionButtonType.WIDTH - 8));
-            row.widget.drawAnchored(context, rowX + LABEL_W, rowY, true, greyed ? shown.withColor(GREYED & 0xFFFFFF) : shown, textRenderer);
+            row.widget.drawAnchored(context, rowX + LABEL_W, rowY, true, greyed ? shown.withColor(SHADE & 0xFFFFFF) : shown, textRenderer);
         }
 
         boolean overApply = applyButton.isMouseOver(mouseX, mouseY) || applyButton.isFocused();
@@ -565,7 +567,7 @@ public class AppearanceScreen extends Screen {
             this.name = name;
             this.value = value;
             this.offered = offered;
-            this.widget = new CycledSelectionWidget(b -> cycle.accept(-1), b -> cycle.accept(1), null, CycledSelectionButtonType.NORMAL);
+            this.widget = new CycledSelectionWidget(b -> cycle.accept(-1), b -> cycle.accept(1), null, CycledSelectionButtonType.NORMAL).recessed();
         }
 
         Row keepValue() {

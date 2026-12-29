@@ -13,6 +13,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.structure.StructureStart;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.random.Random;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.StructureWorldAccess;
 import net.minecraft.world.World;
@@ -26,6 +27,7 @@ import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.block.special.beds.BedTag;
 import net.sevenstars.middleearth.features.npcs.NpcEntity;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJobs;
+import net.sevenstars.middleearth.features.npcs.jobs.NpcTier;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
@@ -285,6 +287,17 @@ public final class Settlements {
     public static Optional<Identifier> givenBedJob(ServerWorld world, BlockPos bed) {
         SettlementRecord record = containing(world, bed);
         return record == null ? Optional.empty() : record.staff().bedJob(bed).map(MiddleEarth::id);
+    }
+
+    /** A newcomer's tier, rolled from its settlement stage's odds for the job and held to the type's cap. Novice anywhere else. */
+    public static NpcTier tierFor(ServerWorld world, BlockPos home, @Nullable Identifier job, Random random) {
+        SettlementRecord record = job == null ? null : containing(world, home);
+        SettlementType type = record == null ? null : typeOf(world.getServer(), record);
+        if (type == null)
+            return NpcTier.NOVICE;
+        String key = residentKey(job);
+        SettlementType.Staff staff = type.staffAt(record.stage()).get(key);
+        return staff == null ? NpcTier.NOVICE : staff.roll(random, type.capFor(key));
     }
 
     /** A nest settled an NPC: if a death had left its job empty here, the place is filled again. */

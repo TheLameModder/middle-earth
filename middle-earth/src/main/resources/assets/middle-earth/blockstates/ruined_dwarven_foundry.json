@@ -1,0 +1,154 @@
+{
+  "variants": {
+    "cell=hearth,facing=south,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/cracked_hearth"
+    },
+    "cell=hearth,facing=west,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/cracked_hearth",
+      "y": 90
+    },
+    "cell=hearth,facing=north,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/cracked_hearth",
+      "y": 180
+    },
+    "cell=hearth,facing=east,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/cracked_hearth",
+      "y": 270
+    },
+    "cell=hoist_low,facing=south,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_low"
+    },
+    "cell=hoist_low,facing=west,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_low",
+      "y": 90
+    },
+    "cell=hoist_low,facing=north,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_low",
+      "y": 180
+    },
+    "cell=hoist_low,facing=east,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_low",
+      "y": 270
+    },
+    "cell=hoist_high,facing=south,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_high"
+    },
+    "cell=hoist_high,facing=west,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_high",
+      "y": 90
+    },
+    "cell=hoist_high,facing=north,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_high",
+      "y": 180
+    },
+    "cell=hoist_high,facing=east,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_high",
+      "y": 270
+    },
+    "cell=flue,facing=south,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/cracked_flue"
+    },
+    "cell=flue,facing=west,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/cracked_flue",
+      "y": 90
+    },
+    "cell=flue,facing=north,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/cracked_flue",
+      "y": 180
+    },
+    "cell=flue,facing=east,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/cracked_flue",
+      "y": 270
+    },
+    "cell=bench,facing=south,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/cracked_bench"
+    },
+    "cell=bench,facing=west,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/cracked_bench",
+      "y": 90
+    },
+    "cell=bench,facing=north,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/cracked_bench",
+      "y": 180
+    },
+    "cell=bench,facing=east,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/cracked_bench",
+      "y": 270
+    },
+    "cell=hearth,facing=south,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hearth"
+    },
+    "cell=hearth,facing=west,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hearth",
+      "y": 90
+    },
+    "cell=hearth,facing=north,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hearth",
+      "y": 180
+    },
+    "cell=hearth,facing=east,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hearth",
+      "y": 270
+    },
+    "cell=hoist_low,facing=south,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_low"
+    },
+    "cell=hoist_low,facing=west,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_low",
+      "y": 90
+    },
+    "cell=hoist_low,facing=north,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_low",
+      "y": 180
+    },
+    "cell=hoist_low,facing=east,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_low",
+      "y": 270
+    },
+    "cell=hoist_high,facing=south,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_high"
+    },
+    "cell=hoist_high,facing=west,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_high",
+      "y": 90
+    },
+    "cell=hoist_high,facing=north,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_high",
+      "y": 180
+    },
+    "cell=hoist_high,facing=east,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_hoist_high",
+      "y": 270
+    },
+    "cell=flue,facing=south,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_flue"
+    },
+    "cell=flue,facing=west,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_flue",
+      "y": 90
+    },
+    "cell=flue,facing=north,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_flue",
+      "y": 180
+    },
+    "cell=flue,facing=east,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_flue",
+      "y": 270
+    },
+    "cell=bench,facing=south,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_bench"
+    },
+    "cell=bench,facing=west,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_bench",
+      "y": 90
+    },
+    "cell=bench,facing=north,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_bench",
+      "y": 180
+    },
+    "cell=bench,facing=east,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_foundry/patched_bench",
+      "y": 270
+    }
+  }
+}

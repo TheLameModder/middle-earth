@@ -1,0 +1,10 @@
+{
+  "input": "middle-earth:perch",
+  "look": "perch",
+  "air": {
+    "id": "middle-earth:dried_perch"
+  },
+  "smoke": {
+    "id": "middle-earth:smoked_perch"
+  }
+}

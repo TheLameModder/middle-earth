@@ -22,7 +22,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.world.biome.Biome;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.config.WeatherConfigME;
-import net.sevenstars.middleearth.features.generation.chunkgen.Snowline;
 
 import java.io.Reader;
 import java.nio.file.Files;
@@ -39,7 +38,8 @@ import java.util.stream.Stream;
 /**
  * Climate data from datapacks.
  * data/<namespace>/middle-earth/climate/*.json: each file lists biomes (ids or #tags) and any of temperature_offset,
- * day_night_swing, sea_air, ash_land, never_freezes, sea, desert, dust_storms, snow_line, snow_lift. A biome named in
+ * day_night_swing, sea_air, ash_land, never_freezes, sea, desert, dust_storms, snow_line, snow_lift, moisture (the
+ * day's mean dew-point depression, °C: small is humid, large is dry). A biome named in
  * several files takes each field from the last file that sets it, in file id order. Unlisted biomes get offset 0 and
  * swing 5 and nothing else.
  * data/<namespace>/middle-earth/latitude/*.json: the sea-level mean temperature against z; the last file wins.
@@ -74,13 +74,18 @@ public final class ClimateData {
 
     /**
      * offset and swing in °C; seaAir 1 full western sea mildness, -1 never; sea counts toward distance from the sea;
-     * desert for desert weather, dustStorms where storms rise; snowLine a fixed lasting-snow y (NaN for none)
+     * desert for desert weather, dustStorms where storms rise; snowLine a fixed lasting-snow y (NaN for none);
+     * moisture the dew-point depression (NaN: from sea, desert or the distance to the sea)
      */
     public record Entry(float offset, float swing, float seaAir, boolean ashLand, boolean neverFreezes, boolean sea,
-                        boolean desert, boolean dustStorms, float snowLine, Lift snowLift) {
+                        boolean desert, boolean dustStorms, float snowLine, Lift snowLift, float moisture) {
+        /** a range with its own lasting-snow line (snow_line or snow_lift) */
+        public boolean snowCorrected() {
+            return !Float.isNaN(snowLine) || snowLift != null;
+        }
     }
 
-    public static final Entry DEFAULT = new Entry(0, 5, 0, false, false, false, false, false, Float.NaN, null);
+    public static final Entry DEFAULT = new Entry(0, 5, 0, false, false, false, false, false, Float.NaN, null, Float.NaN);
 
     /** sea-level mean °C at each z (north is low z), and where winters turn milder toward the south */
     public record Latitude(double[] z, double[] temperature, double mildFromZ, double mildToZ) {
@@ -101,11 +106,11 @@ public final class ClimateData {
 
     private record Rule(List<Identifier> ids, List<TagKey<Biome>> tags, Float offset, Float swing, Float seaAir,
                         Boolean ashLand, Boolean neverFreezes, Boolean sea, Boolean desert, Boolean dustStorms,
-                        Float snowLine, Lift snowLift) {
+                        Float snowLine, Lift snowLift, Float moisture) {
         Entry apply(Entry e) {
             return new Entry(or(offset, e.offset()), or(swing, e.swing()), or(seaAir, e.seaAir()), or(ashLand, e.ashLand()),
                     or(neverFreezes, e.neverFreezes()), or(sea, e.sea()), or(desert, e.desert()), or(dustStorms, e.dustStorms()),
-                    or(snowLine, e.snowLine()), or(snowLift, e.snowLift()));
+                    or(snowLine, e.snowLine()), or(snowLift, e.snowLift()), or(moisture, e.moisture()));
         }
 
         private static <T> T or(T value, T fallback) {
@@ -172,7 +177,6 @@ public final class ClimateData {
 
     public static void clearCaches() {
         Climate.clearCaches();
-        Snowline.clearCache();
         DustStorms.clearCache();
         Wind.clearCache();
         version++;
@@ -242,7 +246,7 @@ public final class ClimateData {
         }
         return new Rule(List.copyOf(ids), List.copyOf(tags), num(json, "temperature_offset"), num(json, "day_night_swing"),
                 num(json, "sea_air"), flag(json, "ash_land"), flag(json, "never_freezes"), flag(json, "sea"),
-                flag(json, "desert"), flag(json, "dust_storms"), num(json, "snow_line"), lift);
+                flag(json, "desert"), flag(json, "dust_storms"), num(json, "snow_line"), lift, num(json, "moisture"));
     }
 
     private static Latitude parseLatitude(JsonElement element) {
@@ -344,6 +348,7 @@ public final class ClimateData {
                 buf.writeBoolean(e.desert());
                 buf.writeBoolean(e.dustStorms());
                 buf.writeFloat(e.snowLine());
+                buf.writeFloat(e.moisture());
                 Lift l = e.snowLift();
                 buf.writeBoolean(l != null);
                 if (l != null) {
@@ -367,9 +372,9 @@ public final class ClimateData {
                 float offset = buf.readFloat(), swing = buf.readFloat(), seaAir = buf.readFloat();
                 boolean ash = buf.readBoolean(), freeze = buf.readBoolean(), sea = buf.readBoolean();
                 boolean desert = buf.readBoolean(), dust = buf.readBoolean();
-                float line = buf.readFloat();
+                float line = buf.readFloat(), moisture = buf.readFloat();
                 Lift lift = buf.readBoolean() ? new Lift(floats(buf), floats(buf), buf.readFloat(), buf.readFloat(), buf.readFloat()) : null;
-                m.put(id, new Entry(offset, swing, seaAir, ash, freeze, sea, desert, dust, line, lift));
+                m.put(id, new Entry(offset, swing, seaAir, ash, freeze, sea, desert, dust, line, lift, moisture));
             }
             return new Payload(s, m, lat, WindData.read(buf));
         }

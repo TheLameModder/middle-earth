@@ -21,16 +21,31 @@ import net.sevenstars.middleearth.resources.datas.races.Race;
 import net.sevenstars.middleearth.resources.datas.races.RaceLookup;
 import net.sevenstars.middleearth.features.generation.dimension.DimensionRegistryME;
 
+/**
+ * Reads and changes players' Middle-earth records. Reads never create a record; changes mark the saved state dirty
+ * only when a value actually changed.
+ */
 public class PlayerDataService {
     private static PlayerData getPlayerData(PlayerEntity player){
-        return StateSaverAndLoader.getPlayerState(player);
+        return StateSaverAndLoader.findPlayerState(player);
+    }
+
+    private static PlayerData editPlayerData(PlayerEntity player){
+        return StateSaverAndLoader.getOrCreatePlayerState(player);
+    }
+
+    private static void changed(PlayerEntity player, boolean changed){
+        if(changed)
+            StateSaverAndLoader.markChanged(player);
     }
 
     public static boolean clearPlayerData(PlayerEntity player){
         PlayerData data = getPlayerData(player);
-        data.assignNewRace(null);
-        data.assignNewFactionInformation(null, null);
-        data.assignNewOrigin(null, null);
+        if(data == null) return true;
+        boolean changed = data.assignNewRace(null);
+        changed |= data.assignNewFactionInformation(null, null);
+        changed |= data.assignNewOrigin(null, null);
+        changed(player, changed);
         return true;
     }
     public static boolean playerPassedOnboarding(PlayerEntity player){
@@ -50,7 +65,6 @@ public class PlayerDataService {
         }
     }
     public static boolean setNewFactionInformation(PlayerEntity player, World world, Identifier factionId){
-        PlayerData playerData = getPlayerData(player);
         try{
             Faction faction = FactionLookup.getFactionById(world, factionId);
             setNewFactionInformation(player, world, factionId, faction.getSpawnData().getDefaultSpawn());
@@ -60,8 +74,9 @@ public class PlayerDataService {
         }
     }
     public static boolean setNewFactionInformation(PlayerEntity player, World world, Identifier factionId, Identifier spawnId){
-        PlayerData playerData = getPlayerData(player);
-        playerData.assignNewFactionInformation(factionId, spawnId);
+        PlayerData playerData = editPlayerData(player);
+        if(playerData == null) return false;
+        changed(player, playerData.assignNewFactionInformation(factionId, spawnId));
         return true;
     }
     public static DispositionType getPlayerDisposition(PlayerEntity player, World world){
@@ -83,8 +98,9 @@ public class PlayerDataService {
     public static boolean setRace(PlayerEntity player, World world, Identifier raceId){
         Race newRace = RaceLookup.getRace(world, raceId);
         if(newRace == null) return false;
-        PlayerData playerData = getPlayerData(player);
-        playerData.assignNewRace(raceId);
+        PlayerData playerData = editPlayerData(player);
+        if(playerData == null) return false;
+        changed(player, playerData.assignNewRace(raceId));
         newRace.applyPlayerAttributes(player);
         return true;
     }
@@ -101,8 +117,8 @@ public class PlayerDataService {
         Faction faction = getPlayerFaction(player, world);
         if(faction == null) return false;
         if(faction.getSpawnData().findSpawn(spawnId) != null){
-            PlayerData data = getPlayerData(player);
-            data.assignNewFactionInformation(faction.getId(), spawnId);
+            PlayerData data = editPlayerData(player);
+            changed(player, data.assignNewFactionInformation(faction.getId(), spawnId));
 
             if(DimensionRegistryME.isInMiddleEarth(player.getEntityWorld())){
                 ServerPlayerEntity.Respawn respawn = new ServerPlayerEntity.Respawn(WorldProperties.SpawnPoint.create(DimensionRegistryME.ME_WORLD_KEY, getPlayerSpawnData(player, world).getBlockPos(), 0, 0), true);
@@ -151,8 +167,8 @@ public class PlayerDataService {
     public static boolean setOrigin(ServerPlayerEntity player, World world, Identifier dimensionId, BlockPos originPos) {
         if(world.getRegistryManager().getOptional(RegistryKeys.DIMENSION_TYPE).get() instanceof Registry<DimensionType> registry){
             if(registry.get(dimensionId) == null){
-                PlayerData data = getPlayerData(player);
-                data.assignNewOrigin(dimensionId, originPos);
+                PlayerData data = editPlayerData(player);
+                changed(player, data.assignNewOrigin(dimensionId, originPos));
                 return true;
             }
         }
@@ -160,9 +176,14 @@ public class PlayerDataService {
     }
     public static boolean resetOrigin(ServerPlayerEntity player, World world) {
         OriginAggregate newOrigin = getDefaultOriginAggregate(world);
-        PlayerData data = getPlayerData(player);
-        data.assignNewOrigin(newOrigin.dimensionId, newOrigin.origin);
+        PlayerData data = editPlayerData(player);
+        changed(player, data.assignNewOrigin(newOrigin.dimensionId, newOrigin.origin));
         return true;
+    }
+    /** Records where in the overworld the player left from, so a return to the overworld brings them back there. */
+    public static void recordOverworldOrigin(ServerPlayerEntity player, BlockPos originPos) {
+        PlayerData data = editPlayerData(player);
+        changed(player, data.assignNewOrigin(DimensionTypes.OVERWORLD.getValue(), originPos.toImmutable()));
     }
     private static OriginAggregate getDefaultOriginAggregate(World world){
         return new OriginAggregate(

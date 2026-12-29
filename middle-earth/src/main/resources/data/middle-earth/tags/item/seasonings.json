@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "#middle-earth:herbs",
+    "middle-earth:truffle",
+    "middle-earth:truffle_oil"
+  ]
+}

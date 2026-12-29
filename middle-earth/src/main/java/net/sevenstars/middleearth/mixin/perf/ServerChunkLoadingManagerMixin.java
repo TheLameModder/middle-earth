@@ -5,6 +5,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.server.world.ServerChunkLoadingManager;
 import net.minecraft.world.chunk.Chunk;
 import net.sevenstars.middleearth.MiddleEarth;
+import net.sevenstars.middleearth.perf.SaveStageTimers;
+import net.sevenstars.middleearth.perf.UnloadPacing;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -14,15 +16,18 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.Queue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 
 /**
  * Each chunk save copies the chunk, turns it into save data and queues that for the disk. Vanilla caps the queue only
- * for timed autosaves; chunks unloading behind players and the save-everything on stop are queued without limit, so
- * when the disk falls behind the queue grows into gigabytes (it ran an 8 GB server out of memory at shutdown).
- * Here unloading pauses within a tick while the queue is full, and on shutdown a save that would overfill it waits for room.
+ * for its few saves per tick; chunks unloading behind players, the timed autosave and the save-everything on stop are
+ * queued without limit, so when the disk falls behind the queue grows into gigabytes (it ran an 8 GB server out of
+ * memory at shutdown, and a 100-player server at autosave). Here unloading pauses while the queue is full (see
+ * UnloadPacing), a running server's autosave leaves the rest to the per-tick saves (see AutosavePacing), and on shutdown
+ * a save that would overfill it waits for room.
  * Turning chunks into save data and compressing it runs on threads of its own (idle unless saving), so the disk thread
  * only writes; GenTraffic closes generation lanes while saves pile up, handing those cores to these threads.
  * -Dmiddleearth.maxSavesInFlight=N (default 256).
@@ -50,34 +55,78 @@ public abstract class ServerChunkLoadingManagerMixin {
         Runtime rt = Runtime.getRuntime();
         MiddleEarth.LOGGER.logInfoMsg("[saveStats] saving " + chunksBeingSavedCount.get() + ", unload tasks " + unloadTaskQueue.size()
                 + ", waiting to unload " + chunksToUnload.size() + ", holders " + currentChunkHolders.size()
-                + ", written " + net.sevenstars.middleearth.perf.SaveHandoffs.WRITTEN.getAndSet(0) + ", heap used " + ((rt.totalMemory() - rt.freeMemory()) >> 20) + " MB, waited " + middleearth$waitNanos / 1_000_000 + " ms");
+                + ", written " + net.sevenstars.middleearth.perf.SaveHandoffs.WRITTEN.getAndSet(0) + ", in flight " + (net.sevenstars.middleearth.perf.PrecompressedChunks.pendingBytes() >> 20) + " MB, heap used " + ((rt.totalMemory() - rt.freeMemory()) >> 20) + " MB, waited " + middleearth$waitNanos / 1_000_000 + " ms");
         middleearth$waitNanos = 0;
     }
 
-    // vanilla runs queued unloads past the tick's time budget only beyond 2000 waiting; each one holds a whole chunk,
-    // so while memory is tight the backlog is held to 500
-    @org.spongepowered.asm.mixin.injection.ModifyConstant(method = "unloadChunks", constant = @org.spongepowered.asm.mixin.injection.Constant(intValue = 2000))
-    private int middleearth$unloadBacklog(int vanilla) {
-        // and while the disk is behind, nothing runs past the budget at all: an unloading chunk becomes one more unwritten save
-        if (middleearth$diskBehind()) return Integer.MAX_VALUE;
-        return net.sevenstars.middleearth.perf.GenTraffic.memoryTight() ? 500 : vanilla;
+    @Unique private final UnloadPacing middleearth$unloadPacing = new UnloadPacing(MAX_SAVES_IN_FLIGHT);
+    @Unique private int middleearth$unloadBacklog;
+
+    // vanilla's max(0, queued - 2000): the unloads its drain runs regardless of the tick's time budget
+    @WrapOperation(method = "unloadChunks", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(II)I"), require = 1, allow = 1)
+    private int middleearth$startUnloadDrain(int zero, int overBacklog, Operation<Integer> original) {
+        if (!UnloadPacing.paces(world.getServer())) return original.call(zero, overBacklog);
+        middleearth$unloadBacklog = UnloadPacing.backlog(net.sevenstars.middleearth.perf.GenTraffic.heldChunksTight());
+        return middleearth$unloadPacing.startDrain(unloadTaskQueue.size(), middleearth$unloadBacklog, middleearth$pacedBehind());
     }
 
+    // each unload of the drain, those past the time budget included
+    @WrapOperation(method = "unloadChunks", at = @At(value = "INVOKE", target = "Ljava/util/Queue;poll()Ljava/lang/Object;"), require = 1, allow = 1)
+    private Object middleearth$unloadWhileDiskKeepsUp(Queue<?> queue, Operation<Object> original) {
+        if (!UnloadPacing.paces(world.getServer()) || middleearth$unloadPacing.mayRun(queue.size(), middleearth$unloadBacklog, middleearth$pacedBehind(), chunksBeingSavedCount.get()))
+            return original.call(queue);
+        return null; // ends the drain, as an empty queue does
+    }
+
+    // unloads within the time budget stay queued while the disk is behind
+    @WrapOperation(method = "unloadChunks", at = @At(value = "INVOKE", target = "Ljava/util/function/BooleanSupplier;getAsBoolean()Z"), require = 1, allow = 1)
+    private boolean middleearth$unloadInBudget(BooleanSupplier shouldKeepTicking, Operation<Boolean> original) {
+        if (UnloadPacing.paces(world.getServer()) && middleearth$pacedBehind()) return false;
+        return original.call(shouldKeepTicking);
+    }
+
+    // behind by count, or by the bytes of save data still waiting for the disk (see PrecompressedChunks)
     @Unique
     private boolean middleearth$diskBehind() {
-        return chunksBeingSavedCount.get() >= MAX_SAVES_IN_FLIGHT;
+        return chunksBeingSavedCount.get() >= MAX_SAVES_IN_FLIGHT || net.sevenstars.middleearth.perf.PrecompressedChunks.overBudget();
     }
 
-    // unloads beyond the tick's time budget stay queued while the disk is behind
-    @WrapOperation(method = "unloadChunks", at = @At(value = "INVOKE", target = "Ljava/util/function/BooleanSupplier;getAsBoolean()Z"))
-    private boolean middleearth$unloadWhenDiskKeepsUp(BooleanSupplier shouldKeepTicking, Operation<Boolean> original) {
-        return !middleearth$diskBehind() && original.call(shouldKeepTicking);
+    // what the autosave and unload pacing go by; a gametest can hold it behind (see AutosavePacing.forceDiskBehind)
+    @Unique
+    private boolean middleearth$pacedBehind() {
+        return middleearth$diskBehind() || net.sevenstars.middleearth.perf.AutosavePacing.forcedBehind();
+    }
+
+    @Unique private static final int MIDDLEEARTH$REFRESH_TICKS = 10;
+    @Unique private int middleearth$refreshTicks;
+
+    @Inject(method = "tick(Ljava/util/function/BooleanSupplier;)V", at = @At("TAIL"))
+    private void middleearth$refreshSaveBytes(BooleanSupplier shouldKeepTicking, CallbackInfo ci) {
+        if (++middleearth$refreshTicks % MIDDLEEARTH$REFRESH_TICKS == 0) net.sevenstars.middleearth.perf.PrecompressedChunks.refreshPending();
+    }
+
+    @Shadow
+    private void markChunkNeedsSaving(net.minecraft.util.math.ChunkPos pos) {
+    }
+
+    // the autosave's walk over every holder; once the disk is behind, each chunk it skips is queued for the per-tick saver
+    // (see AutosavePacing)
+    @WrapOperation(method = "save(Z)V", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/world/ServerChunkLoadingManager;save(Lnet/minecraft/server/world/ChunkHolder;J)Z"), require = 1, allow = 1)
+    private boolean middleearth$paceAutosave(ServerChunkLoadingManager self, net.minecraft.server.world.ChunkHolder holder, long now,
+                                             Operation<Boolean> original) {
+        if (!net.sevenstars.middleearth.perf.AutosavePacing.leaveToTickSaver(world.getServer().isRunning(),
+                middleearth$pacedBehind()))
+            return original.call(self, holder, now);
+        if (holder.isAccessible()) markChunkNeedsSaving(holder.getPos());
+        net.sevenstars.middleearth.perf.AutosavePacing.left();
+        return false;
     }
 
     // Vanilla turns chunks into save data on the world-generation workers, where saves queue behind generation while
     // the single disk thread waits for them. A few threads of their own keep saving at the disk's pace.
     @Unique private static final java.util.concurrent.ExecutorService MIDDLEEARTH$SERIALIZERS = java.util.concurrent.Executors.newFixedThreadPool(
-            Math.max(2, Math.min(16, Runtime.getRuntime().availableProcessors() / 2)), new java.util.concurrent.ThreadFactory() {
+            net.sevenstars.middleearth.perf.SaveLanes.SAVER_THREADS, new java.util.concurrent.ThreadFactory() {
                 private final AtomicInteger count = new AtomicInteger();
 
                 @Override
@@ -89,14 +138,22 @@ public abstract class ServerChunkLoadingManagerMixin {
             });
 
     @WrapOperation(method = "save(Lnet/minecraft/world/chunk/Chunk;)Z", at = @At(value = "INVOKE",
-            target = "Ljava/util/concurrent/CompletableFuture;supplyAsync(Ljava/util/function/Supplier;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;"))
+            target = "Ljava/util/concurrent/CompletableFuture;supplyAsync(Ljava/util/function/Supplier;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;"), require = 1, allow = 1)
     private java.util.concurrent.CompletableFuture<?> middleearth$serializeOnSavers(java.util.function.Supplier<?> supplier, java.util.concurrent.Executor vanilla,
                                                                                  Operation<java.util.concurrent.CompletableFuture<?>> original) {
         // compressed here as well, so the world's single disk thread only writes bytes (see PrecompressedChunks)
         // each save takes one of the core budget's save permits while it runs
+        long queuedAt = SaveStageTimers.start();
         java.util.function.Supplier<?> encoding = () -> net.sevenstars.middleearth.perf.cpu.CoreBudget.SAVES.run(() -> {
+            SaveStageTimers.end(SaveStageTimers.Stage.WAIT_SAVER, queuedAt);
+            long built = SaveStageTimers.start();
             Object nbt = supplier.get();
-            if (nbt instanceof net.minecraft.nbt.NbtCompound compound) net.sevenstars.middleearth.perf.PrecompressedChunks.encode(compound);
+            SaveStageTimers.end(SaveStageTimers.Stage.BUILD, built);
+            if (nbt instanceof net.minecraft.nbt.NbtCompound compound) {
+                long compressed = SaveStageTimers.start();
+                net.sevenstars.middleearth.perf.PrecompressedChunks.encode(compound);
+                SaveStageTimers.end(SaveStageTimers.Stage.COMPRESS, compressed);
+            }
             return nbt;
         });
         java.util.concurrent.CompletableFuture<?> packing = original.call(encoding, MIDDLEEARTH$SERIALIZERS);
@@ -115,10 +172,17 @@ public abstract class ServerChunkLoadingManagerMixin {
                                                                                     Operation<java.util.concurrent.CompletableFuture<Void>> original) {
         java.util.concurrent.CompletableFuture<?> packing = middleearth$packing;
         middleearth$packing = null;
-        if (packing == null || !net.sevenstars.middleearth.perf.SaveHandoffs.ENABLED) return original.call(self, pos, join);
+        // without the hand-off, vanilla's disk thread waits for the packing itself, so that wait counts as waiting for the disk
+        if (packing == null || !net.sevenstars.middleearth.perf.SaveHandoffs.ENABLED) {
+            SaveStageTimers.handedToDisk(pos.toLong());
+            return original.call(self, pos, join);
+        }
         net.sevenstars.middleearth.perf.SaveHandoffs worker = (net.sevenstars.middleearth.perf.SaveHandoffs) ((VersionedChunkStorageAccessor) self).middleearth$getWorker();
         return worker.middleearth$handOff(pos, (java.util.concurrent.CompletableFuture<net.minecraft.nbt.NbtCompound>) packing,
-                nbt -> original.call(self, pos, (java.util.function.Supplier<net.minecraft.nbt.NbtCompound>) () -> nbt));
+                nbt -> {
+                    SaveStageTimers.handedToDisk(pos.toLong());
+                    return original.call(self, pos, (java.util.function.Supplier<net.minecraft.nbt.NbtCompound>) () -> nbt);
+                });
     }
 
     @Inject(method = "save(Lnet/minecraft/world/chunk/Chunk;)Z", at = @At("HEAD"))
@@ -128,6 +192,8 @@ public abstract class ServerChunkLoadingManagerMixin {
         long start = System.nanoTime();
         try {
             while (middleearth$diskBehind()) {
+                // no tick runs while stopping, so the bytes in flight are summed here
+                net.sevenstars.middleearth.perf.PrecompressedChunks.refreshPending();
                 if (System.nanoTime() - start > MAX_WAIT_NANOS) {
                     MiddleEarth.LOGGER.logWarn("Chunk saves are " + chunksBeingSavedCount.get() + " behind the disk after 30 s; saving on regardless");
                     return;

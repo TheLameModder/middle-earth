@@ -1,0 +1,8 @@
+{
+  "template": "middle-earth:longbeards/rooms/great_forge",
+  "replaces": ["middle-earth:longbeards/rooms/alcove_stores", "middle-earth:longbeards/rooms/alcove_tools", "middle-earth:longbeards/rooms/alcove_shrine"],
+  "structures": ["middle-earth:longbeards_hold", "middle-earth:longbeards_deep"],
+  "first_stage": "hold",
+  "room": "great_forge",
+  "processors": "middle-earth:longbeards_regional"
+}

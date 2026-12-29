@@ -24,6 +24,7 @@ import net.sevenstars.middleearth.item.utils.ItemGroupsME;
 import net.sevenstars.middleearth.registries.RegistryAliasesME;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The everyday games of the peoples whose ruins lie across the land, each a real board placed in the world and played
@@ -57,6 +58,14 @@ public class BoardGames implements Feature {
         BoardGameBlockEntity::new, NOLDORIN_KINGS_BOARD, CARDOLAN_SOLDIERS_SLAB, DWARVEN_SOWING_SLAB, MERELS_BOARD);
     public static final BlockEntityType<KnucklebonesBlockEntity> KNUCKLEBONES_ENTITY = BlockEntityRegistryME.register("knucklebones",
         KnucklebonesBlockEntity::new, KNUCKLEBONES);
+
+    /** Hands out sync revisions; chunk loads read block entities on worker threads, hence the atomic. */
+    private static final AtomicInteger REVISIONS = new AtomicInteger();
+
+    /** A revision no board has had before, given to a game board each time its synced data is read. */
+    public static int nextRevision() {
+        return REVISIONS.incrementAndGet();
+    }
 
     private static BoardGameBlock board(String name, BoardKind kind, BlockSoundGroup sound, MapColor color, float strength) {
         return (BoardGameBlock) BlockRegistrar.register(name, settings -> new BoardGameBlock(settings, kind),

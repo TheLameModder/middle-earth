@@ -986,6 +986,181 @@
             "model": "middle-earth:item/hung_herb/sturgeon_0"
           }
         }
+      },
+      {
+        "when": "pork",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "0",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/pork_0"
+              }
+            },
+            {
+              "when": "1",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/pork_1"
+              }
+            },
+            {
+              "when": "2",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/pork_2"
+              }
+            },
+            {
+              "when": "3",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/pork_3"
+              }
+            },
+            {
+              "when": "4",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/pork_4"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "middle-earth:item/hung_herb/pork_0"
+          }
+        }
+      },
+      {
+        "when": "poultry_leg",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "0",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/poultry_leg_0"
+              }
+            },
+            {
+              "when": "1",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/poultry_leg_1"
+              }
+            },
+            {
+              "when": "2",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/poultry_leg_2"
+              }
+            },
+            {
+              "when": "3",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/poultry_leg_3"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "middle-earth:item/hung_herb/poultry_leg_0"
+          }
+        }
+      },
+      {
+        "when": "nibbles",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "0",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/nibbles_0"
+              }
+            },
+            {
+              "when": "1",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/nibbles_1"
+              }
+            },
+            {
+              "when": "2",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/nibbles_2"
+              }
+            },
+            {
+              "when": "3",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/nibbles_3"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "middle-earth:item/hung_herb/nibbles_0"
+          }
+        }
+      },
+      {
+        "when": "crab_claw",
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "cases": [
+            {
+              "when": "0",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/crab_claw_0"
+              }
+            },
+            {
+              "when": "1",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/crab_claw_1"
+              }
+            },
+            {
+              "when": "2",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/crab_claw_2"
+              }
+            },
+            {
+              "when": "3",
+              "model": {
+                "type": "minecraft:model",
+                "model": "middle-earth:item/hung_herb/crab_claw_3"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "middle-earth:item/hung_herb/crab_claw_0"
+          }
+        }
       }
     ],
     "fallback": {

@@ -1,0 +1,50 @@
+{
+  "textures": {
+    "foundry": "middle-earth:block/ruined_elven_foundry/cracked_elven_foundry",
+    "particle": "middle-earth:block/ruined_elven_foundry/cracked_elven_foundry"
+  },
+  "elements": [
+    {
+      "name": "funnel 1",
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        8,
+        10,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.85714,
+            0.875,
+            2.00004,
+            2.125
+          ],
+          "texture": "#foundry"
+        },
+        "south": {
+          "uv": [
+            0.85714,
+            0.875,
+            2.00004,
+            2.125
+          ],
+          "texture": "#foundry"
+        },
+        "down": {
+          "uv": [
+            0.85714,
+            0.125,
+            2,
+            2.125
+          ],
+          "texture": "#foundry"
+        }
+      }
+    }
+  ]
+}

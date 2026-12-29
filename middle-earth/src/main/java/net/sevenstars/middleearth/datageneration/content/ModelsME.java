@@ -44,6 +44,13 @@ public class ModelsME {
     public static final Model LARGE_THICK_DOOR_RIGHT;
     public static final Model LARGE_THICK_DOOR_RIGHT_OPEN;
 
+    // the thick door with a full-bright #glow layer over both faces (the lit ithildin doors)
+    public static final TextureKey GLOW = TextureKey.of("glow");
+    public static final Model LARGE_THICK_DOOR_LEFT_LIT;
+    public static final Model LARGE_THICK_DOOR_LEFT_OPEN_LIT;
+    public static final Model LARGE_THICK_DOOR_RIGHT_LIT;
+    public static final Model LARGE_THICK_DOOR_RIGHT_OPEN_LIT;
+
     public static final Model BRANCH_CORE;
     public static final Model BRANCH_ARM;
     public static final Model BRANCH_ARM_X;
@@ -134,6 +141,10 @@ public class ModelsME {
         LARGE_THICK_DOOR_LEFT_OPEN = block("thick_large_door_left_open", TextureKey.ALL, TextureKey.PARTICLE);
         LARGE_THICK_DOOR_RIGHT = block("thick_large_door_right", TextureKey.ALL, TextureKey.PARTICLE);
         LARGE_THICK_DOOR_RIGHT_OPEN = block("thick_large_door_right_open", TextureKey.ALL, TextureKey.PARTICLE);
+        LARGE_THICK_DOOR_LEFT_LIT = block("thick_large_door_left_lit", TextureKey.ALL, GLOW, TextureKey.PARTICLE);
+        LARGE_THICK_DOOR_LEFT_OPEN_LIT = block("thick_large_door_left_open_lit", TextureKey.ALL, GLOW, TextureKey.PARTICLE);
+        LARGE_THICK_DOOR_RIGHT_LIT = block("thick_large_door_right_lit", TextureKey.ALL, GLOW, TextureKey.PARTICLE);
+        LARGE_THICK_DOOR_RIGHT_OPEN_LIT = block("thick_large_door_right_open_lit", TextureKey.ALL, GLOW, TextureKey.PARTICLE);
 
         THICK_LADDER = block("thick_ladder", TextureKey.TEXTURE, TextureKey.PARTICLE);
 

@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_treated_anvil/cracked_anvil"
+    },
+    "facing=east,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_treated_anvil/cracked_anvil",
+      "y": 90
+    },
+    "facing=south,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_treated_anvil/cracked_anvil",
+      "y": 180
+    },
+    "facing=west,stage=cracked": {
+      "model": "middle-earth:block/ruined_dwarven_treated_anvil/cracked_anvil",
+      "y": 270
+    },
+    "facing=north,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_treated_anvil/patched_anvil"
+    },
+    "facing=east,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_treated_anvil/patched_anvil",
+      "y": 90
+    },
+    "facing=south,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_treated_anvil/patched_anvil",
+      "y": 180
+    },
+    "facing=west,stage=patched": {
+      "model": "middle-earth:block/ruined_dwarven_treated_anvil/patched_anvil",
+      "y": 270
+    }
+  }
+}

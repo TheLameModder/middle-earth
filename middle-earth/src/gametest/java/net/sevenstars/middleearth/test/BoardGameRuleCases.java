@@ -8,6 +8,8 @@ import net.sevenstars.middleearth.features.boardgames.rules.MerelsGame;
 import net.sevenstars.middleearth.features.boardgames.rules.SoldiersGame;
 import net.sevenstars.middleearth.features.boardgames.rules.SowingGame;
 
+import java.util.function.Supplier;
+
 /**
  * Rule checks for the five board games. They use only the rules classes, so {@link BoardGameTests} runs them as game
  * tests and they can also be run on their own.
@@ -351,10 +353,68 @@ public final class BoardGameRuleCases {
     }
 
     /** Every case, by name, for running outside the game. */
+    // ---- Damaged saves ----
+
+    /** Every game resets on a save whose length and version are right but whose values are out of range. */
+    public static void damagedSavesReset() {
+        HuntGame hunt = new HuntGame();
+        move(hunt, c(7, 3, 0), c(7, 2, 0));
+        expectReset(hunt, HuntGame::new, 4, HuntGame.KING + 1, "hunt piece code");
+        expectReset(hunt, HuntGame::new, 3, hunt.cells(), "hunt selection");
+        int[] history = hunt.save();
+        history[4 + hunt.cells()]++;
+        expectReset(hunt, HuntGame::new, history, "hunt history count");
+
+        SoldiersGame soldiers = new SoldiersGame();
+        expectReset(soldiers, SoldiersGame::new, 5, SoldiersGame.DARK_LEADER + 1, "soldiers piece code");
+        expectReset(soldiers, SoldiersGame::new, 2, 2, "soldiers winner");
+
+        MerelsGame merels = new MerelsGame();
+        merels.click(0);
+        expectReset(merels, MerelsGame::new, 9, 3, "merels piece code");
+        expectReset(merels, MerelsGame::new, 6, MerelsGame.MEN + 1, "merels men in hand");
+
+        SowingGame sowing = new SowingGame();
+        sowing.click(0);
+        expectReset(sowing, SowingGame::new, 7, -1, "negative pit");
+        expectReset(sowing, SowingGame::new, 7, SowingGame.START + 1, "seed count off by one");
+        expectReset(sowing, SowingGame::new, 6, SowingGame.PITS, "last sown pit");
+
+        KnucklebonesGame bones = new KnucklebonesGame();
+        bones.join();
+        bones.join();
+        bones.throwBones(new java.util.Random(1));
+        int[] seat = bones.save();
+        seat[2] = KnucklebonesGame.MAX_SEATS;
+        int[] face = bones.save();
+        face[13 + 3 * KnucklebonesGame.MAX_SEATS] = 2;
+        for (int[] damaged : new int[][]{seat, face}) {
+            KnucklebonesGame copy = new KnucklebonesGame();
+            copy.load(damaged);
+            check(!copy.started() && copy.current() == KnucklebonesGame.NONE && !copy.seated(0),
+                "damaged knucklebones save resets");
+        }
+    }
+
+    private static void expectReset(CellGame played, Supplier<CellGame> make, int index, int value, String what) {
+        int[] data = played.save();
+        data[index] = value;
+        expectReset(played, make, data, what);
+    }
+
+    private static void expectReset(CellGame played, Supplier<CellGame> make, int[] damaged, String what) {
+        CellGame copy = make.get();
+        copy.load(played.save());
+        copy.load(damaged);
+        CellGame fresh = make.get();
+        for (int i = 0; i < fresh.cells(); i++) check(copy.pieceAt(i) == fresh.pieceAt(i), what + ": cell " + i + " reset");
+        check(copy.toMove() == 0 && copy.selected() == CellGame.NONE && !copy.over(), what + ": turn reset");
+    }
+
     public static final String[] ALL = {"huntStartPosition", "huntRookMovesAndRestrictedSquares",
         "huntCustodialCaptureAndSafeEntry", "huntCornerAndArmedKingCapture", "huntKingEscapesToCorner", "huntKingCapture",
         "huntRepetitionDraws", "huntSaveRoundTrip", "soldiersCaptureAndLeaderImmunity", "soldiersBlockedSideLoses",
         "merelsBoardShape", "merelsMillRemovesAndProtects", "merelsFlyingAndLoss", "sowingBasicAndCapture",
         "sowingGrandSlamAndFeeding", "sowingSkipsOriginOnLaps", "sowingWinAndEnd", "knucklebonesNamedThrows",
-        "knucklebonesTurnsAndDogs", "knucklebonesWinAfterFullRound", "knucklebonesThrowOff"};
+        "knucklebonesTurnsAndDogs", "knucklebonesWinAfterFullRound", "knucklebonesThrowOff", "damagedSavesReset"};
 }

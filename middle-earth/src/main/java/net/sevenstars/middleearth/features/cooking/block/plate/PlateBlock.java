@@ -14,6 +14,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
@@ -31,6 +32,8 @@ import net.minecraft.world.WorldView;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.tick.ScheduledTickView;
 import net.minecraft.world.tick.TickPriority;
+import net.sevenstars.middleearth.common.food.TableEvents;
+import net.sevenstars.middleearth.features.meals.Meals;
 import org.jetbrains.annotations.Nullable;
 
 public class PlateBlock extends BlockWithEntity {
@@ -140,10 +143,6 @@ public class PlateBlock extends BlockWithEntity {
     }
 
     protected static ActionResult tryEat(World world, BlockPos pos, PlayerEntity player) {
-        if (!player.canConsume(false)) {
-            return ActionResult.PASS;
-        }
-
         PlateBlockEntity plateBlockEntity = (PlateBlockEntity) world.getBlockEntity(pos);
         if(plateBlockEntity == null) return ActionResult.FAIL;
 
@@ -151,13 +150,26 @@ public class PlateBlock extends BlockWithEntity {
         if(food == null || food.isEmpty()) {
             return ActionResult.PASS;
         }
-
         FoodComponent foodComponent = food.get(DataComponentTypes.FOOD);
         ConsumableComponent consumableComponent = food.get(DataComponentTypes.CONSUMABLE);
+        boolean edible = foodComponent != null && consumableComponent != null;
+        boolean held = world instanceof ServerWorld server && TableEvents.HOLDS.invoker().holds(server, pos);
+        if (!player.canConsume(false)) {
+            // table fare that isn't food (honeycomb, butter) can be taken back on a full belly, unless a meal keeps it
+            if (!edible && !held) takeBack(world, player, plateBlockEntity, food);
+            return edible || held ? ActionResult.PASS : ActionResult.SUCCESS;
+        }
+        // a laid meal feeds a share itself; the dishes stay until the last serving clears the table
+        if (world instanceof ServerWorld serverWorld && player instanceof ServerPlayerEntity eater && TableEvents.SERVE.invoker().serve(serverWorld, pos, eater)) {
+            plateBlockEntity.update();
+            return ActionResult.SUCCESS;
+        }
+        if (!edible) {
+            if (!held) takeBack(world, player, plateBlockEntity, food);
+            return ActionResult.SUCCESS;
+        }
         if(foodComponent != null && consumableComponent != null) {
-            if(!world.isClient()) {
-                player.getHungerManager().add((foodComponent.nutrition() / 2), foodComponent.saturation() / 2);
-            }
+            // feeds the dish's own food and saturation, as eating it from the hand would
             foodComponent.onConsume(player.getEntityWorld(), player, food, consumableComponent);
             // the food's own effects too (a seasoned dish's cure)
             if (!world.isClient()) consumableComponent.onConsumeEffects().forEach(effect -> effect.onConsume(world, food, player));
@@ -172,6 +184,15 @@ public class PlateBlock extends BlockWithEntity {
         return ActionResult.SUCCESS;
     }
 
+    private static void takeBack(World world, PlayerEntity player, PlateBlockEntity plate, ItemStack fare) {
+        if (world.isClient()) return;
+        // no meal holds it, so any count it carried from one is spent
+        ItemStack back = fare.copy();
+        back.remove(Meals.MEAL_SHARE);
+        player.getInventory().offerOrDrop(back);
+        plate.setStack(ItemStack.EMPTY);
+    }
+
     @Override
     protected ActionResult onUseWithItem(ItemStack stack, BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
         if(stack.getItem() instanceof BlockItem blockItem) {
@@ -180,7 +201,7 @@ public class PlateBlock extends BlockWithEntity {
             }
         }
 
-        if(stack.contains(DataComponentTypes.FOOD)) {
+        if(stack.contains(DataComponentTypes.FOOD) || stack.isIn(TableEvents.TABLE_FARE)) {
             BlockEntity blockEntity = player.getEntityWorld().getBlockEntity(pos);
             if(blockEntity instanceof PlateBlockEntity plateBlockEntity) {
                 ItemStack plateStack = plateBlockEntity.getStack();

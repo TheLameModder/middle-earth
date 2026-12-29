@@ -106,14 +106,14 @@ public record PlayerAppearance(boolean ownSkin, boolean female, Map<String, Stri
         return female ? EntityCategories.FEMALE : EntityCategories.MALE;
     }
 
-    /** Sets the player's SCALE to the chosen height, kept within the race's range (after the race's attributes). */
+    /** Sets the player's SCALE to the chosen height, kept within the race's player range (after the race's attributes). */
     public static void applyHeight(PlayerEntity player) {
         PlayerAppearance appearance = of(player);
         Race race = PlayerDataService.getPlayerRace(player, player.getEntityWorld());
         if (appearance == null || race == null || appearance.height() <= 0) {
             return;
         }
-        float[] range = AppearanceOptions.heightRange(race, appearance.category());
+        float[] range = AppearanceOptions.playerHeightRange(race, appearance.category());
         if (range == null) {
             return;
         }

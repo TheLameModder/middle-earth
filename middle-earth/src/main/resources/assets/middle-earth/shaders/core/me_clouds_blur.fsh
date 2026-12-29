@@ -19,16 +19,21 @@ float far(vec2 uv) {
 }
 
 void main() {
-    vec2 px = 1.0 / vec2(textureSize(CloudSampler, 0));
+    vec2 size = vec2(textureSize(CloudSampler, 0));
     float d0 = far(texCoord);
+    // each cloud texel was marched against the depth at its own centre: a tap is kept only when that depth is this
+    // pixel's surface, so a texel that stopped on a leaf never thins the sky beside it, nor a sky texel the leaf
+    vec2 base = floor(texCoord * size - 0.5);
+    vec2 f = texCoord * size - 0.5 - base;
     vec4 sum = vec4(0.0);
     float wsum = 0.0;
-    for (int y = -2; y <= 2; y++) {
-        for (int x = -2; x <= 2; x++) {
-            vec2 uv = texCoord + vec2(x, y) * px;
+    for (int y = -1; y <= 2; y++) {
+        for (int x = -1; x <= 2; x++) {
+            vec2 uv = (base + vec2(x, y) + 0.5) / size;
             float d = far(uv);
             float same = abs(d - d0) <= 0.08 * max(d, d0) ? 1.0 : 0.0;
-            float w = exp(-float(x * x + y * y) / 3.0) * same;
+            vec2 o = vec2(x, y) - f;
+            float w = exp(-dot(o, o) / 3.0) * same;
             sum += texture(CloudSampler, uv) * w;
             wsum += w;
         }

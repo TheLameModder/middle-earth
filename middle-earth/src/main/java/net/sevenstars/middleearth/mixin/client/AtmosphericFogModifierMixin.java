@@ -12,7 +12,14 @@ import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.biome.Biome;
+import net.minecraft.block.enums.CameraSubmersionType;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.player.PlayerEntity;
+import net.sevenstars.middleearth.client.clouds.Blizzard;
+import net.sevenstars.middleearth.client.clouds.DustFog;
 import net.sevenstars.middleearth.client.clouds.FogProfiles;
+import net.sevenstars.middleearth.common.weather.WeatherFog;
 import net.sevenstars.middleearth.client.settings.MeOptions;
 import net.sevenstars.middleearth.common.weather.BiomeFogData;
 import net.sevenstars.middleearth.features.generation.dimension.DimensionRegistryME;
@@ -48,12 +55,18 @@ public class AtmosphericFogModifierMixin {
     private static float undergroundBlend = 0;
     @Unique
     private static BiomeFogData.Underground undergroundFog = new BiomeFogData.Underground(50, 105);
+    // which weather the fog last closed in to, for its colour
+    @Unique
+    private static boolean dustLead, dustHaboob;
+    @Unique
+    private static float dustWeight;
 
     @Inject(method = "applyStartEndModifier", at = @At("TAIL"))
     private void applyBiomeFog(FogData data, Camera camera, ClientWorld world, float viewDistance, RenderTickCounter tickCounter, CallbackInfo ci) {
         if(!DimensionRegistryME.isInMiddleEarth(world)) {
             blend = 0;
             undergroundBlend = 0;
+            dustLead = false;
             return;
         }
 
@@ -99,14 +112,33 @@ public class AtmosphericFogModifierMixin {
                 data.environmentalEnd = MathHelper.lerp(clear, data.environmentalEnd, end);
             }
         }
-        // a blizzard closes the fog in to ~16-24 blocks at its worst, the gusts opening and closing it
-        float b = net.sevenstars.middleearth.client.clouds.Blizzard.strength();
-        if(b > 0.01f) {
-            float k = b * b * (3 - 2 * b);
-            float end = 16 + 14 * (1 - net.sevenstars.middleearth.client.clouds.Blizzard.gust());
-            data.environmentalStart = MathHelper.lerp(k, data.environmentalStart, 0);
-            data.environmentalEnd = MathHelper.lerp(k, data.environmentalEnd, Math.min(end, data.environmentalEnd));
-        }
+        weatherFog(data, camera);
+    }
+
+    // a blizzard closes the fog in to ~16-30 blocks at its worst, a sandstorm or haboob to 16-40, the gusts opening and
+    // closing it; only the thicker of the two is used
+    @Unique
+    private static void weatherFog(FogData data, Camera camera) {
+        float kb = WeatherFog.blizzardWeight(Blizzard.strength());
+        float endB = WeatherFog.blizzardEnd(Blizzard.gust());
+        float sand = DustFog.sandstorm(), haboob = DustFog.haboob();
+        float kd = dustFogShown(camera) ? WeatherFog.dustWeight(sand, haboob) * (1 - undergroundBlend) : 0;
+        float endD = WeatherFog.dustEnd(sand, haboob, DustFog.gust());
+        dustLead = kd > 0 && WeatherFog.dustLeads(data.environmentalEnd, kd, endD, kb, endB);
+        dustHaboob = haboob >= sand;
+        dustWeight = kd;
+        float k = dustLead ? kd : kb, target = dustLead ? endD : endB;
+        if(k <= 0) return;
+        data.environmentalStart = WeatherFog.start(data.environmentalStart, k);
+        data.environmentalEnd = WeatherFog.end(data.environmentalEnd, k, target);
+    }
+
+    // submerged, blinded or in the Darkness the fog is theirs, not the dust's
+    @Unique
+    private static boolean dustFogShown(Camera camera) {
+        if(camera.getSubmersionType() != CameraSubmersionType.NONE) return false;
+        PlayerEntity player = MinecraftClient.getInstance().player;
+        return player != null && !player.hasStatusEffect(StatusEffects.BLINDNESS) && !player.hasStatusEffect(StatusEffects.DARKNESS);
     }
 
     @Unique
@@ -128,8 +160,13 @@ public class AtmosphericFogModifierMixin {
     // there the colour is the biome's own, eased with the underground fog; the renderer's clear colour comes from here too
     @Inject(method = "getFogColor", at = @At("RETURN"), cancellable = true)
     private void undergroundFogColor(ClientWorld world, Camera camera, int viewDistance, float tickProgress, CallbackInfoReturnable<Integer> cir) {
+        // a dust storm's fog goes the colour of its dust, as bright as the sky behind it
+        if(dustLead && dustWeight > 0) {
+            cir.setReturnValue(WeatherFog.dustColour(cir.getReturnValueI(), dustHaboob, dustWeight));
+            return;
+        }
         // a blizzard's fog goes flat grey-white, as bright as the sky behind it, so the night stays dark
-        float b = net.sevenstars.middleearth.client.clouds.Blizzard.strength();
+        float b = Blizzard.strength();
         if(b > 0.01f && undergroundBlend <= 0) {
             int c = cir.getReturnValueI();
             float lum = (0.3f * ColorHelper.getRed(c) + 0.59f * ColorHelper.getGreen(c) + 0.11f * ColorHelper.getBlue(c)) / 255f;

@@ -1,8 +1,0 @@
-{
-  "type": "minecraft:stonecutting",
-  "ingredient": "middle-earth:khagalaban_statue",
-  "result": {
-    "count": 1,
-    "id": "middle-earth:ruined_khagalaban_statue"
-  }
-}

@@ -93,6 +93,7 @@ public final class Pregen {
         ServerLifecycleEvents.SERVER_STARTED.register(Pregen::resume);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             if (state != null) save(server);
+            releaseAsked(server);
             state = null;
             walk = null;
             inFlight = 0;
@@ -304,6 +305,15 @@ public final class Pregen {
             request(server, world, new ChunkPos(x, z));
             started++;
         }
+    }
+
+    // the chunks still on their way are saved as pending above; their tickets never expire, so the stop drops them here
+    private static void releaseAsked(MinecraftServer server) {
+        ServerWorld world = world(server);
+        if (world != null)
+            for (it.unimi.dsi.fastutil.longs.LongIterator it = asked.iterator(); it.hasNext(); )
+                world.getChunkManager().removeTicket(TICKET, new ChunkPos(it.nextLong()), 0);
+        asked.clear();
     }
 
     private static void request(MinecraftServer server, ServerWorld world, ChunkPos pos) {

@@ -297,13 +297,13 @@ class StationActivity extends RoutineActivity {
         } else if(workAnimal != null) {
             workAnimal.getNavigation().stop();
             routine.setLookTarget(workAnimal.getEyePos());
-            if(random.nextInt(STABLE_SWING_ONE_IN) == 0)
+            if(routine.cue(random, STABLE_SWING_ONE_IN))
                 npc.swingHand(Hand.MAIN_HAND);
-            if(random.nextInt(STABLE_SOUND_ONE_IN) == 0)
+            if(routine.cue(random, STABLE_SOUND_ONE_IN))
                 world.playSound(null, workAnimal.getBlockPos(), random.nextBoolean() ? SoundEvents.ENTITY_HORSE_EAT : SoundEvents.ENTITY_HORSE_BREATHE, SoundCategory.NEUTRAL, HORSE_SOUND_VOLUME, 1f);
-            if(random.nextInt(STABLE_HEART_ONE_IN) == 0)
+            if(routine.cue(random, STABLE_HEART_ONE_IN))
                 world.spawnParticles(ParticleTypes.HEART, workAnimal.getX(), workAnimal.getEyeY() + HEART_HEIGHT, workAnimal.getZ(), 1, HEART_SPREAD, HEART_SPREAD_HEIGHT, HEART_SPREAD, 0);
-        } else if(random.nextInt(STATION_SWING_ONE_IN) == 0) {
+        } else if(routine.cue(random, STATION_SWING_ONE_IN)) {
             npc.swingHand(Hand.MAIN_HAND);
             if(workStation != null && random.nextInt(STATION_SOUND_ONE_IN) == 0)
                 world.playSound(null, workStation, RoutineStores.workSound(world.getBlockState(workStation)), SoundCategory.BLOCKS, WORK_SOUND_VOLUME, WORK_SOUND_PITCH + random.nextFloat() * WORK_SOUND_PITCH_VARIATION);

@@ -11,7 +11,9 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.CheckboxWidget;
 import net.minecraft.client.gui.widget.MultilineTextWidget;
 import net.minecraft.screen.ScreenTexts;
+import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
+import net.sevenstars.middleearth.perf.memory.MemoryGovernor;
 
 /**
  * Shown once on the title screen after auto-detect has read the hardware (and again when the detect logic changes):
@@ -48,9 +50,9 @@ public final class HardwarePopupScreen extends Screen {
         auto = MeOptions.PRESET.getValue() == MeOptions.Preset.AUTO;
         Text ask = Text.translatable(auto ? "me_settings.popup.keep" : "me_settings.popup.ask",
                 Text.translatable("me_settings.preset." + MeOptions.autoPreset().name().toLowerCase(java.util.Locale.ROOT)));
-        net.minecraft.text.MutableText text = found.copy().append("\n\n").append(ask);
+        MutableText text = found.copy().append("\n\n").append(ask);
         // a heap pinned at the ceiling by -Xms can never be handed back: say so once, with what to change
-        if (net.sevenstars.middleearth.perf.memory.MemoryGovernor.launcherPinsHeap()) {
+        if (MemoryGovernor.launcherPinsHeap()) {
             text.append("\n\n").append(Text.translatable("me_settings.popup.pinned", Math.round(Runtime.getRuntime().maxMemory() / (double) (1L << 30))));
         }
         MultilineTextWidget body = new MultilineTextWidget(text, textRenderer).setMaxWidth(w).setCentered(true);

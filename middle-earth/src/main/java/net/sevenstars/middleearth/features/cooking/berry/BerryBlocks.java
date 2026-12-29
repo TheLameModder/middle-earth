@@ -11,8 +11,6 @@ public class BerryBlocks {
     public static final Block RASPBERRY_BUSH = bush("raspberry_bush", false, () -> BerryItems.RASPBERRIES);
     public static final Block BLACKBERRY_BUSH = bush("blackberry_bush", true, () -> BerryItems.BLACKBERRIES);
     public static final Block BLUEBERRY_BUSH = bush("blueberry_bush", false, () -> BerryItems.BLUEBERRIES);
-    public static final Block FIELD_MUSHROOM = NatureBlockRegistryME.registerBlock("field_mushroom", FieldMushroomBlock::new,
-            AbstractBlock.Settings.copy(Blocks.BROWN_MUSHROOM).luminance(state -> 0), true);
 
     private static Block bush(String name, boolean thorny, java.util.function.Supplier<net.minecraft.item.Item> fruit) {
         return NatureBlockRegistryME.registerBlock(name, settings -> new BerryBushBlock(settings, fruit, thorny),

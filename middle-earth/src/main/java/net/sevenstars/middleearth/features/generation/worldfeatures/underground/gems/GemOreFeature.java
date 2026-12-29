@@ -5,10 +5,13 @@ import net.sevenstars.middleearth.block.special.gems.GemOreBlock;
 import net.sevenstars.middleearth.block.special.gems.GemOreStone;
 import net.sevenstars.middleearth.block.registration.NatureBlockRegistryME;
 
-import java.util.ArrayDeque;
+import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -24,7 +27,11 @@ import net.minecraft.world.StructureWorldAccess;
 import net.minecraft.world.gen.feature.Feature;
 import net.minecraft.world.gen.feature.util.FeatureContext;
 
-/** Hides gems beside host ore clusters, a set number per chunk. */
+/**
+ * Hides gems beside host ore clusters, a set number per chunk. The host set's iteration order decides the cluster
+ * order and so which rock each random draw lands on; it stays a HashSet so chunks generate as before, while lookups,
+ * queues and lists use primitive collections.
+ */
 public class GemOreFeature extends Feature<GemOreFeatureConfig> {
     public GemOreFeature() {
         super(GemOreFeatureConfig.CODEC);
@@ -49,6 +56,7 @@ public class GemOreFeature extends Feature<GemOreFeatureConfig> {
 
         Set<Block> targets = new HashSet<>(config.targets());
         Set<Long> hosts = new HashSet<>();
+        LongOpenHashSet hostLookup = new LongOpenHashSet();
         BlockPos.Mutable pos = new BlockPos.Mutable();
         for (int x = chunk.getStartX(); x <= chunk.getEndX(); x++) {
             for (int z = chunk.getStartZ(); z <= chunk.getEndZ(); z++) {
@@ -56,6 +64,7 @@ public class GemOreFeature extends Feature<GemOreFeatureConfig> {
                     pos.set(x, y, z);
                     if (targets.contains(world.getBlockState(pos).getBlock())) {
                         hosts.add(pos.asLong());
+                        hostLookup.add(pos.asLong());
                     }
                 }
             }
@@ -65,15 +74,16 @@ public class GemOreFeature extends Feature<GemOreFeatureConfig> {
         if (wanted <= 0 || hosts.isEmpty()) {
             return false;
         }
-        List<List<Long>> rocks = new ArrayList<>();
-        for (List<Long> cluster : clusters(hosts)) {
-            List<Long> rock = rockAround(world, cluster, hosts, chunk);
+        List<LongArrayList> rocks = new ArrayList<>();
+        BlockPos.Mutable next = new BlockPos.Mutable();
+        for (LongArrayList cluster : clusters(hosts, hostLookup)) {
+            LongArrayList rock = rockAround(world, cluster, hostLookup, chunk, next);
             if (!rock.isEmpty()) {
                 rocks.add(rock);
             }
         }
         Util.shuffle(rocks, random);
-        Set<Long> taken = new HashSet<>();
+        LongOpenHashSet taken = new LongOpenHashSet();
         int placed = 0;
         while (placed < wanted && !rocks.isEmpty()) {
             for (int i = 0; i < rocks.size() && placed < wanted; i++) {
@@ -81,15 +91,15 @@ public class GemOreFeature extends Feature<GemOreFeatureConfig> {
                     placed++;
                 }
             }
-            rocks.removeIf(List::isEmpty);
+            rocks.removeIf(LongArrayList::isEmpty);
         }
         return placed > 0;
     }
 
-    private static boolean placeOne(StructureWorldAccess world, List<Long> rock, Set<Long> taken,
+    private static boolean placeOne(StructureWorldAccess world, LongArrayList rock, LongOpenHashSet taken,
                                     GemOreFeatureConfig config, Random random) {
         while (!rock.isEmpty()) {
-            long key = rock.remove(random.nextInt(rock.size()));
+            long key = rock.removeLong(random.nextInt(rock.size()));
             if (!taken.add(key)) {
                 continue;
             }
@@ -113,44 +123,52 @@ public class GemOreFeature extends Feature<GemOreFeatureConfig> {
         return world.getBiome(new BlockPos(x, surfaceY, z)).isIn(config.region().get());
     }
 
-    private static List<List<Long>> clusters(Set<Long> hosts) {
-        List<List<Long>> clusters = new ArrayList<>();
-        Set<Long> seen = new HashSet<>();
+    // hosts gives the order clusters start in; lookup answers membership without boxing
+    private static List<LongArrayList> clusters(Set<Long> hosts, LongOpenHashSet lookup) {
+        List<LongArrayList> clusters = new ArrayList<>();
+        LongOpenHashSet seen = new LongOpenHashSet();
+        LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
         for (Long start : hosts) {
-            if (!seen.add(start)) {
+            if (!seen.add(start.longValue())) {
                 continue;
             }
-            List<Long> cluster = new ArrayList<>();
-            ArrayDeque<Long> queue = new ArrayDeque<>();
-            queue.add(start);
+            LongArrayList cluster = new LongArrayList();
+            queue.enqueue(start);
             while (!queue.isEmpty()) {
-                long current = queue.poll();
+                long current = queue.dequeueLong();
                 cluster.add(current);
-                BlockPos p = BlockPos.fromLong(current);
-                for (int dx = -1; dx <= 1; dx++) {
-                    for (int dy = -1; dy <= 1; dy++) {
-                        for (int dz = -1; dz <= 1; dz++) {
-                            long next = BlockPos.asLong(p.getX() + dx, p.getY() + dy, p.getZ() + dz);
-                            if (hosts.contains(next) && seen.add(next)) {
-                                queue.add(next);
-                            }
-                        }
-                    }
-                }
+                enqueueNeighbours(current, lookup, seen, queue);
             }
             clusters.add(cluster);
         }
         return clusters;
     }
 
+    private static void enqueueNeighbours(long current, LongOpenHashSet lookup, LongOpenHashSet seen, LongArrayFIFOQueue queue) {
+        int x = BlockPos.unpackLongX(current), y = BlockPos.unpackLongY(current), z = BlockPos.unpackLongZ(current);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    long next = BlockPos.asLong(x + dx, y + dy, z + dz);
+                    if (lookup.contains(next) && seen.add(next)) {
+                        queue.enqueue(next);
+                    }
+                }
+            }
+        }
+    }
+
     /** Stone blocks touching a cluster, inside the chunk, that a gem can replace. */
-    private static List<Long> rockAround(StructureWorldAccess world, List<Long> cluster, Set<Long> hosts, ChunkPos chunk) {
-        Set<Long> rock = new LinkedHashSet<>();
-        BlockPos.Mutable next = new BlockPos.Mutable();
-        for (long member : cluster) {
-            BlockPos p = BlockPos.fromLong(member);
-            for (Direction side : Direction.values()) {
-                next.set(p, side);
+    private static final Direction[] SIDES = Direction.values();
+
+    private static LongArrayList rockAround(StructureWorldAccess world, LongArrayList cluster, LongOpenHashSet hosts, ChunkPos chunk,
+                                            BlockPos.Mutable next) {
+        LongLinkedOpenHashSet rock = new LongLinkedOpenHashSet();
+        for (int i = 0; i < cluster.size(); i++) {
+            long member = cluster.getLong(i);
+            int x = BlockPos.unpackLongX(member), y = BlockPos.unpackLongY(member), z = BlockPos.unpackLongZ(member);
+            for (Direction side : SIDES) {
+                next.set(x + side.getOffsetX(), y + side.getOffsetY(), z + side.getOffsetZ());
                 long key = next.asLong();
                 if (hosts.contains(key) || next.getX() >> 4 != chunk.x || next.getZ() >> 4 != chunk.z
                     || world.isOutOfHeightLimit(next) || GemOreStone.of(world.getBlockState(next).getBlock()) == null) {
@@ -159,6 +177,6 @@ public class GemOreFeature extends Feature<GemOreFeatureConfig> {
                 rock.add(key);
             }
         }
-        return new ArrayList<>(rock);
+        return new LongArrayList(rock);
     }
 }

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "###",
+    "# #",
+    "###"
+  ],
+  "key": {
+    "#": "middle-earth:dwarven_pottery_shard"
+  },
+  "result": {
+    "id": "middle-earth:dwarven_vase",
+    "count": 1,
+    "components": {
+      "minecraft:block_state": {
+        "mended": "true"
+      }
+    }
+  }
+}

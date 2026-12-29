@@ -5,7 +5,8 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "WaybreadExhaustionMixin",
-    "WaybreadRegenMixin"
+    "WaybreadRegenMixin",
+    "HeartyDamageMixin"
   ],
   "injectors": {
     "defaultRequire": 1

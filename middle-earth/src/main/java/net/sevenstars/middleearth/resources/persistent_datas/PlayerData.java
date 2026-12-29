@@ -1,10 +1,37 @@
 package net.sevenstars.middleearth.resources.persistent_datas;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.sevenstars.middleearth.MiddleEarth;
 
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * One player's Middle-earth record: faction, spawn, race, overworld origin and the Delver's-fear counter.
+ * Saved and loaded through {@link #CODEC}; every field is optional, so a missing or damaged field falls back to its
+ * default instead of losing the record. Mutators return whether anything changed, so the caller marks the saved
+ * state dirty only on a real change.
+ */
 public class PlayerData {
+    /** The origin's key from before the save and load keys were made to match; still read so older saves load. */
+    private static final String LEGACY_ORIGIN_KEY = "posOrigin";
+
+    public static final Codec<PlayerData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Identifier.CODEC.lenientOptionalFieldOf("faction").forGetter(data -> Optional.ofNullable(data.faction)),
+            Identifier.CODEC.lenientOptionalFieldOf("spawn").forGetter(data -> Optional.ofNullable(data.spawn)),
+            Identifier.CODEC.lenientOptionalFieldOf("race").forGetter(data -> Optional.ofNullable(data.race)),
+            BlockPos.CODEC.lenientOptionalFieldOf("origin_pos").forGetter(data -> Optional.ofNullable(data.posOrigin)),
+            BlockPos.CODEC.lenientOptionalFieldOf(LEGACY_ORIGIN_KEY).forGetter(data -> Optional.empty()),
+            Identifier.CODEC.lenientOptionalFieldOf("dimensionOrigin").forGetter(data -> Optional.ofNullable(data.dimensionOrigin)),
+            Codec.INT.lenientOptionalFieldOf("delversFearCountInSeconds", 0).forGetter(data -> data.delversFearCountInSeconds)
+    ).apply(instance, PlayerData::decoded));
+
     private Identifier faction;
     private Identifier spawn;
     private Identifier race;
@@ -13,59 +40,52 @@ public class PlayerData {
 
     private int delversFearCountInSeconds = 0;
 
-    public NbtCompound createNbt() {
-        NbtCompound nbtCompound = new NbtCompound();
-        if(faction != null)
-            nbtCompound.putString("faction", faction.toString());
-        if(spawn != null)
-            nbtCompound.putString("spawn", spawn.toString());
-        if(race != null)
-            nbtCompound.putString("race", race.toString());
-        if(posOrigin != null)
-            nbtCompound.putIntArray("origin_pos", new int[]{posOrigin.getX(), posOrigin.getY(), posOrigin.getZ()});
-        if(dimensionOrigin != null)
-            nbtCompound.putString("dimensionOrigin", dimensionOrigin.toString());
-
-        nbtCompound.putInt("delversFearCountInSeconds", delversFearCountInSeconds);
-
-        return nbtCompound;
-    }
     public PlayerData() {}
 
-    public PlayerData(NbtCompound nbtCompound) {
-        if(nbtCompound.getString("faction").isPresent())
-            faction = Identifier.of(nbtCompound.getString("faction").get());
-        if(nbtCompound.getString("spawn").isPresent())
-            spawn = Identifier.of(nbtCompound.getString("spawn").get());
-        if(nbtCompound.getString("race").isPresent())
-            race = Identifier.of(nbtCompound.getString("race").get());
-        if(nbtCompound.getIntArray("posOrigin").isPresent()){
-            var intArray = nbtCompound.getIntArray("posOrigin").get();
-            posOrigin = new BlockPos(intArray[0], intArray[1], intArray[2]);
-        }
-        if(nbtCompound.getString("dimensionOrigin").isPresent())
-            dimensionOrigin = Identifier.of(nbtCompound.getString("dimensionOrigin").get());
-
-        if(nbtCompound.getInt("delversFearCountInSeconds").isPresent())
-            nbtCompound.putInt("delversFearCountInSeconds", delversFearCountInSeconds);
-        else
-            delversFearCountInSeconds = 0;
+    private static PlayerData decoded(Optional<Identifier> faction, Optional<Identifier> spawn, Optional<Identifier> race,
+                                      Optional<BlockPos> origin, Optional<BlockPos> legacyOrigin,
+                                      Optional<Identifier> dimensionOrigin, int delversFear) {
+        PlayerData data = new PlayerData();
+        data.faction = faction.orElse(null);
+        data.spawn = spawn.orElse(null);
+        data.race = race.orElse(null);
+        data.posOrigin = origin.or(() -> legacyOrigin).orElse(null);
+        data.dimensionOrigin = dimensionOrigin.orElse(null);
+        data.delversFearCountInSeconds = delversFear;
+        return data;
     }
+
+    public static PlayerData fromNbt(NbtCompound nbt) {
+        return CODEC.parse(NbtOps.INSTANCE, nbt)
+                .resultOrPartial(error -> MiddleEarth.LOGGER.logError("PlayerData: could not read a player record: " + error))
+                .orElseGet(PlayerData::new);
+    }
+
+    public NbtCompound toNbt() {
+        NbtElement encoded = CODEC.encodeStart(NbtOps.INSTANCE, this)
+                .resultOrPartial(error -> MiddleEarth.LOGGER.logError("PlayerData: could not write a player record: " + error))
+                .orElse(null);
+        return encoded instanceof NbtCompound compound ? compound : new NbtCompound();
+    }
+
     public boolean assignNewFactionInformation(Identifier factionId, Identifier spawnId){
+        boolean changed = !Objects.equals(this.faction, factionId) || !Objects.equals(this.spawn, spawnId);
         this.faction = factionId;
         this.spawn = spawnId;
-        return true;
+        return changed;
     }
 
     public boolean assignNewRace(Identifier raceId){
+        boolean changed = !Objects.equals(this.race, raceId);
         this.race = raceId;
-        return true;
+        return changed;
     }
 
     public boolean assignNewOrigin(Identifier dimensionOrigin, BlockPos newBlockPos){
+        boolean changed = !Objects.equals(this.dimensionOrigin, dimensionOrigin) || !Objects.equals(this.posOrigin, newBlockPos);
         this.dimensionOrigin = dimensionOrigin;
         this.posOrigin = newBlockPos;
-        return true;
+        return changed;
     }
     public Identifier getFaction(){
         return this.faction;
@@ -91,7 +111,16 @@ public class PlayerData {
     public void addToDelversFearCountInSeconds(){
          this.delversFearCountInSeconds += 1;
     }
-    public void resetDelversFearCount() {
+    /** Whether the counter was above zero. */
+    public boolean resetDelversFearCount() {
+        boolean changed = this.delversFearCountInSeconds != 0;
         this.delversFearCountInSeconds = 0;
+        return changed;
+    }
+
+    @Override
+    public String toString() {
+        return "PlayerData[faction=" + faction + ", spawn=" + spawn + ", race=" + race + ", origin=" + posOrigin
+                + " in " + dimensionOrigin + ", delversFear=" + delversFearCountInSeconds + "]";
     }
 }

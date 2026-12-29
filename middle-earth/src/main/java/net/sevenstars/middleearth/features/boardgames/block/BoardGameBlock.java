@@ -23,7 +23,6 @@ import net.minecraft.util.BlockRotation;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
@@ -85,18 +84,29 @@ public class BoardGameBlock extends BlockWithEntity {
 
     /** The near-left part, which holds the block entity. */
     public static BlockPos originPos(BlockState state, BlockPos pos) {
-        Direction facing = state.get(FACING);
-        int part = state.get(PART);
-        return pos.offset(right(facing), -(part % 2)).offset(far(facing), -(part / 2));
+        return originOf(state, pos, new BlockPos.Mutable()).toImmutable();
     }
 
-    /** Converts a world point into board pixels {u, v} for the board whose origin part is at {@code origin}. */
-    public static double[] boardPoint(BlockPos origin, Direction facing, Vec3d point) {
-        Vec3d d = point.subtract(origin.toCenterPos());
+    /** Writes the near-left part's position into {@code out} and returns it, for callers that look it up every frame. */
+    public static BlockPos.Mutable originOf(BlockState state, BlockPos pos, BlockPos.Mutable out) {
+        Direction facing = state.get(FACING);
+        int part = state.get(PART);
         Direction r = right(facing), f = far(facing);
-        double u = d.x * r.getOffsetX() + d.z * r.getOffsetZ() + 0.5;
-        double v = d.x * f.getOffsetX() + d.z * f.getOffsetZ() + 0.5;
-        return new double[]{u * 16, v * 16};
+        int across = part % 2, away = part / 2;
+        return out.set(pos.getX() - r.getOffsetX() * across - f.getOffsetX() * away, pos.getY(),
+            pos.getZ() - r.getOffsetZ() * across - f.getOffsetZ() * away);
+    }
+
+    /** Across-board position of a world point, in board pixels, for the board whose origin part is at {@code origin}. */
+    public static double boardU(BlockPos origin, Direction facing, double x, double z) {
+        Direction r = right(facing);
+        return ((x - origin.getX() - 0.5) * r.getOffsetX() + (z - origin.getZ() - 0.5) * r.getOffsetZ() + 0.5) * 16;
+    }
+
+    /** Away-from-seat-0 position of a world point, in board pixels, for the board whose origin part is at {@code origin}. */
+    public static double boardV(BlockPos origin, Direction facing, double x, double z) {
+        Direction f = far(facing);
+        return ((x - origin.getX() - 0.5) * f.getOffsetX() + (z - origin.getZ() - 0.5) * f.getOffsetZ() + 0.5) * 16;
     }
 
     private boolean validPart(int part) {

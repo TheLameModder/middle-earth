@@ -2,7 +2,6 @@ package net.sevenstars.middleearth.features.smithing.block.shapingAnvil;
 
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -17,6 +16,7 @@ import net.minecraft.util.math.BlockPos;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.features.smithing.item.SmithingHammerItem;
 import net.sevenstars.middleearth.item.ResourceItemsME;
+import net.sevenstars.middleearth.features.smithing.tongs.TongsWork;
 import net.sevenstars.middleearth.item.items.rings.RefineryTongsItem;
 import net.sevenstars.middleearth.wheel.ActionWheels;
 import net.sevenstars.middleearth.wheel.WheelTarget;
@@ -107,14 +107,7 @@ public final class AnvilClicks {
             if (piece.isEmpty()) {
                 if (on.getCount() > 1 && !RefineryTongsItem.isHot(on)) toInventory(world, player, anvil, on.getCount());
                 else if (!on.isEmpty()) takeIntoTongs(world, player, anvil, tongs);
-            } else if (on.isEmpty()) {
-                anvil.setStack(0, piece.copy());
-                tongs.remove(DataComponentTypes.CONTAINER);
-                done(world, player, tongs, pos);
-            } else if (anvil.addCold(piece.copy())) {
-                tongs.remove(DataComponentTypes.CONTAINER);
-                done(world, player, tongs, pos);
-            } else {
+            } else if (TongsWork.toAnvil(world, anvil, player, tongs) == TongsWork.Result.FULL) {
                 player.sendMessage(Text.translatable("message." + MiddleEarth.MOD_ID + ".anvil.full"), true);
             }
             return;
@@ -152,15 +145,7 @@ public final class AnvilClicks {
     }
 
     private static void takeIntoTongs(ServerWorld world, PlayerEntity player, ShapingAnvilBlockEntity anvil, ItemStack tongs) {
-        if (!mayGrip(player, tongs, anvil.getStack(0))) return;
-        RefineryTongsItem.hold(tongs, anvil.removeStack(0));
-        anvil.update();
-        done(world, player, tongs, anvil.getPos());
-    }
-
-    private static void done(ServerWorld world, PlayerEntity player, ItemStack tongs, BlockPos pos) {
-        RefineryTongsItem.wear(player, tongs);
-        world.playSound(null, pos, SoundEvents.BLOCK_CHAIN_PLACE, SoundCategory.BLOCKS, 0.6F, 1.3F);
+        if (TongsWork.fromAnvil(world, anvil, player, tongs) == TongsWork.Result.TOO_WEAK) RefineryTongsItem.tooWeak(player);
     }
 
     private static void placed(ServerWorld world, BlockPos pos, int count) {

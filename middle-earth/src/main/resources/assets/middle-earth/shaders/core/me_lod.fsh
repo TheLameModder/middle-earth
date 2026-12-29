@@ -1,13 +1,15 @@
 #version 330
 
 #moj_import <minecraft:fog.glsl>
+#moj_import <minecraft:me_water.glsl>
 
 layout(std140) uniform MeLod {
     mat4 ViewProj;
     vec4 Camera;
     vec4 Mask;     // w: reach
     vec4 Spare0;   // x: radius the far land never enters; yzw: drawn-chunk mask origin x, z and size
-    vec4 Spare1;   // x: where the real chunks start thinning out; beyond it the far land draws under them too
+    vec4 Spare1;   // x: where the real chunks start thinning out; beyond it the far land draws under them too;
+                   // y: crown detail, z: the Water setting, w: the outer reach of the stepped (block-column) rings
 };
 
 layout(std140) uniform MeFade {
@@ -22,6 +24,8 @@ in vec3 relPos;
 in float lodLevel;
 in float crown;
 in float meSun;
+in float lodWater;
+in float lodLit;
 
 uniform sampler2D MaskSampler;
 uniform sampler2D LeafSampler;
@@ -110,8 +114,16 @@ void main() {
     // height grows with distance (doubling, blended between the two nearest) so a riser stays a few pixels wide: far
     // land keeps a blocky read instead of thinning into hairline contours or melting into a smooth slope. The vertex
     // colour carries the slope's mean shade, which only takes over where even the tallest step is under a pixel
+    // The smooth ring just past the block columns starts at one-block steps, so the hand-over from real columns
+    // continues as the same stairs; across the ring after it they ease out into the plain grain. Both follow the
+    // Far detail table through Spare1.w, so they move with the stepped band
+    float steppedReach = Spare1.w;
+    float radius = (Spare0.x + 16.0) / 0.75;
+    float firstRing = max(64.0, steppedReach - radius + 64.0);
+    float stairEase = smoothstep(steppedReach, steppedReach + firstRing, dist);
+    float stairFade = 1.0 - smoothstep(steppedReach + firstRing, steppedReach + 3.0 * firstRing, dist);
     vec3 sn = n.y < 0.0 ? -n : n;
-    if (lodLevel > 3.5 && sn.y > 0.01) {
+    if (steppedReach > 0.0 && dist > steppedReach - 64.0 && stairFade > 0.0 && sn.y > 0.01) {
         float gx = -sn.x / sn.y, gz = -sn.z / sn.y;
         float tanS = length(sn.xz) / sn.y;
         float sideShade = mix(0.8, 0.6, sn.x * sn.x / max(1e-4, sn.x * sn.x + sn.z * sn.z));
@@ -121,7 +133,7 @@ void main() {
         // a riser spans sq / (1 + tanS) across the ground; keep it at least ~3 pixels
         float want = log2(max(1.0, 3.0 * foot * (1.0 + tanS)));
         // from distance alone, so neighbouring rings agree at their border
-        float lv = clamp(want, 1.0, 6.0);
+        float lv = clamp(want, stairEase, 6.0);
         float l0 = floor(lv), lt = lv - l0;
         float shade = 0.0;
         for (int k = 0; k < 2; k++) {
@@ -139,7 +151,7 @@ void main() {
         float riserPx = exp2(lv) / max(1e-3, foot * (1.0 + tanS));
         // contour steps only close in, where they don't read as horizontal stripes, and not on near-flat ground, where a
         // lone step would draw a long dark line across the plain
-        float stairs = smoothstep(0.6, 1.5, riserPx) * (1.0 - smoothstep(500.0, 1100.0, dist)) * smoothstep(0.04, 0.2, tanS);
+        float stairs = smoothstep(0.6, 1.5, riserPx) * stairFade * smoothstep(0.04, 0.2, tanS);
         color.rgb *= mix(1.0, shade / max(0.3, mean), stairs);
     }
     // High: a real tree's crown takes the leaves' own pattern at sixteen texels a block, its gaps shown as the shade
@@ -172,6 +184,18 @@ void main() {
     // seam, where the far land shows through the real world's dissolving edge and must match its shading
     float seamD = max(Spare1.x + 64.0, Spare0.x / 0.75 + 21.0);
     color.rgb *= mix(1.0, meSun, smoothstep(seamD, seamD + 512.0, dist));
+    // open water mirrors the horizon by the near water's Fresnel law, so the two meet without a seam
+    if (lodWater > 0.0 && Spare1.z > 0.5) {
+        float cosTheta = -relPos.y / max(dist, 1e-3);
+        color.rgb = mix(color.rgb, FogColor.rgb, me_water_fresnel(cosTheta) * ME_MIRROR_STILL * lodWater);
+        // and the sun's glitter path, as broad as the near water's turns at range
+        if (Spare1.z > 1.5 && MeWaterSun.w > 0.0) {
+            // shaded by the baked skyline, as the far land is, and by passing clouds once they cast shadows
+            float glint = min(me_water_ggx(vec3(0.0, 1.0, 0.0), -relPos / max(dist, 1e-3), MeWaterSun.xyz, ME_FAR_ROUGHNESS), ME_HIGHLIGHT_MAX)
+                    * MeWaterSun.w * lodLit * me_water_cloud_shade(relPos);
+            color.rgb = me_water_add_light(vec4(color.rgb, 1.0), glint * MeWaterSunColor.rgb * lodWater).rgb;
+        }
+    }
     // the shared aerial haze of fog.glsl, the same air the real chunks stand in; a sight line running high passes
     // through thinner air, so far peaks over a hazy plain stay clear (eased in past the seam so the two still meet)
     float meanY = 0.5 * (Camera.y + world.y);

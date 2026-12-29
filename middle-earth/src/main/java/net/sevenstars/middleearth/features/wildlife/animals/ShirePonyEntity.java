@@ -29,13 +29,10 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import net.minecraft.util.Identifier;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.features.npcs.NpcEntity;
-import net.sevenstars.middleearth.features.npcs.classes.NpcClass;
-import net.sevenstars.middleearth.registries.content.races.RaceRegistry;
+import net.sevenstars.middleearth.features.wildlife.MountRiders;
 import net.sevenstars.middleearth.resources.datas.common.RaceType;
-import net.sevenstars.middleearth.utils.PlayerUtil;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -64,9 +61,9 @@ public class ShirePonyEntity extends AbstractDonkeyEntity {
             .add(EntityAttributes.JUMP_STRENGTH, 0.46);
     }
 
-    /** Hobbits and Dwarves fit; creative players pass, as on the other race-bound mounts. */
+    /** Hobbits and Dwarves fit unless data/mount_riders says otherwise; creative players pass, as on the other race-bound mounts. */
     public static boolean fitsRider(PlayerEntity player) {
-        return PlayerUtil.isOfRace(player, RIDERS) || player.isCreative();
+        return MountRiders.fits(ShirePonies.SHIRE_PONY, RIDERS, player);
     }
 
     @Override
@@ -91,12 +88,9 @@ public class ShirePonyEntity extends AbstractDonkeyEntity {
         return BAY;
     }
 
-    /** Hobbit and Dwarf characters ride too; every other people is too big, whatever its class. */
+    /** Characters of the same peoples ride too; every other people is too big, whatever its class. */
     public static boolean fitsRider(NpcEntity npc) {
-        NpcClass npcClass = npc.getNpcClass();
-        if (npcClass == null) return false;
-        Identifier race = npcClass.getRace();
-        return RaceRegistry.HOBBIT.getValue().equals(race) || RaceRegistry.DWARF.getValue().equals(race);
+        return MountRiders.fits(ShirePonies.SHIRE_PONY, RIDERS, npc);
     }
 
     // the server alone decides who fits, so a refused rider never mounts on any client either.

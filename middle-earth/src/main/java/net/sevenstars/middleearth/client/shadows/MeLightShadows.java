@@ -19,9 +19,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
 import net.minecraft.block.FluidBlock;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.DynamicUniforms;
@@ -46,6 +44,7 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.chunk.ChunkStatus;
 import net.sevenstars.middleearth.block.special.beamlight.BeamLightBlock;
+import net.sevenstars.middleearth.light.LightShadowMath;
 import net.sevenstars.middleearth.client.render.SectionDraws;
 import net.sevenstars.middleearth.client.settings.MeOptions;
 import net.sevenstars.middleearth.client.settings.ShaderPacks;
@@ -76,7 +75,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class MeLightShadows {
     static final int MAX_LIGHTS = 12;
     static final int UBO_SIZE = 64 + 32 + MAX_LIGHTS * 48;
-    private static final float NEAR = 0.5f;
+    private static final float NEAR = LightShadowMath.NEAR;
     private static final int MIN_PLACED_LEVEL = 6, MIN_CARRIED_LEVEL = 4;
     private static final long FADE_NS = 250_000_000L;
     private static final long PLACED_WAIT_NS = 250_000_000L;
@@ -90,15 +89,6 @@ public final class MeLightShadows {
     private static final RenderPipeline CASTER_SOLID_COMPACT = MeShadowMaps.caster("me_light_caster_solid_compact", false, true);
     private static final RenderPipeline CASTER_CUTOUT_COMPACT = MeShadowMaps.caster("me_light_caster_cutout_compact", true, true);
     private static final RenderPipeline ENTITY = MeShadowMaps.entityPipeline("me_light_caster_entity");
-
-    // per face: forward, right, up. me_shadow_contact.fsh keeps the same table
-    private static final float[][] FACES = {
-            {1, 0, 0, 0, 0, -1, 0, 1, 0},
-            {-1, 0, 0, 0, 0, 1, 0, 1, 0},
-            {0, 1, 0, 1, 0, 0, 0, 0, -1},
-            {0, -1, 0, 1, 0, 0, 0, 0, 1},
-            {0, 0, 1, 1, 0, 0, 0, 1, 0},
-            {0, 0, -1, -1, 0, 0, 0, 1, 0}};
 
     private static final class Light {
         final boolean own, carried;
@@ -118,9 +108,7 @@ public final class MeLightShadows {
         }
 
         float strength(long now) {
-            if (fadeStart < 0) return 0;
-            float in = Math.min(1, (now - fadeStart) / (float) FADE_NS);
-            return leaving ? Math.max(0, Math.min(in, 1 - (now - leaveStart) / (float) FADE_NS)) : in;
+            return LightShadowMath.strength(fadeStart, leaving, leaveStart, now, FADE_NS);
         }
     }
 
@@ -253,8 +241,7 @@ public final class MeLightShadows {
         }
     }
 
-    // the section's blocks hashed, the carried lights' invisible light blocks counted as air: a door, a crop or
-    // snow changes it, a rebuild for light alone doesn't
+    // the section's blocks hashed, 0 when it isn't loaded
     private static int blocksHash(ClientWorld world, long pos) {
         int sx = ChunkSectionPos.unpackX(pos), sy = ChunkSectionPos.unpackY(pos), sz = ChunkSectionPos.unpackZ(pos);
         Chunk chunk = world.getChunkManager().getChunk(sx, sz, ChunkStatus.FULL, false);
@@ -262,18 +249,7 @@ public final class MeLightShadows {
         ChunkSection[] sections = chunk.getSectionArray();
         int index = world.sectionCoordToIndex(sy);
         if (index < 0 || index >= sections.length || sections[index] == null || sections[index].isEmpty()) return 0;
-        ChunkSection section = sections[index];
-        int air = Block.getRawIdFromState(Blocks.AIR.getDefaultState());
-        int h = 1;
-        for (int y = 0; y < 16; y++) {
-            for (int z = 0; z < 16; z++) {
-                for (int x = 0; x < 16; x++) {
-                    BlockState state = section.getBlockState(x, y, z);
-                    h = h * 31 + (state.getBlock() instanceof BeamLightBlock ? air : Block.getRawIdFromState(state));
-                }
-            }
-        }
-        return h;
+        return LightShadowMath.blocksHash(sections[index]);
     }
 
     private static boolean near(Light l, double sx, double sy, double sz) {
@@ -440,7 +416,7 @@ public final class MeLightShadows {
             if (!l.seen) continue;
             double dx = l.x - cam.x, dy = l.y - cam.y, dz = l.z - cam.z;
             // a light whose faces are drawn holds its place until clearly outranked, so close rivals don't trade off
-            l.score = l.own ? 1000 : l.level - 0.3f * (float) Math.sqrt(dx * dx + dy * dy + dz * dz) + (l.drawn && l.tile >= 0 ? 2 : 0) - (l.plain ? 4 : 0);
+            l.score = LightShadowMath.score(l.level, Math.sqrt(dx * dx + dy * dy + dz * dz), l.own, l.drawn && l.tile >= 0, l.plain);
             live.add(l);
         }
         live.sort((a, b) -> Float.compare(b.score, a.score));
@@ -455,7 +431,7 @@ public final class MeLightShadows {
             if (l.leaving) {
                 float s = l.strength(now);
                 l.leaving = false;
-                l.fadeStart = now - (long) (s * FADE_NS);
+                l.fadeStart = LightShadowMath.resumedFadeStart(s, now, FADE_NS);
             }
             boolean mapped = tiles > 0 && mappedCount < tiles && !l.plain && (!l.carried || l.own || othersMapped);
             l.wantsMap = mapped;
@@ -551,19 +527,19 @@ public final class MeLightShadows {
     }
 
     private static int atlasWidth() {
-        return faceSize * 6;
+        return LightShadowMath.atlasWidth(faceSize);
     }
 
     private static int atlasHeight() {
-        return faceSize * 2 * ((tiles + 1) / 2);
+        return LightShadowMath.atlasHeight(faceSize, tiles);
     }
 
     private static int tileX(int tile) {
-        return (tile % 2) * 3 * faceSize;
+        return LightShadowMath.tileX(tile, faceSize);
     }
 
     private static int tileY(int tile) {
-        return (tile / 2) * 2 * faceSize;
+        return LightShadowMath.tileY(tile, faceSize);
     }
 
     private static void drawLight(MinecraftClient client, BuiltChunkStorage storage, Light l, long now) {
@@ -617,7 +593,7 @@ public final class MeLightShadows {
         ByteBuffer ubo = CASTER_BYTES.clear();
         for (int f = 0; f < 6; f++) {
             Std140Builder.intoBuffer(ubo.slice(f * CASTER_STRIDE, 80).order(ByteOrder.nativeOrder()))
-                    .putMat4f(faceMatrix(f, ox, oy, w, h, lx, ly, lz, l.far)).putIVec4(ax, ay, az, 0);
+                    .putMat4f(LightShadowMath.faceMatrix(f, ox, oy, w, h, faceSize, lx, ly, lz, l.far)).putIVec4(ax, ay, az, 0);
         }
         ubo.position(0);
         encoder.writeToBuffer(casterUbo.slice(), ubo);
@@ -628,7 +604,7 @@ public final class MeLightShadows {
         for (int f = 0; f < 6; f++) {
             List<List<RenderPass.RenderObject<GpuBufferSlice[]>>> lists = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
             for (int i = 0; i < draws.size(); i++) {
-                if (!inFace(f, boxes.get(i), l.far)) continue;
+                if (!LightShadowMath.inFace(f, boxes.get(i), l.far)) continue;
                 int[] d = draws.get(i);
                 Buffers b = buffers.get(i);
                 int slot = d[0];
@@ -673,33 +649,6 @@ public final class MeLightShadows {
         return out;
     }
 
-    // whether a section (its low corner relative to the light) can reach into a face's 90-degree view
-    private static boolean inFace(int f, float[] lo, float far) {
-        float[] b = FACES[f];
-        int axis = b[0] != 0 ? 0 : b[1] != 0 ? 1 : 2;
-        float sign = b[axis];
-        float a0 = lo[axis] * sign, a1 = (lo[axis] + 16) * sign;
-        float ahead = Math.max(a0, a1);
-        if (ahead <= NEAR || Math.min(a0, a1) >= far) return false;
-        for (int k = 0; k < 3; k++) {
-            if (k == axis) continue;
-            if (lo[k] > ahead || lo[k] + 16 < -ahead) return false;
-        }
-        return true;
-    }
-
-    /** Clip matrix for one face, squeezed into its square of the target image; positions come relative to the anchor block. */
-    private static Matrix4f faceMatrix(int f, int ox, int oy, int w, int h, float lx, float ly, float lz, float far) {
-        float[] b = FACES[f];
-        int px = ox + (f % 3) * faceSize, py = oy + (f / 3) * faceSize;
-        float sx = faceSize / (float) w, sy = faceSize / (float) h;
-        Matrix4f tile = new Matrix4f().m00(sx).m11(sy).m30((px + faceSize * 0.5f) / w * 2 - 1).m31((py + faceSize * 0.5f) / h * 2 - 1);
-        Matrix4f proj = new Matrix4f().setPerspective((float) (Math.PI / 2), 1, NEAR, far);
-        // rows: right, up, back
-        Matrix4f view = new Matrix4f(b[3], b[6], -b[0], 0, b[4], b[7], -b[1], 0, b[5], b[8], -b[2], 0, 0, 0, 0, 1);
-        return tile.mul(proj).mul(view).translate(-lx, -ly, -lz);
-    }
-
     // your own light's faces into the atlas, with the creatures near it as rounded proxies
     private static void ownProxies(ClientWorld world) {
         double[] ents = new double[MAX_PROXIES * 5];
@@ -738,7 +687,7 @@ public final class MeLightShadows {
         ByteBuffer ubo = ENTITY_BYTES.clear();
         for (int f = 0; f < 6; f++) {
             int base = f * ENTITY_STRIDE;
-            Std140Builder.intoBuffer(ubo.slice(base, 64).order(ByteOrder.nativeOrder())).putMat4f(faceMatrix(f, ox, oy, atlasWidth(), atlasHeight(), lx, ly, lz, OWN.far));
+            Std140Builder.intoBuffer(ubo.slice(base, 64).order(ByteOrder.nativeOrder())).putMat4f(LightShadowMath.faceMatrix(f, ox, oy, atlasWidth(), atlasHeight(), faceSize, lx, ly, lz, OWN.far));
             for (int i = 0; i < n; i++) {
                 int o = base + 64 + i * 32, s = i * 5;
                 float ew = (float) ents[s + 3], eh = (float) ents[s + 4];

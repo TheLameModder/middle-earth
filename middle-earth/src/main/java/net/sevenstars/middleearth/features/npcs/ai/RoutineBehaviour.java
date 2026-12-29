@@ -31,4 +31,10 @@ final class RoutineBehaviour extends Behaviour {
     void tick(NpcEntity npc) {
         npc.getDayRoutine().tick();
     }
+
+    // The routine keeps its own think times in world time, the same at every band
+    @Override
+    boolean runsEveryTick() {
+        return true;
+    }
 }

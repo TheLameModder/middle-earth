@@ -4,6 +4,8 @@ import com.sun.management.HotSpotDiagnosticMXBean;
 import com.sun.management.VMOption;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.MinecraftServer;
 import net.sevenstars.middleearth.MiddleEarth;
@@ -24,7 +26,9 @@ import java.util.concurrent.TimeUnit;
  * <p>
  * Once a second it decides whether the game is calm or under load. Load is any of: frames missing, world generation
  * running or queued, server ticks running late, pressure in the core budget, memory reported tight, or the live heap
- * growing fast. Ten seconds without any of them is calm.
+ * growing fast. Ten seconds without any of them is calm. Calm also needs nobody playing ({@link PlayIdle}), so the
+ * background collection and the heap hand-back never land mid-play: a client must be idle, a dedicated server empty.
+ * When play resumes, calm ends at once, without waiting for the next step.
  * <ul>
  * <li>With G1 (the default collector), calm lowers the spare heap kept after a collection (MaxHeapFreeRatio and
  * MinHeapFreeRatio) and turns on G1's periodic background collection, so unused heap is returned within a minute.
@@ -46,6 +50,13 @@ public final class MemoryGovernor {
     private static final long MIN_MARGIN = 512 * MB;
     private static final int CALM_AFTER_SECONDS = 10;
     private static final long PERIODIC_GC_MS = 15_000;
+    private static final long FRAME_REPORT_FRESH_NS = 3_000_000_000L;
+    private static final int LIVE_WINDOW_SECONDS = 5;
+    // a jump in the live heap counts as load when it grows by this much, or by a tenth, whichever is larger
+    private static final long LIVE_JUMP = 256 * MB;
+    private static final int LIVE_JUMP_FRACTION = 10;
+    // ZGC's soft target is only moved when it changes by more than this
+    private static final long SOFT_MAX_STEP = 64 * MB;
     private static final double LATE_TICK_MS = 45.0;
     private static final boolean CLIENT = FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT;
 
@@ -61,7 +72,13 @@ public final class MemoryGovernor {
     private static volatile boolean supported;
     private static volatile boolean frameMiss;
     private static volatile long frameReportAt;
+    private static volatile long activePlayAt;
+    private static volatile boolean calmNow;
+    // players on this process's server, taken on the server thread every ten ticks; 0 with no server
+    private static volatile int playersOnline;
     private static volatile MinecraftServer server;
+    // the server's average tick time, taken on the server thread every ten ticks; -1 with no server
+    private static volatile double tickMs = -1;
     private static String launcherMin, launcherMax, launcherPeriodic, launcherSoftMax;
     private static long ceiling;
     private static boolean changed, lastAdaptive;
@@ -85,7 +102,12 @@ public final class MemoryGovernor {
 
         /** One second's reading; true while calm. */
         public boolean step(boolean load) {
-            if (load) {
+            return step(load, false);
+        }
+
+        /** As step(load), where active play also keeps the game out of calm. */
+        public boolean step(boolean load, boolean activePlay) {
+            if (load || activePlay) {
                 quietSeconds = 0;
                 calm = false;
             } else if (++quietSeconds >= CALM_AFTER_SECONDS) {
@@ -135,7 +157,21 @@ public final class MemoryGovernor {
     public static void register() {
         if (!CLIENT) adaptive = !"fixed".equalsIgnoreCase(PerfSettings.get("memory", "adaptive"));
         ServerLifecycleEvents.SERVER_STARTED.register(s -> server = s);
-        ServerLifecycleEvents.SERVER_STOPPED.register(s -> server = null);
+        ServerLifecycleEvents.SERVER_STOPPED.register(s -> {
+            server = null;
+            tickMs = -1;
+            playersOnline = 0;
+        });
+        ServerTickEvents.END_SERVER_TICK.register(s -> {
+            if (s.getTicks() % 10 != 0) return;
+            tickMs = s.getAverageNanosPerTick() / 1_000_000.0;
+            playersOnline = s.getCurrentPlayerCount();
+        });
+        // a join ends calm at once: the newcomer's first seconds of chunk loading are where a pause hurts most
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> {
+            playersOnline = Math.max(1, s.getCurrentPlayerCount());
+            if (calmNow && supported) safely(MemoryGovernor::endCalm);
+        });
         try {
             bean = ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class);
             for (GarbageCollectorMXBean gc : ManagementFactory.getGarbageCollectorMXBeans()) {
@@ -153,6 +189,7 @@ public final class MemoryGovernor {
                 supported = launcherSoftMax != null;
             }
         } catch (RuntimeException | LinkageError e) {
+            MiddleEarth.LOGGER.logError("Adaptive memory is off: this JVM does not offer its memory settings (" + e + ")");
             supported = false;
         }
         if (!supported) {
@@ -164,13 +201,32 @@ public final class MemoryGovernor {
             t.setDaemon(true);
             return t;
         });
-        ticker.scheduleAtFixedRate(MemoryGovernor::stepSafely, 1, 1, TimeUnit.SECONDS);
+        ticker.scheduleAtFixedRate(() -> safely(MemoryGovernor::step), 1, 1, TimeUnit.SECONDS);
     }
 
     /** From the frame governor once a second while playing: whether frames are missing the target. */
     public static void reportFrame(boolean miss) {
         frameMiss = miss;
         frameReportAt = System.nanoTime();
+    }
+
+    /** From the client's frame loop on every frame while someone is playing (see {@link PlayIdle}). */
+    public static void reportActivePlay(long now) {
+        activePlayAt = now;
+    }
+
+    /**
+     * From the client's frame loop on the frame play resumes: ends calm straight away, so the background collection is
+     * off before the next step. Takes the governor's lock only while calm is on.
+     */
+    public static void resumePlay(long now) {
+        activePlayAt = now;
+        if (calmNow && supported) safely(MemoryGovernor::endCalm);
+    }
+
+    /** Players on this process's own server, as last seen on its tick; 0 with no server. */
+    public static int playersOnline() {
+        return playersOnline;
     }
 
     /** True when the launcher set the starting heap (-Xms) to the ceiling, which keeps the heap from ever shrinking. */
@@ -196,9 +252,9 @@ public final class MemoryGovernor {
         return o.isWriteable() ? o.getValue() : null;
     }
 
-    private static void stepSafely() {
+    private static void safely(Runnable action) {
         try {
-            step();
+            action.run();
         } catch (RuntimeException e) {
             // a flag the JVM refused after all: put back what was changed and stop for this session
             MiddleEarth.LOGGER.logError("Adaptive memory stopped: the JVM refused a setting (" + e + ")");
@@ -219,6 +275,7 @@ public final class MemoryGovernor {
         if (on != lastAdaptive) {
             lastAdaptive = on;
             POLICY.reset();
+            calmNow = false;
             if (!on) restore();
         }
         if (!on) {
@@ -226,36 +283,51 @@ public final class MemoryGovernor {
             return;
         }
         boolean wasCalm = POLICY.calm();
-        boolean calm = POLICY.step(grew || underLoad());
+        boolean calm = POLICY.step(grew || underLoad(), activePlay());
         if (calm) squeeze(Math.max(liveNow, livePrevious));
         else if (wasCalm) restore();
+        calmNow = calm;
         state = calm ? "calm" : "under load";
         if (calm != wasCalm) record(calm);
+    }
+
+    private static synchronized void endCalm() {
+        if (!POLICY.calm()) return;
+        POLICY.reset();
+        restore();
+        calmNow = false;
+        state = "under load";
+        record(false);
     }
 
     // the lowest heap use over a 5-second window approximates what survives a collection; true when it jumped
     private static boolean sampleLive() {
         long used = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed();
         windowLow = Math.min(windowLow, used);
-        if (++windowSeconds < 5) return false;
+        if (++windowSeconds < LIVE_WINDOW_SECONDS) return false;
         livePrevious = liveNow;
         liveNow = windowLow;
         windowLow = Long.MAX_VALUE;
         windowSeconds = 0;
-        return livePrevious > 0 && liveNow > livePrevious + Math.max(256 * MB, livePrevious / 10);
+        return livePrevious > 0 && liveNow > livePrevious + Math.max(LIVE_JUMP, livePrevious / LIVE_JUMP_FRACTION);
+    }
+
+    private static boolean activePlay() {
+        if (!CLIENT) return PlayIdle.dedicatedPlaying(playersOnline);
+        return System.nanoTime() - activePlayAt < FRAME_REPORT_FRESH_NS;
     }
 
     private static boolean underLoad() {
-        if (CLIENT && frameMiss && System.nanoTime() - frameReportAt < 3_000_000_000L) return true;
+        if (CLIENT && frameMiss && System.nanoTime() - frameReportAt < FRAME_REPORT_FRESH_NS) return true;
         MinecraftServer s = server;
         // a paused singleplayer world stops ticking, so tick times, the generation queue and the core budget's tick
-        // pressure keep their last values: none of them means load
+        // pressure keep their last values: none of them means load (one flag read, at worst a second out of date)
         if (s != null && s.isPaused()) return false;
         if (CoreBudget.pressure() > 0 || GenTraffic.memoryTight()) return true;
         if (s == null) return false;
         int[] gen = GenTraffic.totals();
         if (gen[0] + gen[1] > 0) return true;
-        return s.getAverageNanosPerTick() / 1_000_000.0 > LATE_TICK_MS;
+        return tickMs > LATE_TICK_MS;
     }
 
     private static void squeeze(long live) {
@@ -271,7 +343,7 @@ public final class MemoryGovernor {
             }
         } else {
             long target = Policy.floor(live, ceiling) / MB * MB;
-            if (appliedSoftMax < 0 || Math.abs(target - appliedSoftMax) > 64 * MB) {
+            if (appliedSoftMax < 0 || Math.abs(target - appliedSoftMax) > SOFT_MAX_STEP) {
                 bean.setVMOption("SoftMaxHeapSize", Long.toString(target));
                 appliedSoftMax = target;
             }

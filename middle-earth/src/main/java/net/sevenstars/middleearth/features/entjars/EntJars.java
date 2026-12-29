@@ -11,7 +11,6 @@ import net.minecraft.item.Item;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.world.gen.structure.StructureType;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.block.registration.BlockEntityRegistryME;
 import net.sevenstars.middleearth.common.feature.Feature;
@@ -23,7 +22,7 @@ import java.util.Map;
 
 /**
  * The Ent-houses of Fangorn and their jars: the Ent-jar block, the two Ent-draughts it brews (data brews), their
- * Ent-grown and Refreshed effects, and the code-built Ent-house structure, Wellinghall included.
+ * Ent-grown and Refreshed effects. The Ent-houses and Wellinghall are jigsaw structures in data (ent_house pools).
  */
 public class EntJars implements Feature {
     public static final Block ENT_JAR = BlockRegistrar.register("ent_jar", EntJarBlock::new,
@@ -37,8 +36,6 @@ public class EntJars implements Feature {
         MiddleEarth.id("ent_grown"), new EntGrownEffect());
     public static final RegistryEntry<StatusEffect> REFRESHED = Registry.registerReference(Registries.STATUS_EFFECT,
         MiddleEarth.id("refreshed"), new StatusEffect(StatusEffectCategory.BENEFICIAL, 0xB8D97A) { });
-
-    public static final StructureType<EntHouseStructure> ENT_HOUSE = () -> EntHouseStructure.CODEC;
 
     private static final Map<String, String> NAMES = Map.of(
         "block.middle-earth.ent_jar", "Ent-jar",
@@ -58,7 +55,5 @@ public class EntJars implements Feature {
     @Override
     public void register() {
         NAMES.forEach(TranslationEntries.manualEntries::put);
-        Registry.register(Registries.STRUCTURE_TYPE, MiddleEarth.id("ent_house"), ENT_HOUSE);
-        EntHousePiece.register();
     }
 }

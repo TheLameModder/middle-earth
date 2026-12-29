@@ -21,6 +21,10 @@ import java.util.Map;
  */
 public class Dishes implements Feature {
     private static final ItemRegistrar FOOD = ItemRegistrar.forGroup(ItemGroupsME.FOOD_CONTENTS);
+    private static final float QUICK_EAT_SECONDS = 0.8F;
+    // the component's saturation is nutrition x modifier x 2, as vanilla works it out
+    private static final float SATURATION_PER_MODIFIER = 2.0F;
+    private static final float BAKED_COMPOST_CHANCE = 0.85F;
 
     public static final Item SECOND_BREAKFAST = dish("second_breakfast", 12, 1.0F);
     public static final Item BOILED_TATERS = bowl("boiled_taters", 6, 0.6F);
@@ -34,11 +38,13 @@ public class Dishes implements Feature {
     public static final Item FARMER_MAGGOTS_MUSHROOM_PIE = dish("farmer_maggots_mushroom_pie", 8, 0.7F);
     // journey bread: stacks full and is eaten quickly
     public static final Item OATCAKES = FOOD.register("oatcakes", Item::new, new Item.Settings()
-        .food(food(3, 0.6F), ConsumableComponents.food().consumeSeconds(0.8F).build()));
+        .food(food(3, 0.6F), ConsumableComponents.food().consumeSeconds(QUICK_EAT_SECONDS).build()));
     public static final Item ELVEN_FRUIT_AND_NUT_BREAD = dish("elven_fruit_and_nut_bread", 8, 0.9F);
     public static final Item DATE_CAKES = dish("date_cakes", 5, 0.6F);
     public static final Item SPICED_LAMB = bowl("spiced_lamb", 10, 0.9F);
     public static final Item MILLET_PORRIDGE = bowl("millet_porridge", 6, 0.7F);
+    // the hunter's dish: roast venison with a sharp jelly of rowan berries
+    public static final Item VENISON_WITH_ROWAN_JELLY = dish("venison_with_rowan_jelly", 10, 0.9F);
 
     private static final List<Item> PLATED_MODELS = List.of(MINCE_PIE, PORK_PIE, FARMER_MAGGOTS_MUSHROOM_PIE, ELVEN_FRUIT_AND_NUT_BREAD);
 
@@ -46,15 +52,17 @@ public class Dishes implements Feature {
         "item.middle-earth.fish_and_chips", "Fish and Chips",
         "item.middle-earth.cold_chicken_and_pickles", "Cold Chicken and Pickles",
         "item.middle-earth.farmer_maggots_mushroom_pie", "Farmer Maggot's Mushroom Pie",
-        "item.middle-earth.elven_fruit_and_nut_bread", "Elven Fruit-and-nut Bread");
+        "item.middle-earth.elven_fruit_and_nut_bread", "Elven Fruit-and-nut Bread",
+        "item.middle-earth.venison_with_rowan_jelly", "Venison with Rowan Jelly");
 
     @Override
     public void register() {
-        TranslationEntries.itemEntries.removeAll(List.of(FISH_AND_CHIPS, COLD_CHICKEN_AND_PICKLES, FARMER_MAGGOTS_MUSHROOM_PIE, ELVEN_FRUIT_AND_NUT_BREAD));
+        TranslationEntries.itemEntries.removeAll(List.of(FISH_AND_CHIPS, COLD_CHICKEN_AND_PICKLES, FARMER_MAGGOTS_MUSHROOM_PIE, ELVEN_FRUIT_AND_NUT_BREAD,
+            VENISON_WITH_ROWAN_JELLY));
         NAMES.forEach(TranslationEntries.manualEntries::put);
         for (Item item : PLATED_MODELS) PlateFoodModels.addModel(Registries.ITEM.getId(item).getPath());
         for (Item item : new Item[]{BUTTERED_SCONES, MINCE_PIE, BREE_BLACKBERRY_TART, OATCAKES, DATE_CAKES, ELVEN_FRUIT_AND_NUT_BREAD})
-            CompostingChanceRegistry.INSTANCE.add(item, 0.85F);
+            CompostingChanceRegistry.INSTANCE.add(item, BAKED_COMPOST_CHANCE);
     }
 
     private static Item dish(String name, int nutrition, float modifier) {
@@ -66,8 +74,7 @@ public class Dishes implements Feature {
         return FOOD.register(name, Item::new, new Item.Settings().maxCount(1).food(food(nutrition, modifier)).useRemainder(Items.BOWL));
     }
 
-    // the plan gives the saturation modifier; the component takes the saturation itself
-    private static FoodComponent food(int nutrition, float modifier) {
-        return new FoodComponent(nutrition, nutrition * modifier * 2.0F, false);
+    static FoodComponent food(int nutrition, float modifier) {
+        return new FoodComponent(nutrition, nutrition * modifier * SATURATION_PER_MODIFIER, false);
     }
 }

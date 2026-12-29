@@ -19,15 +19,23 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The drinks themselves live in brew data; this adds what data can't: the Warmed effect elderberry syrup gives, and the
- * house brews NPCs pour under their own names.
+ * The drinks themselves live in brew data; this adds what data can't: the Warmed effect elderberry syrup gives, Hearty
+ * (a small cut to damage taken, from juniper mead), and the house brews NPCs pour under their own names.
  */
 public class Drinks implements Feature {
     public static final RegistryKey<Registry<NamedBrew>> NAMED_BREW = RegistryKey.ofRegistry(MiddleEarth.id("named_brew"));
     public static final RegistryEntry<StatusEffect> WARMED = Registry.registerReference(Registries.STATUS_EFFECT, MiddleEarth.id("warmed"), new WarmedEffect());
+    public static final RegistryEntry<StatusEffect> HEARTY = Registry.registerReference(Registries.STATUS_EFFECT, MiddleEarth.id("hearty"), new HeartyEffect());
 
     private static final Map<String, String> NAMES = Map.ofEntries(
         Map.entry("effect.middle-earth.warmed", "Warmed"),
+        Map.entry("effect.middle-earth.hearty", "Hearty"),
+        Map.entry("brew.middle-earth.rowan_wine", "Rowan Wine"),
+        Map.entry("brew.middle-earth.rowan_wine.base", "Rowan Must"),
+        Map.entry("brew.middle-earth.juniper_mead", "Juniper Mead"),
+        Map.entry("brew.middle-earth.juniper_mead.base", "Juniper Mead Must"),
+        Map.entry("brew.middle-earth.myrtle_wine", "Myrtle Wine"),
+        Map.entry("brew.middle-earth.myrtle_wine.base", "Myrtle Wine"),
         Map.entry("brew.middle-earth.porter", "Porter"),
         Map.entry("brew.middle-earth.porter.base", "Porter Wort"),
         Map.entry("brew.middle-earth.millet_beer", "Millet Beer"),
@@ -46,6 +54,28 @@ public class Drinks implements Feature {
         Map.entry("brew.middle-earth.mint_tea.base", "Mint Tea"),
         Map.entry("brew.middle-earth.nettle_tea", "Nettle Tea"),
         Map.entry("brew.middle-earth.nettle_tea.base", "Nettle Tea"),
+        Map.entry("brew.middle-earth.malt_whisky", "Malt Whisky"),
+        Map.entry("brew.middle-earth.malt_whisky.base", "Malt Wash"),
+        Map.entry("brew.middle-earth.cane_rum", "Cane Rum"),
+        Map.entry("brew.middle-earth.cane_rum.base", "Cane Wash"),
+        Map.entry("brew.middle-earth.grape_brandy", "Grape Brandy"),
+        Map.entry("brew.middle-earth.grape_brandy.base", "Grape Brandy Wash"),
+        Map.entry("brew.middle-earth.apple_brandy", "Apple Brandy"),
+        Map.entry("brew.middle-earth.apple_brandy.base", "Apple Brandy Wash"),
+        Map.entry("brew.middle-earth.pear_brandy", "Pear Brandy"),
+        Map.entry("brew.middle-earth.pear_brandy.base", "Pear Brandy Wash"),
+        Map.entry("brew.middle-earth.plum_brandy", "Plum Brandy"),
+        Map.entry("brew.middle-earth.plum_brandy.base", "Plum Brandy Wash"),
+        Map.entry("brew.middle-earth.cherry_brandy", "Cherry Brandy"),
+        Map.entry("brew.middle-earth.cherry_brandy.base", "Cherry Brandy Wash"),
+        Map.entry("brew.middle-earth.potato_spirit", "Potato Spirit"),
+        Map.entry("brew.middle-earth.potato_spirit.base", "Potato Wash"),
+        Map.entry("brew.middle-earth.millet_spirit", "Millet Spirit"),
+        Map.entry("brew.middle-earth.millet_spirit.base", "Millet Wash"),
+        Map.entry("brew.middle-earth.caraway_spirit", "Caraway Spirit"),
+        Map.entry("brew.middle-earth.caraway_spirit.base", "Caraway Wash"),
+        Map.entry("brew.middle-earth.date_spirit", "Date Spirit"),
+        Map.entry("brew.middle-earth.date_spirit.base", "Date Spirit Wash"),
         Map.entry("rei.middle-earth.category.named_brews", "House Brews"),
         Map.entry("rei.middle-earth.named_brew", "\"%s\", poured by %s"));
 

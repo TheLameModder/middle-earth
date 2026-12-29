@@ -71,32 +71,43 @@ public enum BoardKind {
         return gy * n + gx;
     }
 
-    /** Centre of a cell as {u, v} in board pixels. */
-    public double[] centre(int cell) {
+    /** Across-board position of a cell's centre, in board pixels. */
+    public double centreU(int cell) {
+        if (this == SOWING) {
+            int col = cell < 6 ? cell : 5 - (cell - 6);
+            return SOW_LEFT + col * STEP + STEP / 2;
+        }
+        int gx = this == MERELS ? MerelsGame.GRID[cell][0] : cell % gridSize();
+        return margin() + gx * STEP + STEP / 2;
+    }
+
+    /** Away-from-seat-0 position of a cell's centre, in board pixels. */
+    public double centreV(int cell) {
         if (this == SOWING) {
             int row = cell < 6 ? 0 : 1;
-            int col = cell < 6 ? cell : 5 - (cell - 6);
-            return new double[]{SOW_LEFT + col * STEP + STEP / 2, SOW_NEAR + row * SOW_ROW + SOW_ROW / 2};
+            return SOW_NEAR + row * SOW_ROW + SOW_ROW / 2;
         }
-        int gx, gy;
-        if (this == MERELS) {
-            gx = MerelsGame.GRID[cell][0];
-            gy = MerelsGame.GRID[cell][1];
-        } else {
-            gx = cell % gridSize();
-            gy = cell / gridSize();
-        }
-        double m = margin();
-        return new double[]{m + gx * STEP + STEP / 2, depth * 16 - (m + gy * STEP + STEP / 2)};
+        int gy = this == MERELS ? MerelsGame.GRID[cell][1] : cell / gridSize();
+        return depth * 16 - (margin() + gy * STEP + STEP / 2);
     }
 
-    /** Width and depth of the highlight drawn over a cell, in pixels. */
-    public double[] cellBox() {
-        return this == SOWING ? new double[]{STEP, SOW_ROW} : new double[]{STEP, STEP};
+    /** Width of the highlight drawn over a cell, in pixels. */
+    public double cellWidth() {
+        return STEP;
     }
 
-    /** Centre of a seat's store on the sowing slab: seat 0 keeps it on the right, seat 1 (facing the other way) too. */
-    public static double[] storeCentre(int seat) {
-        return seat == 0 ? new double[]{30, 8} : new double[]{2, 8};
+    /** Depth of the highlight drawn over a cell, in pixels. */
+    public double cellDepth() {
+        return this == SOWING ? SOW_ROW : STEP;
+    }
+
+    /** Across-board centre of a seat's store on the sowing slab: seat 0 keeps it on the right, seat 1 (facing the other way) too. */
+    public static double storeU(int seat) {
+        return seat == 0 ? 30 : 2;
+    }
+
+    /** Away-from-seat-0 centre of either store on the sowing slab. */
+    public static double storeV(int seat) {
+        return 8;
     }
 }

@@ -19,8 +19,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One herb on a crockpot dish or a spit roast: +1 nutrition and saturation fresh, +2 dried, and eating it clears the
- * herb's bad effect. The herb is kept on the food for its tooltip, and a seasoned food takes no second herb.
+ * One seasoning on a crockpot dish or a spit roast: a herb gives +1 nutrition and saturation fresh, +2 dried, and
+ * eating it clears the herb's bad effect; a truffle or truffle oil gives +3 and clears nothing. The seasoning is kept
+ * on the food for its tooltip, and a seasoned food takes no second seasoning.
  */
 public final class Seasoning {
     public static final ComponentType<Item> SEASONED = Registry.register(Registries.DATA_COMPONENT_TYPE, MiddleEarth.id("seasoned"),
@@ -29,31 +30,40 @@ public final class Seasoning {
     private Seasoning() {
     }
 
-    public static boolean isHerb(ItemStack stack) {
-        return stack.isIn(HerbItems.HERBS);
+    public static final int FRESH_BONUS = 1, DRIED_BONUS = 2, TRUFFLE_BONUS = 3;
+
+    public static boolean isSeasoning(ItemStack stack) {
+        return stack.isIn(HerbItems.SEASONINGS);
     }
 
-    /** True when {@code food} could take {@code herb}: a food, not a drink, not yet seasoned. */
-    public static boolean takes(ItemStack food, Item herb) {
-        return Herb.of(herb) != null && food.contains(DataComponentTypes.FOOD) && !food.contains(SEASONED)
+    /** What {@code seasoning} adds to a dish's nutrition and saturation; 0 when it seasons nothing. */
+    public static int bonus(Item seasoning) {
+        if (seasoning == HerbItems.TRUFFLE || seasoning == HerbItems.TRUFFLE_OIL) return TRUFFLE_BONUS;
+        if (Herb.of(seasoning) == null) return 0;
+        return HerbItems.isDried(seasoning) ? DRIED_BONUS : FRESH_BONUS;
+    }
+
+    /** True when {@code food} could take {@code seasoning}: a food, not a drink, not yet seasoned. */
+    public static boolean takes(ItemStack food, Item seasoning) {
+        return bonus(seasoning) > 0 && food.contains(DataComponentTypes.FOOD) && !food.contains(SEASONED)
                 && !food.contains(DataComponentTypesME.BREW);
     }
 
-    /** Seasons {@code food} in place with {@code herb} when it takes it; returns it either way. */
-    public static ItemStack season(ItemStack food, Item herb) {
-        if (!takes(food, herb)) return food;
-        Herb kind = Herb.of(herb);
-        int bonus = HerbItems.isDried(herb) ? 2 : 1;
+    /** Seasons {@code food} in place with {@code seasoning} when it takes it; returns it either way. */
+    public static ItemStack season(ItemStack food, Item seasoning) {
+        if (!takes(food, seasoning)) return food;
+        Herb kind = Herb.of(seasoning);
+        int bonus = bonus(seasoning);
         FoodComponent was = food.get(DataComponentTypes.FOOD);
         food.set(DataComponentTypes.FOOD, new FoodComponent(was.nutrition() + bonus, was.saturation() + bonus, was.canAlwaysEat()));
         ConsumableComponent use = food.get(DataComponentTypes.CONSUMABLE);
         if (use != null) {
             List<ConsumeEffect> effects = new ArrayList<>(use.onConsumeEffects());
-            if (kind.cure != null) effects.add(new RemoveEffectsConsumeEffect(kind.cure));
+            if (kind != null && kind.cure() != null) effects.add(new RemoveEffectsConsumeEffect(kind.cure()));
             food.set(DataComponentTypes.CONSUMABLE, new ConsumableComponent(use.consumeSeconds(), use.useAction(), use.sound(),
                     use.hasConsumeParticles(), effects));
         }
-        food.set(SEASONED, herb);
+        food.set(SEASONED, seasoning);
         return food;
     }
 }

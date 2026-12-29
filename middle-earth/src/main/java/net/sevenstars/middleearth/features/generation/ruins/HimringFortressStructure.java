@@ -2,6 +2,7 @@ package net.sevenstars.middleearth.features.generation.ruins;
 
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.structure.StructurePiece;
 import net.minecraft.structure.StructurePiecesCollector;
 import net.minecraft.util.BlockRotation;
@@ -10,63 +11,46 @@ import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.gen.structure.Structure;
 import net.minecraft.world.gen.structure.StructureType;
-import net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkGenerator;
-import net.sevenstars.middleearth.features.generation.chunkgen.map.MiddleEarthHeightMap;
+import net.sevenstars.middleearth.features.generation.placement.SitedSpread;
 
 import java.util.List;
 import java.util.Optional;
 
-// One fixed site: the fortress stands on the crown of Himling and nowhere else. The structure set offers every chunk,
-// and only the site's chunk answers. The court floor is set so even the outer courtyard stands above every rise out to
-// the outer wall; the ground piece raises the hill to it, then HimringAssembler lays the jigsaw templates (walls, outbuildings, three levels below)
+// The fortress on the crown of Himring. Its structure set (sited_spread) names the site and starts it there alone; the
+// JSON's "ground" sets the mound it stands on (MoundGround) and its "layout" the rules its templates are laid by
+// (HimringLayout). The court floor is set so even the outer courtyard stands above every rise out to the outer wall;
+// the ground piece raises the hill to it, then HimringAssembler lays the jigsaw templates
 public final class HimringFortressStructure extends Structure {
-    public static final MapCodec<HimringFortressStructure> CODEC = createCodec(HimringFortressStructure::new);
+    public static final MapCodec<HimringFortressStructure> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+            configCodecBuilder(i),
+            MoundGround.CODEC.optionalFieldOf("ground", MoundGround.HIMRING).forGetter(s -> s.ground),
+            HimringLayout.CODEC.optionalFieldOf("layout", HimringLayout.HIMRING).forGetter(s -> s.layout)
+    ).apply(i, HimringFortressStructure::new));
 
-    static final int SITE_X = IslandRuinStructure.scaled(11136);
-    static final int SITE_Z = IslandRuinStructure.scaled(17680);
-    private static final int SAMPLE_RADIUS = HimringFortressPiece.OUTER_WALL;
-    private static final int SAMPLE_STEP = 4;
-    private static final int RAISE = 2;
+    private final MoundGround ground;
+    private final HimringLayout layout;
 
-    public HimringFortressStructure(Config config) {
+    public HimringFortressStructure(Config config, MoundGround ground, HimringLayout layout) {
         super(config);
+        this.ground = ground;
+        this.layout = layout;
     }
 
     @Override
     protected Optional<StructurePosition> getStructurePosition(Context context) {
-        ChunkPos site = new ChunkPos(new BlockPos(SITE_X, 0, SITE_Z));
-        if (!context.chunkPos().equals(site)) return Optional.empty();
-        int floor = floorAt(SITE_X, SITE_Z);
-        BlockPos center = new BlockPos(SITE_X, floor, SITE_Z);
+        ChunkPos chunk = context.chunkPos();
+        BlockPos site = SitedSpread.site(context, this).orElse(chunk.getCenterAtY(0));
+        if (!chunk.equals(new ChunkPos(site))) return Optional.empty();
+        int floor = ground.floorAt(site.getX(), site.getZ());
+        BlockPos center = site.withY(floor);
         Random random = Random.create(context.seed() ^ center.asLong());
         BlockRotation rotation = BlockRotation.random(random);
-        List<StructurePiece> pieces = HimringAssembler.assemble(context, random, center, rotation);
+        List<StructurePiece> pieces = HimringAssembler.assemble(context, random, center, rotation, layout, ground);
         if (pieces.isEmpty()) return Optional.empty();
         StructurePiecesCollector collector = new StructurePiecesCollector();
-        collector.addPiece(new HimringFortressPiece(center, floor, rotation, floor - HimringFortressPiece.TERRACE_DROP - 1 - groundRound(SITE_X, SITE_Z)));
+        collector.addPiece(new HimringFortressPiece(center, floor, rotation, ground.run(site.getX(), site.getZ(), floor), ground));
         pieces.forEach(collector::addPiece);
         return Optional.of(new StructurePosition(center, Either.right(collector)));
-    }
-
-    private static int floorAt(int x, int z) {
-        float top = Float.NEGATIVE_INFINITY;
-        for (int dx = -SAMPLE_RADIUS; dx <= SAMPLE_RADIUS; dx += SAMPLE_STEP)
-            for (int dz = -SAMPLE_RADIUS; dz <= SAMPLE_RADIUS; dz += SAMPLE_STEP)
-                top = Math.max(top, MiddleEarthHeightMap.getHeight(x + dx, z + dz));
-        return (int) (1 + RAISE + HimringFortressPiece.TERRACE_DROP + MiddleEarthChunkGenerator.DIRT_HEIGHT + top);
-    }
-
-    // the island's own ground just outside the outer wall, on average: what the hill falls back to
-    private static float groundRound(int x, int z) {
-        float sum = 0;
-        int n = 0;
-        for (int i = 0; i < 32; i++) {
-            double a = i * Math.PI / 16;
-            int r = HimringFortressPiece.OUTER_WALL + 8;
-            sum += MiddleEarthChunkGenerator.DIRT_HEIGHT + MiddleEarthHeightMap.getHeight(x + (int) Math.round(r * Math.cos(a)), z + (int) Math.round(r * Math.sin(a)));
-            n++;
-        }
-        return sum / n;
     }
 
     @Override

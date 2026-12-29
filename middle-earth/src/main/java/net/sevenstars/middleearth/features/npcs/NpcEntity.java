@@ -60,6 +60,7 @@ import net.sevenstars.middleearth.registries.DynamicRegistriesME;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJob;
 import net.sevenstars.middleearth.features.npcs.ai.NpcBrain;
 import net.sevenstars.middleearth.features.npcs.ai.NpcDetail;
+import net.sevenstars.middleearth.perf.ActivationRange;
 import net.sevenstars.middleearth.features.npcs.data.NpcData;
 import net.sevenstars.middleearth.features.npcs.data.NpcInitializationData;
 import net.sevenstars.middleearth.features.npcs.data.NpcTextureData;
@@ -70,6 +71,7 @@ import net.sevenstars.middleearth.features.npcs.relations.NpcRelations;
 import net.sevenstars.middleearth.features.npcs.routine.NpcRoutine;
 import net.sevenstars.middleearth.features.npcs.routine.PrisonCell;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJobs;
+import net.sevenstars.middleearth.features.npcs.jobs.NpcTier;
 import net.sevenstars.middleearth.features.npcs.renderer.NpcRenderedPart;
 import net.sevenstars.middleearth.exceptions.FactionIdentifierException;
 import net.minecraft.item.Item;
@@ -96,7 +98,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-public class NpcEntity extends PathAwareEntity implements CrossbowUser {
+public class NpcEntity extends PathAwareEntity implements CrossbowUser, ActivationRange.Exempt {
 
     public static class KeyStrings {
         public static final String DATA = "NpcData";
@@ -107,6 +109,7 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser {
         public static final String TRAVEL_DESTINATION = "TravelDestination";
         public static final String ROUTINE_HOME = "RoutineHome";
         public static final String JOB = "Role";
+        public static final String TIER = "Tier";
         public static final String PRISON_CELL = "PrisonCell";
         public static final String ESCORTING = "Escorting";
         public static final String ASSIGNED_BED = "AssignedBed";
@@ -125,6 +128,8 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser {
     private static final TrackedData<NpcTextureData> NPC_TEXTURE_DATA;
     // Tracked so the client can show it in the name
     private static final TrackedData<String> JOB = DataTracker.registerData(NpcEntity.class, TrackedDataHandlerRegistry.STRING);
+    // Tracked so the client can dress a resident by its tier
+    private static final TrackedData<Byte> TIER = DataTracker.registerData(NpcEntity.class, TrackedDataHandlerRegistry.BYTE);
     private static final TrackedData<Integer> USING_ITEM = DataTracker.registerData(NpcEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<Integer> TALK = DataTracker.registerData(NpcEntity.class, TrackedDataHandlerRegistry.INTEGER);
 
@@ -240,6 +245,9 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser {
     private int huntEndAge = 0;
 
     private boolean passingDoor = false;
+    // Age at which the behaviours think again early, after one ended, and when that was last asked
+    private int thinkAt = -1;
+    private int thinkAskedAt = Integer.MIN_VALUE / 2;
 
     private String cachedJobText = "";
     private @Nullable Identifier cachedJobId = null;
@@ -286,6 +294,7 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser {
         builder.add(NPC_DATA, new NpcData());
         builder.add(NPC_TEXTURE_DATA, new NpcTextureData());
         builder.add(JOB, "");
+        builder.add(TIER, (byte) 0);
         builder.add(CROSSBOW_CHARGING, false);
         builder.add(USING_ITEM, 0);
         builder.add(TALK, 0);
@@ -410,6 +419,7 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser {
         party.write(view);
         prison.write(view);
         view.putNullable(KeyStrings.JOB, Identifier.CODEC, this.getJobId());
+        view.put(KeyStrings.TIER, NpcTier.CODEC, this.getTier());
         view.putNullable(KeyStrings.ROUTINE_STOWED_ITEM, ItemStack.OPTIONAL_CODEC, this.routineStowedItem);
         view.putBoolean(KeyStrings.ROUTINE_STOWED_MAIN_HAND, this.routineStowedMainHand);
     }
@@ -425,6 +435,7 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser {
         party.read(view);
         prison.read(view);
         this.setJob(view.read(KeyStrings.JOB, Identifier.CODEC).orElse(null));
+        this.setTier(view.read(KeyStrings.TIER, NpcTier.CODEC).orElse(NpcTier.NOVICE));
         this.routineStowedItem = view.read(KeyStrings.ROUTINE_STOWED_ITEM, ItemStack.OPTIONAL_CODEC).orElse(null);
         this.routineStowedMainHand = view.getBoolean(KeyStrings.ROUTINE_STOWED_MAIN_HAND, false);
         clearRoutineProp();
@@ -579,8 +590,10 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser {
         }
         NpcJob job = getJob();
         Identifier faction = getFactionIdentifier();
-        if(job != null && job.replacesName() && faction != null)
-            return Text.translatable(getJobId().toTranslationKey("npc_role"), Text.translatable(faction.toTranslationKey("faction")));
+        if(job != null && job.replacesName() && faction != null) {
+            Identifier role = job.titleFor(faction).map(title -> Identifier.of(getJobId().getNamespace(), title)).orElse(getJobId());
+            return Text.translatable(role.toTranslationKey("npc_role"), Text.translatable(faction.toTranslationKey("faction")));
+        }
         return Text.translatable(this.getNpcClassIdentifier().toTranslationKey("npc_type"));
     }
 
@@ -595,6 +608,14 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser {
     public void setJob(@Nullable Identifier job) {
         Identifier current = NpcJobs.current(job);
         this.dataTracker.set(JOB, current == null ? "" : current.toString());
+    }
+
+    public NpcTier getTier() {
+        return NpcTier.byIndex(this.dataTracker.get(TIER));
+    }
+
+    public void setTier(NpcTier tier) {
+        this.dataTracker.set(TIER, (byte) tier.ordinal());
     }
 
     // After class gear. Some jobs swap the hand item for a tool
@@ -1094,7 +1115,7 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser {
     protected void mobTick(ServerWorld world) {
         long profileStart = WorldProfiler.begin();
         tryToInitializeData();
-        updateDetail();
+        updateDetail(world);
         WorldProfiler.countNpc(detail.ordinal(), isSleeping());
         if(detail == NpcDetail.Band.HELD && !isSleeping()) {
             climbOutOfWater();
@@ -1129,15 +1150,44 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser {
         return detail;
     }
 
-    // Rechecked once a second, but an exception (a fight, a hurt) brings full detail at once; a held npc stops walking
-    private void updateDetail() {
+    // Rechecked once a second by world time, on a tick the activation range always runs, so a slowed held npc wakes on
+    // time. An exception (a fight, a hurt) brings full detail at once. A held npc stops walking
+    // and shuts what it opened; on waking it rechecks its weapon and its routine catches up
+    private void updateDetail(ServerWorld world) {
         NpcDetail.Band before = detail;
-        if((age + getId()) % NpcDetail.RECHECK_TICKS == 0 || age <= 1)
+        if((world.getTime() + getId()) % NpcDetail.RECHECK_TICKS == 0 || age <= 1)
             detail = NpcDetail.choose(this, Performance.current());
         else if(detail != NpcDetail.Band.FULL && NpcDetail.alwaysFull(this))
             detail = NpcDetail.Band.FULL;
-        if(detail == NpcDetail.Band.HELD && before != NpcDetail.Band.HELD)
+        if(detail == NpcDetail.Band.HELD && before != NpcDetail.Band.HELD) {
             getNavigation().stop();
+            hatches.closeAll(world);
+        } else if(detail != NpcDetail.Band.HELD && before == NpcDetail.Band.HELD && age > 1) {
+            WeaponSwitch.tick(this);
+            requestThink();
+            getDayRoutine().wake(world, NpcDetail.nearestPlayerSquared(this));
+        }
+    }
+
+    /**
+     * The behaviours think on the next tick, whatever the band, so the next task starts without waiting. At most once a
+     * think interval, so a behaviour that starts and at once fails can't make its npc think every tick.
+     */
+    public void requestThink() {
+        if(!NpcDetail.mayRequestThink(age, thinkAskedAt, NpcDetail.thinkEvery(this)))
+            return;
+        thinkAskedAt = age;
+        thinkAt = age + 1;
+    }
+
+    // Held npcs are left to the activation range, since their band budgets nothing
+    @Override
+    public boolean budgetsOwnTicks() {
+        return detail != NpcDetail.Band.HELD;
+    }
+
+    public boolean isThinkRequested() {
+        return age == thinkAt;
     }
 
     // A sleeping target is a raid's, which reaches it through walls
@@ -1176,6 +1226,10 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser {
         sleptFrom = null;
         if(back != null && !getEntityWorld().isClient() && back.squaredDistanceTo(getEntityPos()) < WAKE_RANGE * WAKE_RANGE)
             refreshPositionAndAngles(back.x, back.y, back.z, getYaw(), getPitch());
+    }
+
+    public boolean isPassingDoor() {
+        return passingDoor;
     }
 
     public void setPassingDoor(boolean passingDoor) {
@@ -1260,7 +1314,7 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser {
     private boolean canDropLoot(DamageSource damageSource){
         if(damageSource == null || !(damageSource.getAttacker() instanceof PlayerEntity player))
             return false;
-        PlayerData data = StateSaverAndLoader.getPlayerState(player);
+        PlayerData data = StateSaverAndLoader.findPlayerState(player);
         if(data == null || data.getFaction() == null)
             return true;
         try{

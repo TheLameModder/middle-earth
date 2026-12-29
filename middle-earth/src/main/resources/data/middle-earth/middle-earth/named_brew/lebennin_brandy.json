@@ -1,0 +1,12 @@
+{
+  "brew": "middle-earth:grape_brandy",
+  "name": "Lebennin Brandy",
+  "made_by": "brewers of Lebennin",
+  "job": "middle-earth:brewer",
+  "biomes": [
+    "middle-earth:lebennin",
+    "middle-earth:lebennin_hills",
+    "middle-earth:lebennin_shores"
+  ],
+  "grades": 2
+}

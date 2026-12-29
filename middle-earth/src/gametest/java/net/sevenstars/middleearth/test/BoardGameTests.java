@@ -118,4 +118,9 @@ public class BoardGameTests {
     public void knucklebonesThrowOff(TestContext context) {
         run(context, BoardGameRuleCases::knucklebonesThrowOff);
     }
+
+    @GameTest
+    public void damagedSavesReset(TestContext context) {
+        run(context, BoardGameRuleCases::damagedSavesReset);
+    }
 }

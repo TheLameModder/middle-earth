@@ -13,7 +13,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.features.smithing.network.AnvilIndexPacket;
 
@@ -43,8 +42,7 @@ public class ShapingAnvilScreen extends HandledScreen<ShapingAnvilScreenHandler>
         int x = (width - backgroundWidth) / 2;
         int y = (height - backgroundHeight) / 2;
 
-        BlockPos pos = this.handler.getPos();
-        AnvilIndexPacket newPacket = new AnvilIndexPacket(-1, pos.getX(), pos.getY(), pos.getZ());
+        AnvilIndexPacket newPacket = new AnvilIndexPacket(AnvilIndexPacket.REFRESH_REQUEST);
         ClientPlayNetworking.send(newPacket);
     }
 

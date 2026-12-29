@@ -1,0 +1,10 @@
+{
+  "input": "middle-earth:pike",
+  "look": "pike",
+  "air": {
+    "id": "middle-earth:dried_pike"
+  },
+  "smoke": {
+    "id": "middle-earth:smoked_pike"
+  }
+}

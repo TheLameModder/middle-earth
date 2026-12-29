@@ -2,14 +2,20 @@
   "type": "minecraft:crafting_shaped",
   "category": "building",
   "pattern": [
-    "##",
-    "##"
+    "###",
+    "# #",
+    "###"
   ],
   "key": {
     "#": "middle-earth:noldorin_pottery_shard"
   },
   "result": {
     "id": "middle-earth:noldorin_vase",
-    "count": 1
+    "count": 1,
+    "components": {
+      "minecraft:block_state": {
+        "mended": "true"
+      }
+    }
   }
 }

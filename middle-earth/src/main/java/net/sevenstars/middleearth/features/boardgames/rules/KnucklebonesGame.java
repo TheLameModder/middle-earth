@@ -326,7 +326,7 @@ public class KnucklebonesGame {
     }
 
     public void load(int[] data) {
-        if (data == null || data.length != 13 + 3 * MAX_SEATS + BONES || data[0] != VERSION) {
+        if (data == null || data.length != 13 + 3 * MAX_SEATS + BONES || data[0] != VERSION || !valid(data)) {
             reset();
             return;
         }
@@ -347,5 +347,24 @@ public class KnucklebonesGame {
         for (int s = 0; s < MAX_SEATS; s++) scores[s] = data[i++];
         for (int s = 0; s < MAX_SEATS; s++) offScores[s] = data[i++];
         for (int b = 0; b < BONES; b++) faces[b] = data[i++];
+    }
+
+    /** Seats index the per-seat arrays and the throw-off mask holds one bit per seat; scores never go below zero. */
+    private static boolean valid(int[] data) {
+        int seats = 13 + MAX_SEATS;
+        if (!seatOrNone(data[2]) || !seatOrNone(data[5]) || !seatOrNone(data[8])
+            || !SavedValues.within(data[3], 0, THROWS_PER_TURN) || data[4] < 0 || data[7] < 0
+            || !SavedValues.within(data[6], 0, (1 << MAX_SEATS) - 1)
+            || !SavedValues.allWithin(data, seats, 2 * MAX_SEATS, 0, Integer.MAX_VALUE)) {
+            return false;
+        }
+        for (int b = seats + 2 * MAX_SEATS; b < data.length; b++) {
+            if (data[b] != 0 && Arrays.binarySearch(SIDES, data[b]) < 0) return false;
+        }
+        return true;
+    }
+
+    private static boolean seatOrNone(int seat) {
+        return SavedValues.within(seat, NONE, MAX_SEATS - 1);
     }
 }

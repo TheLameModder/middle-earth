@@ -1,5 +1,8 @@
 package net.sevenstars.middleearth.features.generation.caves;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.block.Blocks;
 import net.minecraft.registry.Registries;
 import net.minecraft.state.property.Properties;
@@ -21,8 +24,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.random.CheckedRandom;
-import net.minecraft.util.math.random.ChunkRandom;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.gen.structure.Structure;
 import net.sevenstars.middleearth.MiddleEarth;
@@ -30,16 +31,12 @@ import net.sevenstars.middleearth.features.generation.chunkgen.CaveProbe;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Deque;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.UnaryOperator;
 
 /**
@@ -47,23 +44,48 @@ import java.util.function.UnaryOperator;
  * the pool longbeards/mine/start (the plug at the bottom of a mine entrance room's floor hole) gets a laddered shaft down
  * to a hub, and one mine grows from all the hubs together with Lex's dwarf mine pieces, worked and lit rather than aged.
  * Bigger fortresses get bigger, deeper mines. Where entrances end up in separate parts of the mine, a hewn passage with
- * stairs joins them, so a fortress has one mine however many ways lead into it.
+ * stairs joins them, so a fortress has one mine however many ways lead into it. The growth is MineGrower's; a fortress's
+ * mine (its size, levels, reach and layout) is read from its structure JSON by MineData.
  */
 public final class LongbeardMine {
-    public enum Tier {
-        HALL(20, 30, 1, 40), HOLD(60, 100, 2, 64), DEEP(150, 250, 3, 100);
+    /** A fortress's mine: grown to minPieces up to maxPieces, over levels levels, within reach blocks of the nearest hub. */
+    public record Tier(int minPieces, int maxPieces, int levels, int reach, MineLayout layout, Hub hub) {
+        private static final int MAX_PIECES = 1024;
+        private static final int MAX_LEVELS = 8;
+        private static final int MAX_REACH = 128;
+        private static final int MAX_DEPTH = 64;
 
-        final int minPieces;
-        final int maxPieces;
-        final int levels;
-        final int reach; // blocks from the nearest hub
+        // before CODEC, so the class initialises it first
+        private static final Codec<Hub> HUB = RecordCodecBuilder.<Hub>create(instance -> instance.group(
+                Codec.intRange(1, MAX_DEPTH).fieldOf("shaft_depth").forGetter(Hub::shaftDepth),
+                Codec.intRange(1, 16).fieldOf("tries").forGetter(Hub::tries),
+                Codec.intRange(0, MAX_DEPTH).fieldOf("step").forGetter(Hub::step),
+                Codec.intRange(0, 16).fieldOf("half").forGetter(Hub::half),
+                Codec.intRange(1, MAX_DEPTH).fieldOf("level_drop").forGetter(Hub::levelDrop),
+                Codec.intRange(0, MAX_DEPTH).fieldOf("level_slack").forGetter(Hub::levelSlack),
+                Codec.intRange(1, 256).fieldOf("connect_tries").forGetter(Hub::connectTries),
+                Codec.intRange(1, 16).fieldOf("lead").forGetter(Hub::lead),
+                Codec.INT.fieldOf("salt").forGetter(Hub::salt)
+        ).apply(instance, Hub::new));
 
-        Tier(int minPieces, int maxPieces, int levels, int reach) {
-            this.minPieces = minPieces;
-            this.maxPieces = maxPieces;
-            this.levels = levels;
-            this.reach = reach;
-        }
+        public static final Codec<Tier> CODEC = RecordCodecBuilder.<Tier>create(instance -> instance.group(
+                Codec.intRange(1, MAX_PIECES).fieldOf("min_pieces").forGetter(Tier::minPieces),
+                Codec.intRange(1, MAX_PIECES).fieldOf("max_pieces").forGetter(Tier::maxPieces),
+                Codec.intRange(1, MAX_LEVELS).fieldOf("levels").forGetter(Tier::levels),
+                Codec.intRange(1, MAX_REACH).fieldOf("reach").forGetter(Tier::reach),
+                MineLayout.CODEC.fieldOf("layout").forGetter(Tier::layout),
+                HUB.fieldOf("hub").forGetter(Tier::hub)
+        ).apply(instance, Tier::new)).validate(tier -> tier.maxPieces() >= tier.minPieces() ? DataResult.success(tier)
+                : DataResult.error(() -> "max_pieces below min_pieces: " + tier));
+    }
+
+    /**
+     * Where a fortress's mine meets it, and how its entrances are joined. Each hub's origin is shaftDepth under its plug, tried
+     * tries times, step deeper each time, while it would cut the fortress or another hub; half is its half-width either side
+     * of the plug. A level takes the mine about levelDrop down, with levelSlack spare below the last. Cut-off parts try their
+     * connectTries closest pairs of open ends, each passage running lead straight cells out of and into its openings.
+     */
+    public record Hub(int shaftDepth, int tries, int step, int half, int levelDrop, int levelSlack, int connectTries, int lead, int salt) {
     }
 
     private static final Identifier PLUG_POOL = MiddleEarth.id("longbeards/mine/start");
@@ -71,49 +93,6 @@ public final class LongbeardMine {
     private static final String OURS = "longbeards/mine/";
     private static final Identifier MINE_CORRIDOR = MiddleEarth.id("mine_corridor");
     private static final Identifier LADDER = MiddleEarth.id("spruce_ladder");
-
-    private static final int SHAFT_DEPTH = 10; // hub origin this far under the plug
-    private static final int HUB_TRIES = 3;
-    private static final int HUB_STEP = 4; // a hub that would cut the fortress tries this much deeper
-    private static final int HUB_HALF = 4; // the hub is 9 by 9
-    private static final int HUB_HEIGHT = 4;
-    private static final int LEVEL_DROP = 18; // a level piece takes the mine about this far down
-    private static final int LEVEL_SLACK = 2;
-
-    // growth, as in Lex's mines
-    private static final int MAX_WAVES = 30;
-    private static final int MAX_EMPTY_WAVES = 3;
-    private static final int WAVE_STARTS_MIN = 6;
-    private static final int WAVE_STARTS_SPREAD = 7;
-    private static final int WAVE_SIZE_MIN = 8;
-    private static final int WAVE_SIZE_SPREAD = 9;
-    private static final int WAVE_MIN_PIECES = 2;
-    private static final int WAVE_JITTER = 32;
-    private static final int LOW_BAND = 2;
-    private static final int VERTICAL_RISE = 6;
-    private static final int SEAL_ROUNDS = 8;
-    private static final int CAP_ROUNDS = 24;
-    private static final int ROCK_CELLS = 6;
-    private static final int JOIN_MAX = 4;
-    private static final int TUNNEL_HEIGHT = 3;
-
-    // connectors
-    private static final int CONNECT_TRIES = 16; // closest pairs of open ends tried per cut-off part
-    private static final int LEAD = 2; // straight cells out of and into an opening before any turn or stair
-
-    private static final int RANDOM_SALT = 7100;
-    private static final int TARGET_SALT = 7200;
-    private static final int WAVE_ORDER_SALT = 7300;
-    private static final int WAVE_STARTS_SALT = 7400;
-    private static final int WAVE_SIZE_SALT = 7500;
-    private static final int WAVE_LAYOUT_SALT = 7600;
-    private static final int HUB_SALT = 7700;
-    private static final int ATTACH_WAVE_BASE = 100;
-    private static final int END_SALT = 8000;
-    private static final int CAP_END_SALT = 8500;
-    private static final int CAP_PLUG_SALT = 8600;
-    private static final int MASK_8 = 0xFF;
-    private static final int MASK_16 = 0xFFFF;
 
     private record Plug(BlockPos pos, PoolStructurePiece room) {
     }
@@ -126,6 +105,7 @@ public final class LongbeardMine {
     private final List<BlockBox> fortress = new ArrayList<>();
     private final List<BlockPos> hubCentres = new ArrayList<>();
     private final MineSession session;
+    private MineGrower grower;
     private int topY = Integer.MIN_VALUE;
     private int bottomY = Integer.MAX_VALUE;
     private int roots;
@@ -143,13 +123,7 @@ public final class LongbeardMine {
     /** The tier of a Longbeard fortress, or null for any other structure. */
     public static Tier tierOf(Structure.Context context, Structure structure) {
         Identifier id = context.dynamicRegistryManager().getOrThrow(RegistryKeys.STRUCTURE).getId(structure);
-        if (id == null || !id.getNamespace().equals(MiddleEarth.MOD_ID)) return null;
-        return switch (id.getPath()) {
-            case "longbeards_hall" -> Tier.HALL;
-            case "longbeards_hold" -> Tier.HOLD;
-            case "longbeards_deep" -> Tier.DEEP;
-            default -> null;
-        };
+        return id == null ? null : MineData.tier(id);
     }
 
     /** A piece of a mine: kept out of the fortress's terrain adaptation, which would carve the rock around it. */
@@ -168,7 +142,7 @@ public final class LongbeardMine {
             Identifier id = key.getValue();
             if (!id.getNamespace().equals(MiddleEarth.MOD_ID) || !id.getPath().startsWith(MISTY)) return key;
             String name = id.getPath().substring(MISTY.length());
-            if (tier.levels == 1 && (name.equals("levels") || name.equals("stairs"))) name = "corridors";
+            if (tier.levels() == 1 && (name.equals("levels") || name.equals("stairs"))) name = "corridors";
             return RegistryKey.of(RegistryKeys.TEMPLATE_POOL, MiddleEarth.id(OURS + name));
         };
     }
@@ -189,18 +163,19 @@ public final class LongbeardMine {
             BlockBox box = hub.getBoundingBox();
             hubCentres.add(new BlockPos(box.getCenter().getX(), box.getMinY() + 1, box.getCenter().getZ()));
             topY = Math.max(topY, box.getMaxY());
-            bottomY = Math.min(bottomY, box.getMinY() - (tier.levels - 1) * LEVEL_DROP - LEVEL_SLACK);
+            bottomY = Math.min(bottomY, box.getMinY() - (tier.levels() - 1) * tier.hub().levelDrop() - tier.hub().levelSlack());
             shafts.add(shaft(plug, box.getMinY() + 1));
         }
         roots = all.size();
         if (roots == 0) return List.of();
 
-        Set<BlockPos> joined = new HashSet<>();
-        grow(all);
-        joinNearbyEnds(all, joined);
-        if (roots > 1) connect(all, joined);
-        sealLevels(all, joined);
-        capOpenings(all, joined);
+        grower = new MineGrower(session, tier.layout(), new Growth(), all, roots, hubCentres);
+        BlockPos first = hubCentres.getFirst();
+        grower.grow(first.getX(), first.getZ(), tier.minPieces(), tier.maxPieces());
+        grower.joinNearbyEnds();
+        if (roots > 1) connect(all);
+        grower.sealLevels();
+        grower.capOpenings();
 
         List<StructurePiece> result = new ArrayList<>(all);
         result.addAll(shafts);
@@ -222,11 +197,11 @@ public final class LongbeardMine {
 
     // the hub under a plug, centred on it, lower down when it would cut into the fortress or another hub
     private PoolStructurePiece hub(Plug plug, List<StructurePiece> hubs) {
-        StructurePoolElement element = pool("hub").value().getRandomElement(random(plug.pos(), HUB_SALT));
-        for (int t = 0; t < HUB_TRIES; t++) {
-            BlockPos origin = new BlockPos(plug.pos().getX() - HUB_HALF, plug.pos().getY() - SHAFT_DEPTH - t * HUB_STEP, plug.pos().getZ() - HUB_HALF);
+        StructurePoolElement element = pool("hub").value().getRandomElement(MineGrower.random(context.seed(), plug.pos(), tier.layout().salts().random() + tier.hub().salt()));
+        for (int t = 0; t < tier.hub().tries(); t++) {
+            BlockPos origin = new BlockPos(plug.pos().getX() - tier.hub().half(), plug.pos().getY() - tier.hub().shaftDepth() - t * tier.hub().step(), plug.pos().getZ() - tier.hub().half());
             BlockBox box = element.getBoundingBox(manager, origin, BlockRotation.NONE);
-            if (overlaps(box, fortress) || overlaps(box, boxesOf(hubs))) continue;
+            if (MineGrower.overlaps(box, fortress) || MineGrower.overlaps(box, MineGrower.boxesOf(hubs))) continue;
             return new PoolStructurePiece(manager, element, origin, element.getGroundLevelDelta(), BlockRotation.NONE, box, StructureLiquidSettings.APPLY_WATERLOGGING);
         }
         return null;
@@ -274,7 +249,7 @@ public final class LongbeardMine {
         if (box.getMaxY() > topY || box.getMinY() < bottomY) return true;
         int x = (box.getMinX() + box.getMaxX()) / 2;
         int z = (box.getMinZ() + box.getMaxZ()) / 2;
-        long reach = (long) tier.reach * tier.reach;
+        long reach = (long) tier.reach() * tier.reach();
         for (BlockPos hub : hubCentres) {
             long dx = x - hub.getX();
             long dz = z - hub.getZ();
@@ -283,120 +258,8 @@ public final class LongbeardMine {
         return true;
     }
 
-    private ChunkRandom random(BlockPos pos, int salt) {
-        ChunkRandom random = new ChunkRandom(new CheckedRandom(0L));
-        random.setRegionSeed(context.seed(), pos.getX(), pos.getZ(), RANDOM_SALT + salt);
-        return random;
-    }
-
-    private List<StructurePiece> assemble(String pool, BlockPos opening, Direction out, int size, int limit, List<BlockBox> taken, JigsawAssembler.Fit accept, JigsawAssembler.Fit acceptEnd, int salt) {
-        List<BlockBox> blocked = new ArrayList<>(fortress);
-        blocked.addAll(taken);
-        return JigsawAssembler.assemble(context, pool(pool), Optional.of(MINE_CORRIDOR), Optional.of(out.getOpposite()), opening.offset(out), size, limit, blocked,
-                accept, acceptEnd, random(opening, salt), poolMap);
-    }
-
-    // waves from the open ends of the mine, those farthest from every hub first, until the tier's piece count is reached
-    private void grow(List<StructurePiece> all) {
-        BlockPos first = hubCentres.getFirst();
-        int target = tier.minPieces + (MistyCaves.mix(first.getX(), first.getZ(), TARGET_SALT) & MASK_16) % (tier.maxPieces - tier.minPieces + 1);
-        List<BlockBox> taken = boxesOf(all);
-        int empty = 0;
-        for (int wave = 0; wave < MAX_WAVES && all.size() < target && empty < MAX_EMPTY_WAVES; wave++) {
-            MineOpenings openings = new MineOpenings(session, all);
-            List<Integer> open = new ArrayList<>();
-            for (int i = 0; i < openings.size(); i++) {
-                Direction out = openings.facings.get(i);
-                if (out.getAxis() == Direction.Axis.Y || openings.connected(i)) continue;
-                BlockPos front = openings.positions.get(i).offset(out);
-                if (session.probe.solid(front.getX(), front.getY() - 1, front.getZ())) open.add(i);
-            }
-            int w = wave;
-            open.sort(Comparator.comparingLong(i -> {
-                BlockPos pos = openings.positions.get(i);
-                return -nearestHub(pos) + (MistyCaves.mix(pos.getX(), pos.getZ(), WAVE_ORDER_SALT + w) & (WAVE_JITTER - 1));
-            }));
-            int starts = WAVE_STARTS_MIN + (MistyCaves.mix(first.getX(), first.getZ(), WAVE_STARTS_SALT + wave) & MASK_8) % WAVE_STARTS_SPREAD;
-            int added = 0;
-            for (int n = 0; n < Math.min(starts, open.size()) && all.size() < target; n++) {
-                int index = open.get(n);
-                BlockPos opening = openings.positions.get(index);
-                Optional<List<StructurePiece>> layout = layoutFrom(opening, openings.facings.get(index), wave, target - all.size(), taken, session::fits);
-                if (layout.isEmpty()) continue;
-                addAll(all, taken, layout.get());
-                added += layout.get().size();
-            }
-            empty = added == 0 ? empty + 1 : 0;
-        }
-    }
-
-    private long nearestHub(BlockPos pos) {
-        long best = Long.MAX_VALUE;
-        for (BlockPos hub : hubCentres) {
-            long dx = pos.getX() - hub.getX();
-            long dz = pos.getZ() - hub.getZ();
-            best = Math.min(best, (long) Math.sqrt(dx * dx + dz * dz));
-        }
-        return best;
-    }
-
-    private Optional<List<StructurePiece>> layoutFrom(BlockPos opening, Direction out, int wave, int limit, List<BlockBox> taken, JigsawAssembler.Fit accept) {
-        int size = WAVE_SIZE_MIN + (MistyCaves.mix(opening.getX(), opening.getZ(), WAVE_SIZE_SALT + wave) & MASK_8) % WAVE_SIZE_SPREAD;
-        List<StructurePiece> pieces = assemble("corridors", opening, out, size, limit, taken, accept, session::capFits, WAVE_LAYOUT_SALT + wave);
-        return pieces.size() >= WAVE_MIN_PIECES ? Optional.of(pieces) : Optional.empty();
-    }
-
-    // two ends facing each other across a block or three of rock are joined by a short tunnel
-    private void joinNearbyEnds(List<StructurePiece> all, Set<BlockPos> joined) {
-        MineOpenings openings = new MineOpenings(session, all);
-        List<StructurePiece> tunnels = new ArrayList<>();
-        for (int i = 0; i < openings.size(); i++) {
-            Direction out = openings.facings.get(i);
-            BlockPos opening = openings.positions.get(i);
-            if (out.getAxis() == Direction.Axis.Y || openings.connected(i) || joined.contains(opening)) continue;
-            for (int distance = 2; distance <= JOIN_MAX; distance++) {
-                int other = openings.indexAt(opening.offset(out, distance));
-                if (other < 0 || openings.facings.get(other) != out.getOpposite() || openings.owners.get(other).equals(openings.owners.get(i)) || joined.contains(openings.positions.get(other))) continue;
-                MineTunnelPiece tunnel = tunnel(opening, out, distance - 1, opening.getY() - 1);
-                if (!rockUnder(tunnel.getBoundingBox())) break;
-                link(all.get(openings.owners.get(i)), all.get(openings.owners.get(other)), tunnel);
-                tunnels.add(tunnel);
-                joined.add(opening);
-                joined.add(openings.positions.get(other));
-                break;
-            }
-        }
-        all.addAll(tunnels);
-    }
-
-    private void link(StructurePiece a, StructurePiece b, StructurePiece between) {
-        session.links.computeIfAbsent(a, key -> new ArrayList<>()).add(between);
-        session.links.computeIfAbsent(b, key -> new ArrayList<>()).add(between);
-        session.links.computeIfAbsent(between, key -> new ArrayList<>()).add(a);
-        session.links.get(between).add(b);
-    }
-
-    private static MineTunnelPiece tunnel(BlockPos opening, Direction out, int to, int floorY) {
-        BlockPos first = opening.offset(out, 1);
-        BlockPos last = opening.offset(out, to);
-        int sideX = Math.abs(out.getOffsetZ());
-        int sideZ = Math.abs(out.getOffsetX());
-        return new MineTunnelPiece(new BlockBox(
-                Math.min(first.getX(), last.getX()) - sideX, floorY, Math.min(first.getZ(), last.getZ()) - sideZ,
-                Math.max(first.getX(), last.getX()) + sideX, floorY + TUNNEL_HEIGHT, Math.max(first.getZ(), last.getZ()) + sideZ));
-    }
-
-    private boolean rockUnder(BlockBox box) {
-        for (int x = box.getMinX(); x <= box.getMaxX(); x++) {
-            for (int z = box.getMinZ(); z <= box.getMaxZ(); z++) {
-                if (!session.probe.solid(x, box.getMinY() - 1, z)) return false;
-            }
-        }
-        return true;
-    }
-
     // every hub's part of the mine joined to the first hub's: the closest pair of open ends that a stepped passage can join
-    private void connect(List<StructurePiece> all, Set<BlockPos> joined) {
+    private void connect(List<StructurePiece> all) {
         for (int pass = 0; pass < roots; pass++) {
             int[] part = parts(all);
             int apart = -1;
@@ -411,7 +274,7 @@ public final class LongbeardMine {
             List<Integer> main = new ArrayList<>();
             List<Integer> cut = new ArrayList<>();
             for (int i = 0; i < openings.size(); i++) {
-                if (openings.facings.get(i).getAxis() == Direction.Axis.Y || openings.connected(i) || joined.contains(openings.positions.get(i))) continue;
+                if (openings.facings.get(i).getAxis() == Direction.Axis.Y || openings.connected(i) || grower.joined.contains(openings.positions.get(i))) continue;
                 int owner = part[openings.owners.get(i)];
                 if (owner == part[0]) main.add(i);
                 else if (owner == part[apart]) cut.add(i);
@@ -422,16 +285,16 @@ public final class LongbeardMine {
             }
             pairs.sort(Comparator.comparingInt(pair -> pair[2]));
             boolean done = false;
-            for (int n = 0; n < Math.min(CONNECT_TRIES, pairs.size()) && !done; n++) {
+            for (int n = 0; n < Math.min(tier.hub().connectTries(), pairs.size()) && !done; n++) {
                 int a = pairs.get(n)[0];
                 int b = pairs.get(n)[1];
                 List<int[]> path = route(openings.positions.get(a), openings.facings.get(a), openings.positions.get(b), openings.facings.get(b));
                 if (path == null) continue;
                 MineConnectorPiece connector = new MineConnectorPiece(path);
-                link(all.get(openings.owners.get(a)), all.get(openings.owners.get(b)), connector);
+                grower.link(all.get(openings.owners.get(a)), all.get(openings.owners.get(b)), connector);
                 all.add(connector);
-                joined.add(openings.positions.get(a));
-                joined.add(openings.positions.get(b));
+                grower.joined.add(openings.positions.get(a));
+                grower.joined.add(openings.positions.get(b));
                 done = true;
             }
             if (!done) return; // this entrance keeps its own mine
@@ -441,11 +304,10 @@ public final class LongbeardMine {
     // which part of the mine each piece belongs to, numbered by the first piece reached in it
     private int[] parts(List<StructurePiece> all) {
         int[] part = new int[all.size()];
-        java.util.Arrays.fill(part, -1);
-        Map<StructurePiece, Integer> indices = indices(all);
+        Arrays.fill(part, -1);
+        Map<StructurePiece, Integer> indices = grower.indices();
         MineOpenings openings = new MineOpenings(session, all);
-        Map<BlockPos, Integer> at = new HashMap<>();
-        for (int j = 0; j < openings.size(); j++) at.put(openings.positions.get(j), openings.owners.get(j));
+        Map<BlockPos, Integer> at = MineGrower.ownersAt(openings);
         for (int start = 0; start < all.size(); start++) {
             if (part[start] >= 0) continue;
             Deque<Integer> queue = new ArrayDeque<>();
@@ -453,7 +315,7 @@ public final class LongbeardMine {
             part[start] = start;
             while (!queue.isEmpty()) {
                 int index = queue.poll();
-                for (int next : neighbours(all, indices, openings, at, index)) {
+                for (int next : grower.neighbours(indices, openings, at, index)) {
                     if (part[next] >= 0) continue;
                     part[next] = start;
                     queue.add(next);
@@ -463,25 +325,6 @@ public final class LongbeardMine {
         return part;
     }
 
-    private List<Integer> neighbours(List<StructurePiece> all, Map<StructurePiece, Integer> indices, MineOpenings openings, Map<BlockPos, Integer> at, int index) {
-        List<Integer> result = new ArrayList<>();
-        for (StructurePiece linked : session.links.getOrDefault(all.get(index), List.of())) {
-            Integer other = indices.get(linked);
-            if (other != null) result.add(other);
-        }
-        for (int j = openings.from(index); j < openings.to(index); j++) {
-            Integer other = at.get(openings.positions.get(j).offset(openings.facings.get(j)));
-            if (other != null) result.add(other);
-        }
-        return result;
-    }
-
-    private static Map<StructurePiece, Integer> indices(List<StructurePiece> all) {
-        Map<StructurePiece, Integer> indices = new IdentityHashMap<>();
-        for (int i = 0; i < all.size(); i++) indices.put(all.get(i), i);
-        return indices;
-    }
-
     // Cells of a passage from one opening to another: straight out of the first, along one axis and then the other, straight
     // into the second. The floor climbs or drops a block per cell on the straight runs, never on a turn. Null when the
     // runs are too short for the height between them, or the passage would cut the fortress or leave the mine's bounds.
@@ -489,9 +332,9 @@ public final class LongbeardMine {
         List<BlockPos> line = new ArrayList<>();
         BlockPos start = from.offset(fromFacing);
         BlockPos end = to.offset(toFacing);
-        for (int i = 0; i < LEAD; i++) line.add(start.offset(fromFacing, i));
+        for (int i = 0; i < tier.hub().lead(); i++) line.add(start.offset(fromFacing, i));
         BlockPos turnFrom = line.getLast();
-        BlockPos turnTo = end.offset(toFacing, LEAD - 1);
+        BlockPos turnTo = end.offset(toFacing, tier.hub().lead() - 1);
         BlockPos cursor = turnFrom;
         boolean xFirst = fromFacing.getAxis() == Direction.Axis.X;
         for (int leg = 0; leg < 2; leg++) {
@@ -503,8 +346,8 @@ public final class LongbeardMine {
                 line.add(cursor);
             }
         }
-        for (int i = LEAD - 2; i >= 0; i--) line.add(end.offset(toFacing, i));
-        if (line.size() > tier.reach * 2) return null;
+        for (int i = tier.hub().lead() - 2; i >= 0; i--) line.add(end.offset(toFacing, i));
+        if (line.size() > tier.reach() * 2) return null;
 
         int floor = from.getY() - 1;
         int goalFloor = to.getY() - 1;
@@ -512,7 +355,7 @@ public final class LongbeardMine {
         for (int i = 0; i < line.size(); i++) {
             BlockPos cell = line.get(i);
             int facing = -1;
-            boolean straight = i >= LEAD && i < line.size() - LEAD && i > 0 && i + 1 < line.size()
+            boolean straight = i >= tier.hub().lead() && i < line.size() - tier.hub().lead() && i > 0 && i + 1 < line.size()
                     && sameStep(line.get(i - 1), cell, line.get(i + 1));
             if (straight && floor != goalFloor) {
                 Direction move = Direction.fromVector(cell.getX() - line.get(i - 1).getX(), 0, cell.getZ() - line.get(i - 1).getZ(), null);
@@ -532,7 +375,7 @@ public final class LongbeardMine {
         if (floor != goalFloor) return null;
         for (int[] cell : path) {
             BlockBox box = new BlockBox(cell[0] - 1, cell[1], cell[2] - 1, cell[0] + 1, cell[1] + 4, cell[2] + 1);
-            if (overlaps(box, fortress) || session.outOfBounds(box)) return null;
+            if (MineGrower.overlaps(box, fortress) || session.outOfBounds(box)) return null;
         }
         return path;
     }
@@ -541,178 +384,20 @@ public final class LongbeardMine {
         return cell.getX() - before.getX() == after.getX() - cell.getX() && cell.getZ() - before.getZ() == after.getZ() - cell.getZ();
     }
 
-    // a level piece's exits lead somewhere or the piece goes, as in Lex's mines
-    private void sealLevels(List<StructurePiece> all, Set<BlockPos> joined) {
-        for (int round = 0; round < SEAL_ROUNDS; round++) {
-            MineOpenings openings = new MineOpenings(session, all);
-            List<BlockBox> taken = boxesOf(all);
-            boolean changed = false;
-            for (int piece = roots; piece < all.size() && !changed; piece++) {
-                changed = sealPiece(all, joined, openings, taken, piece, round);
-            }
-            if (!changed) return;
+    // the Longbeard side of the growth: our copies of the pools, the dwarf mine's jigsaws mapped onto them, and every
+    // layout kept clear of the fortress
+    private final class Growth implements MineGrower.Hooks {
+        @Override
+        public List<StructurePiece> assemble(MineGrower.Pool pool, BlockPos start, Direction facing, int size, int limit, List<BlockBox> taken,
+                                             JigsawAssembler.Fit accept, JigsawAssembler.Fit acceptEnd, Random random) {
+            String name = switch (pool) {
+                case CORRIDORS -> "corridors";
+                case ENDS -> "ends";
+                case PLUGS -> "plugs";
+            };
+            List<BlockBox> blocked = new ArrayList<>(fortress);
+            blocked.addAll(taken);
+            return JigsawAssembler.assemble(context, pool(name), Optional.of(MINE_CORRIDOR), Optional.of(facing), start, size, limit, blocked, accept, acceptEnd, random, poolMap);
         }
-    }
-
-    private boolean sealPiece(List<StructurePiece> all, Set<BlockPos> joined, MineOpenings openings, List<BlockBox> taken, int piece, int round) {
-        List<Integer> own = new ArrayList<>();
-        int lowest = Integer.MAX_VALUE;
-        int highest = Integer.MIN_VALUE;
-        for (int j = openings.from(piece); j < openings.to(piece); j++) {
-            if (openings.facings.get(j).getAxis() == Direction.Axis.Y) continue;
-            own.add(j);
-            lowest = Math.min(lowest, openings.positions.get(j).getY());
-            highest = Math.max(highest, openings.positions.get(j).getY());
-        }
-        if (highest - lowest < VERTICAL_RISE) return false;
-        List<Integer> low = new ArrayList<>();
-        List<Integer> high = new ArrayList<>();
-        for (int j : own) {
-            if (openings.positions.get(j).getY() <= lowest + LOW_BAND) low.add(j);
-            if (openings.positions.get(j).getY() >= lowest + VERTICAL_RISE) high.add(j);
-        }
-        boolean required = low.size() == 1;
-        boolean sealed = true;
-        boolean changed = false;
-        for (int j : high) {
-            if (openings.connected(j) || joined.contains(openings.positions.get(j))) continue;
-            if (attachSomething(openings.positions.get(j), openings.facings.get(j), taken, round, all)) {
-                changed = true;
-            } else if (required && high.size() == 1) {
-                sealed = false;
-            }
-        }
-        for (int j : low) {
-            if (!required || openings.connected(j) || joined.contains(openings.positions.get(j))) continue;
-            if (attachSomething(openings.positions.get(j), openings.facings.get(j), taken, round, all)) {
-                changed = true;
-            } else {
-                sealed = false;
-            }
-        }
-        if (!sealed) {
-            removeWithOrphans(all, piece);
-            changed = true;
-        }
-        return changed;
-    }
-
-    private boolean attachSomething(BlockPos opening, Direction out, List<BlockBox> taken, int round, List<StructurePiece> all) {
-        Optional<List<StructurePiece>> layout = layoutFrom(opening, out, ATTACH_WAVE_BASE + round, Integer.MAX_VALUE, taken, session::capFits);
-        if (layout.isEmpty()) {
-            List<StructurePiece> end = assemble("ends", opening, out, 1, Integer.MAX_VALUE, taken, session::capFits, session::capFits, END_SALT + round);
-            layout = end.isEmpty() ? Optional.empty() : Optional.of(end);
-        }
-        if (layout.isEmpty()) return false;
-        addAll(all, taken, layout.get());
-        return true;
-    }
-
-    // open ends facing rock get a dead end, or else a rubble plug; a piece that can take neither goes with what hangs off it
-    private void capOpenings(List<StructurePiece> all, Set<BlockPos> joined) {
-        for (int round = 0; round < CAP_ROUNDS; round++) {
-            MineOpenings openings = new MineOpenings(session, all);
-            List<BlockBox> taken = boxesOf(all);
-            List<StructurePiece> added = new ArrayList<>();
-            List<StructurePiece> doomed = new ArrayList<>();
-            for (int i = 0; i < openings.size(); i++) {
-                Direction out = openings.facings.get(i);
-                BlockPos opening = openings.positions.get(i);
-                if (out.getAxis() == Direction.Axis.Y || joined.contains(opening) || openings.connected(i) || !facesRock(opening, out, taken)) continue;
-                List<StructurePiece> cap = assemble("ends", opening, out, 1, Integer.MAX_VALUE, taken, session::capFits, session::capFits, CAP_END_SALT);
-                if (cap.isEmpty()) {
-                    cap = assemble("plugs", opening, out, 1, Integer.MAX_VALUE, taken,
-                            (box, origin, floor) -> session.inBand(box) && session.floored(box) && !overlaps(box, taken), session::capFits, CAP_PLUG_SALT);
-                }
-                if (cap.isEmpty() && openings.owners.get(i) >= roots) doomed.add(all.get(openings.owners.get(i)));
-                cap.forEach(piece -> taken.add(piece.getBoundingBox()));
-                added.addAll(cap);
-            }
-            all.addAll(added);
-            if (doomed.isEmpty()) return;
-            for (StructurePiece piece : doomed) {
-                int index = all.indexOf(piece);
-                if (index >= roots) removeWithOrphans(all, index);
-            }
-        }
-    }
-
-    private boolean facesRock(BlockPos opening, Direction out, List<BlockBox> taken) {
-        BlockPos front = opening.offset(out);
-        int sideX = out.getOffsetZ();
-        int sideZ = out.getOffsetX();
-        int solid = 0;
-        int piece = 0;
-        for (int side = -1; side <= 1; side++) {
-            for (int up = 0; up <= 2; up++) {
-                int x = front.getX() + sideX * side;
-                int y = front.getY() + up;
-                int z = front.getZ() + sideZ * side;
-                boolean inside = false;
-                for (BlockBox box : taken) {
-                    if (box.contains(x, y, z)) {
-                        inside = true;
-                        break;
-                    }
-                }
-                if (inside) piece++;
-                else if (session.probe.solid(x, y, z)) solid++;
-            }
-        }
-        return piece < ROCK_CELLS && solid >= ROCK_CELLS;
-    }
-
-    // drops the piece and whatever no hub reaches any more without it
-    private void removeWithOrphans(List<StructurePiece> all, int index) {
-        List<StructurePiece> before = reachable(all);
-        session.links.remove(all.remove(index));
-        Set<StructurePiece> after = Collections.newSetFromMap(new IdentityHashMap<>());
-        after.addAll(reachable(all));
-        for (StructurePiece piece : before) {
-            if (!after.contains(piece)) all.remove(piece);
-        }
-    }
-
-    private List<StructurePiece> reachable(List<StructurePiece> all) {
-        List<StructurePiece> result = new ArrayList<>();
-        if (all.isEmpty()) return result;
-        Map<StructurePiece, Integer> indices = indices(all);
-        MineOpenings openings = new MineOpenings(session, all);
-        Map<BlockPos, Integer> at = new HashMap<>();
-        for (int j = 0; j < openings.size(); j++) at.put(openings.positions.get(j), openings.owners.get(j));
-        boolean[] seen = new boolean[all.size()];
-        Deque<Integer> queue = new ArrayDeque<>();
-        for (int r = 0; r < Math.min(roots, all.size()); r++) {
-            seen[r] = true;
-            queue.add(r);
-        }
-        while (!queue.isEmpty()) {
-            int index = queue.poll();
-            result.add(all.get(index));
-            for (int next : neighbours(all, indices, openings, at, index)) {
-                if (seen[next]) continue;
-                seen[next] = true;
-                queue.add(next);
-            }
-        }
-        return result;
-    }
-
-    private static List<BlockBox> boxesOf(List<StructurePiece> pieces) {
-        List<BlockBox> boxes = new ArrayList<>(pieces.size());
-        pieces.forEach(piece -> boxes.add(piece.getBoundingBox()));
-        return boxes;
-    }
-
-    private static void addAll(List<StructurePiece> all, List<BlockBox> taken, List<StructurePiece> pieces) {
-        pieces.forEach(piece -> taken.add(piece.getBoundingBox()));
-        all.addAll(pieces);
-    }
-
-    private static boolean overlaps(BlockBox box, List<BlockBox> others) {
-        for (BlockBox other : others) {
-            if (box.intersects(other)) return true;
-        }
-        return false;
     }
 }

@@ -12,9 +12,9 @@
       "amplifier": 0
     },
     {
-      "id": "minecraft:resistance",
+      "id": "middle-earth:hearty",
       "duration": 200,
-      "amplifier": 0
+      "amplifier": 1
     },
     {
       "id": "middle-earth:churning_gut",

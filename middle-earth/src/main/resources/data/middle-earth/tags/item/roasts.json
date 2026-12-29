@@ -1,0 +1,13 @@
+{
+  "values": [
+    "minecraft:cooked_beef",
+    "minecraft:cooked_mutton",
+    "minecraft:cooked_porkchop",
+    "middle-earth:cooked_horse",
+    "middle-earth:cooked_poultry_leg",
+    {
+      "id": "wild-things:cooked_venison",
+      "required": false
+    }
+  ]
+}

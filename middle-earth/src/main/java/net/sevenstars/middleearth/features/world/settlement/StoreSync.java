@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -23,7 +24,8 @@ import java.util.UUID;
 /**
  * Keeps a settlement's stores copy and its real store chests in step. While the chests are loaded they are the
  * truth: changes the daily tick made to the copy are carried into them, up to ITEMS_PER_STEP items a step, and once
- * none are left the copy is recounted from them. Removals the chests can no longer cover are dropped.
+ * none are left the copy is recounted from them. Whole stacks made with components (a named brew) go in as they are.
+ * Removals the chests can no longer cover are dropped, and so are goods a full chest cannot take.
  */
 public final class StoreSync {
     public static final int ITEMS_PER_STEP = 256;
@@ -65,7 +67,7 @@ public final class StoreSync {
             int done = 0;
             if (item != null) {
                 int wanted = Math.min(Math.abs(delta), budget);
-                done = delta < 0 ? remove(chests, item, wanted) : insert(chests, item, wanted);
+                done = delta < 0 ? remove(chests, item, wanted) : insert(chests, new ItemStack(item), wanted);
                 budget -= done;
                 if (done == wanted && wanted < Math.abs(delta)) {
                     economy.pending.put(id, delta < 0 ? delta + done : delta - done);
@@ -74,7 +76,8 @@ public final class StoreSync {
             }
             economy.pending.remove(id);
         }
-        if (economy.pending.isEmpty()) {
+        insertLots(chests, economy.work.lots(), budget);
+        if (economy.pending.isEmpty() && economy.work.lots().isEmpty()) {
             economy.stores.clear();
             for (Inventory chest : chests)
                 for (int slot = 0; slot < chest.size(); slot++) {
@@ -119,18 +122,33 @@ public final class StoreSync {
         return removed;
     }
 
-    private static int insert(List<Inventory> chests, Item item, int count) {
+    // Stacks with components go in as they are; what a full chest can't take is dropped, as for plain items
+    private static void insertLots(List<Inventory> chests, List<SettlementWork.Lot> lots, int budget) {
+        for (ListIterator<SettlementWork.Lot> it = lots.listIterator(); it.hasNext() && budget > 0; ) {
+            SettlementWork.Lot lot = it.next();
+            int wanted = Math.min(lot.count(), budget);
+            int done = insert(chests, lot.stack(), wanted);
+            budget -= done;
+            if (done == wanted && wanted < lot.count())
+                it.set(new SettlementWork.Lot(lot.stack(), lot.count() - done));
+            else
+                it.remove();
+        }
+    }
+
+    // Only tops up stacks that match the template exactly, so plain goods never merge into a named brew
+    private static int insert(List<Inventory> chests, ItemStack template, int count) {
         int added = 0;
-        int max = new ItemStack(item).getMaxCount();
+        int max = template.getMaxCount();
         for (Inventory chest : chests)
             for (int slot = 0; slot < chest.size() && added < count; slot++) {
                 ItemStack stack = chest.getStack(slot);
                 if (stack.isEmpty()) {
                     int put = Math.min(max, count - added);
-                    chest.setStack(slot, new ItemStack(item, put));
+                    chest.setStack(slot, template.copyWithCount(put));
                     added += put;
                     chest.markDirty();
-                } else if (stack.isOf(item) && stack.getCount() < max) {
+                } else if (ItemStack.areItemsAndComponentsEqual(stack, template) && stack.getCount() < max) {
                     int put = Math.min(max - stack.getCount(), count - added);
                     stack.increment(put);
                     added += put;

@@ -13,9 +13,11 @@ import org.jetbrains.annotations.Nullable;
  * under the crown). A snag grows the same skeleton but gets no leaves.
  */
 public record Growth(float ageMin, float ageMax, float twigRadius, float maxRadius, float stubChance, float twigChance, boolean snag, float slenderness,
-                     float heightYoung, float heightOld, int roots, float rootArch, Optional<TreeAltitude> altitude) {
+                     float heightYoung, float heightOld, int roots, float rootArch, float crownFloor, Optional<TreeAltitude> altitude) {
     // one block is 0.9 m: a 1.8 m person is two blocks tall
     public static final float METRES_PER_BLOCK = 0.9f;
+    // blocks above the foot under which a broadleaf crown grows no branch
+    public static final float DEFAULT_CROWN_FLOOR = 3f;
 
     public static final Codec<Growth> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.floatRange(0f, 1f).fieldOf("age_min").forGetter(Growth::ageMin),
@@ -34,6 +36,8 @@ public record Growth(float ageMin, float ageMax, float twigRadius, float maxRadi
             // flare running into the ground, 1 tall arches with room under them
             Codec.intRange(0, 8).optionalFieldOf("roots", 0).forGetter(Growth::roots),
             Codec.floatRange(0f, 1f).optionalFieldOf("root_arch", 0f).forGetter(Growth::rootArch),
+            // how low a broadleaf's crown may branch, so a small tree can spread from a short trunk
+            Codec.floatRange(0f, 8f).optionalFieldOf("crown_floor", DEFAULT_CROWN_FLOOR).forGetter(Growth::crownFloor),
             // this species' own altitude curve, in place of TreeAltitude.DEFAULT
             TreeAltitude.CODEC.optionalFieldOf("altitude").forGetter(Growth::altitude)
     ).apply(instance, Growth::new));
@@ -75,19 +79,23 @@ public record Growth(float ageMin, float ageMax, float twigRadius, float maxRadi
     }
 
     public Growth withSnag() {
-        return new Growth(ageMin, ageMax, twigRadius, maxRadius, stubChance, twigChance, true, slenderness, heightYoung, heightOld, roots, rootArch, altitude);
+        return new Growth(ageMin, ageMax, twigRadius, maxRadius, stubChance, twigChance, true, slenderness, heightYoung, heightOld, roots, rootArch, crownFloor, altitude);
     }
 
     public Growth withAltitude(TreeAltitude curve) {
-        return new Growth(ageMin, ageMax, twigRadius, maxRadius, stubChance, twigChance, snag, slenderness, heightYoung, heightOld, roots, rootArch, Optional.of(curve));
+        return new Growth(ageMin, ageMax, twigRadius, maxRadius, stubChance, twigChance, snag, slenderness, heightYoung, heightOld, roots, rootArch, crownFloor, Optional.of(curve));
     }
 
     public Growth withRoots(int roots, float rootArch) {
-        return new Growth(ageMin, ageMax, twigRadius, maxRadius, stubChance, twigChance, snag, slenderness, heightYoung, heightOld, roots, rootArch, altitude);
+        return new Growth(ageMin, ageMax, twigRadius, maxRadius, stubChance, twigChance, snag, slenderness, heightYoung, heightOld, roots, rootArch, crownFloor, altitude);
     }
 
     public Growth withoutStubs() {
-        return new Growth(ageMin, ageMax, twigRadius, maxRadius, 0f, twigChance, snag, slenderness, heightYoung, heightOld, roots, rootArch, altitude);
+        return new Growth(ageMin, ageMax, twigRadius, maxRadius, 0f, twigChance, snag, slenderness, heightYoung, heightOld, roots, rootArch, crownFloor, altitude);
+    }
+
+    public Growth withCrownFloor(float floor) {
+        return new Growth(ageMin, ageMax, twigRadius, maxRadius, stubChance, twigChance, snag, slenderness, heightYoung, heightOld, roots, rootArch, floor, altitude);
     }
 
     // Wild trees: mean of two draws, so mid-range ages are commonest. Saplings: the lower of two draws,

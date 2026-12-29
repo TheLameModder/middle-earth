@@ -2,6 +2,7 @@ package net.sevenstars.middleearth.features.smithing.block.castingbench;
 
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.block.BlockState;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.particle.ParticleTypes;
@@ -23,6 +24,8 @@ import net.sevenstars.middleearth.features.smithing.block.crucible.CrucibleMould
 import net.sevenstars.middleearth.features.smithing.block.crucible.CrucibleRecipes;
 import net.sevenstars.middleearth.features.smithing.item.CrucibleLoad;
 import net.sevenstars.middleearth.features.smithing.item.CrucibleTongsItem;
+import net.sevenstars.middleearth.features.smithing.item.PourTarget;
+import net.sevenstars.middleearth.features.smithing.tongs.TongsWork;
 import net.sevenstars.middleearth.item.items.rings.RefineryTongsItem;
 import net.sevenstars.middleearth.wheel.ActionWheels;
 import net.sevenstars.middleearth.wheel.WheelTarget;
@@ -79,17 +82,18 @@ public final class CastingBenchClicks {
         }
         ItemStack grip = RefineryTongsItem.emptyTongs(player);
         if (grip != null) {
-            RefineryTongsItem.hold(grip, bench.take());
-            RefineryTongsItem.wear(player, grip);
-        } else if (RefineryTongsItem.isTongs(player.getMainHandStack()) || RefineryTongsItem.isTongs(player.getOffHandStack())) {
+            TongsWork.fromBench(world, bench, player, grip);
+            return;
+        }
+        if (RefineryTongsItem.isTongs(player.getMainHandStack()) || RefineryTongsItem.isTongs(player.getOffHandStack())) {
             player.sendMessage(Text.translatable("message." + MiddleEarth.MOD_ID + ".anvil.grip_one"), true);
             return;
-        } else if (bench.heat() > 0) {
+        }
+        if (bench.heat() > 0) {
             RefineryTongsItem.burn(world, player);
             return;
-        } else {
-            player.getInventory().offerOrDrop(bench.take(bench.cast().getCount()));
         }
+        player.getInventory().offerOrDrop(bench.take(bench.cast().getCount()));
         world.playSound(null, pos, SoundEvents.BLOCK_CHAIN_PLACE, SoundCategory.BLOCKS, 0.6F, 1.3F);
     }
 
@@ -136,10 +140,10 @@ public final class CastingBenchClicks {
      * group (BenchFlow): as many whole pieces as the crucible holds, each bench's mould filled in turn, the benches the
      * metal reaches first filled first. Returns the tongs' load after.
      */
-    public static CrucibleLoad pour(ServerWorld world, PlayerEntity player, BlockPos pos, CrucibleLoad load) {
+    public static CrucibleLoad pour(ServerWorld world, LivingEntity smith, BlockPos pos, CrucibleLoad load) {
         Text refused = refusal(world, pos, load);
         if (refused != null) {
-            player.sendMessage(refused, true);
+            PourTarget.tell(smith, refused);
             return load;
         }
         List<BlockPos> members = new java.util.ArrayList<>(CastingBenchBlock.group(world, pos));
@@ -154,7 +158,7 @@ public final class CastingBenchClicks {
             if (count <= 0) break;
             ItemStack piece = CrucibleRecipes.cast(world, metal, mould);
             if (piece.isEmpty()) {
-                player.sendMessage(Text.translatable(LANG + "no_mould"), true);
+                PourTarget.tell(smith, Text.translatable(LANG + "no_mould"));
                 break;
             }
             piece.setCount(count);

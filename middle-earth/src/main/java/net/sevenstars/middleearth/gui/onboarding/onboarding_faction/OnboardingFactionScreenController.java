@@ -5,7 +5,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.registry.Registry;
 import net.minecraft.text.MutableText;
@@ -13,7 +12,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.entity.EntitiesME;
@@ -534,23 +532,10 @@ public class OnboardingFactionScreenController {
         MinecraftClient.getInstance().setScreen(new AppearanceScreen(selectedRace.getId(), finish, wasMandatory));
     }
 
-    /** Race, faction, origin and look, then the teleport last; the server runs them in this order. */
+    /** The choice, then the look; the server applies the choice (which allows the look once) and teleports. */
     private static void sendSelection(String raceId, String disposition, String factionId, SpawnData spawn, PlayerAppearance look) {
-        ClientPlayNetworking.send(new PacketSetRace(raceId));
-        ClientPlayNetworking.send(new PacketSetAffiliation(disposition, factionId, spawn.getIdentifier().toString()));
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
-        if(player != null){
-            BlockPos overworldBlockPos = player.getBlockPos();
-            ClientPlayNetworking.send(new PacketSetSpawnData(overworldBlockPos.getX(), overworldBlockPos.getY(), overworldBlockPos.getZ()));
-        }
+        ClientPlayNetworking.send(new PacketOnboardingConfirm(raceId, disposition, factionId, spawn.getIdentifier().toString()));
         ClientPlayNetworking.send(new PacketSetAppearance(look));
-
-        Vec3d coordinate = spawn.getCoordinates();
-        if(spawn.isDynamic()){
-            ClientPlayNetworking.send(new PacketTeleportToDynamicCoordinate(coordinate.getX(), coordinate.getZ(), true));
-        } else {
-            ClientPlayNetworking.send(new PacketTeleportToCustomCoordinate(coordinate.getX(), coordinate.getY(), coordinate.getZ(), true));
-        }
     }
 
     public int getMaxSpawnAmount() {

@@ -22,7 +22,7 @@ public record NamedStew(String name, List<Ingredient> needs) {
         Ingredient.CODEC.listOf().fieldOf("needs").forGetter(NamedStew::needs)
     ).apply(instance, NamedStew::new));
 
-    boolean matches(List<Item> in) {
+    public boolean matches(List<Item> in) {
         return needs.stream().allMatch(need -> in.stream().anyMatch(item -> need.test(new ItemStack(item))));
     }
 

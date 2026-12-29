@@ -66,6 +66,11 @@
               }
             }
           ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "middle-earth:eregion_pottery_shard",
+          "weight": 1
         }
       ]
     },

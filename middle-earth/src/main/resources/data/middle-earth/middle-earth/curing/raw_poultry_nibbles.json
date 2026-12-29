@@ -1,0 +1,7 @@
+{
+  "input": "middle-earth:raw_poultry_nibbles",
+  "look": "nibbles",
+  "air": {
+    "id": "middle-earth:poultry_jerky"
+  }
+}

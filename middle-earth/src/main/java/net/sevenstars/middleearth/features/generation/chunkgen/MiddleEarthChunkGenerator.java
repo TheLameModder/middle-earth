@@ -17,6 +17,7 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.structure.PoolStructurePiece;
 import net.minecraft.structure.StructurePiece;
 import net.minecraft.structure.StructureStart;
+import net.minecraft.structure.StructureTemplateManager;
 import net.minecraft.structure.pool.StructurePool;
 import net.minecraft.util.math.*;
 import net.minecraft.util.math.random.CheckedRandom;
@@ -41,6 +42,8 @@ import net.sevenstars.middleearth.features.building.StoneBlockSetRegistryME;
 import net.sevenstars.middleearth.config.ServerConfigME;
 import net.sevenstars.middleearth.features.generation.noise.BlendedNoise;
 import net.sevenstars.middleearth.features.generation.noise.SimplexNoise;
+import net.sevenstars.middleearth.features.generation.gen.structure.GroundBank;
+import net.sevenstars.middleearth.features.generation.gen.structure.StructureBank;
 import net.sevenstars.middleearth.features.generation.gen.structure.StructureGround;
 import net.sevenstars.middleearth.features.generation.biomes.BlocksLayeringData;
 import net.sevenstars.middleearth.features.generation.biomes.BiomeKeyRegistryME;
@@ -117,8 +120,8 @@ public class MiddleEarthChunkGenerator extends ChunkGenerator {
             biomeRegistry.getOrThrow(BiomeKeyRegistryME.TOL_MORWEN),
             biomeRegistry.getOrThrow(BiomeKeyRegistryME.TOL_FUIN_HIGHLANDS),
             biomeRegistry.getOrThrow(BiomeKeyRegistryME.TAUR_NU_FUIN),
-            biomeRegistry.getOrThrow(BiomeKeyRegistryME.HIMLING_SLOPES),
-            biomeRegistry.getOrThrow(BiomeKeyRegistryME.HIMLING_CROWN),
+            biomeRegistry.getOrThrow(BiomeKeyRegistryME.HIMRING_SLOPES),
+            biomeRegistry.getOrThrow(BiomeKeyRegistryME.HIMRING_CROWN),
             biomeRegistry.getOrThrow(BiomeKeyRegistryME.BELFALAS),
             biomeRegistry.getOrThrow(BiomeKeyRegistryME.BELFALAS_FOREST),
             biomeRegistry.getOrThrow(BiomeKeyRegistryME.BELFALAS_HILLS),
@@ -466,16 +469,27 @@ public class MiddleEarthChunkGenerator extends ChunkGenerator {
         return null;
     }
 
+    // the chunk's heights are held for the whole pass: the cache may not recycle them while neighbour lookups run
     private void fillColumns(ChunkRegion region, Chunk chunk, int bottomY, long seed, List<StructureStart> structureStarts, CaveSampler caves, ColumnWriter out) {
+        MiddleEarthHeightMap.ChunkHeights heights = MiddleEarthHeightMap.holdChunkHeights(chunk.getPos().x, chunk.getPos().z);
+        try {
+            fillColumns(region, chunk, bottomY, seed, structureStarts, caves, out, heights);
+        } finally {
+            MiddleEarthHeightMap.releaseChunkHeights(heights);
+        }
+    }
+
+    private void fillColumns(ChunkRegion region, Chunk chunk, int bottomY, long seed, List<StructureStart> structureStarts, CaveSampler caves, ColumnWriter out,
+                             MiddleEarthHeightMap.ChunkHeights heights) {
         int chunkX = chunk.getPos().x;
         int chunkZ = chunk.getPos().z;
         DepthBands.ChunkFloors floors = DepthBands.ChunkFloors.forChunk(middleEarthMapRuntime, chunk.getPos().getStartX(), chunk.getPos().getStartZ(), seed);
         if(floors == null) out.fillBedrock(DepthBands.SHALLOW_FLOOR);
         BlockPos.Mutable biomePos = new BlockPos.Mutable();
-        MiddleEarthHeightMap.ChunkHeights heights = MiddleEarthHeightMap.getChunkHeights(chunkX, chunkZ);
         BakedBoulders boulders = new BakedBoulders(getBiomeSource(), chunkX, chunkZ, seed, structureStarts);
-        List<Footing> footings = footings(structureStarts);
+        List<Footing> footings = footings(structureStarts, region.getServer().getStructureTemplateManager());
         List<ShapedGround> shapers = shapers(structureStarts);
+        boolean ownBanks = hasOwnBank(footings);
         int[] shoreWater = shoreWater(chunkX, chunkZ, heights);
 
         for(int x = 0; x < CHUNK_SIZE; x++) {
@@ -500,6 +514,7 @@ public class MiddleEarthChunkGenerator extends ChunkGenerator {
                 float height = heights.at(x, z);
                 for (ShapedGround shaper : shapers) height = shaper.shapeGround(posX, posZ, height);
                 height = adaptToStructures(footings, posX, posZ, height);
+                if (ownBanks && nearOwnBank(footings, posX, posZ)) slopeAngle = shapedSlope(heights, shapers, footings, x, z, posX, posZ);
                 int surfaceY = (int) (DIRT_HEIGHT + height);
 
                 int floor = floors == null ? DepthBands.SHALLOW_FLOOR : floors.floor(x, z);
@@ -559,7 +574,7 @@ public class MiddleEarthChunkGenerator extends ChunkGenerator {
                     // the climate decides the snow, not the biome: its painted snow goes where the ground is too warm
                     int snow = Snowline.at(biomeRegistryKey, posX, posZ, surfaceY, (float) slopeAngle);
                     if(snow == Snowline.SNOW) surfaceBlock = Blocks.SNOW_BLOCK;
-                    else if(snow == Snowline.SNOWY_GRASS && (surfaceBlock == Blocks.GRASS_BLOCK || surfaceBlock == Blocks.SNOW_BLOCK)) {
+                    else if(snow == Snowline.SNOWY_GRASS && (surfaceBlock == Blocks.GRASS_BLOCK || surfaceBlock == Blocks.SNOW_BLOCK || surfaceBlock == Blocks.POWDER_SNOW)) {
                         surfaceBlock = BlockRegistryME.SNOWY_GRASS_BLOCK;
                         underSurfaceBlock = Blocks.DIRT;
                     }
@@ -689,34 +704,34 @@ public class MiddleEarthChunkGenerator extends ChunkGenerator {
         return null;
     }
 
-    // a structure piece that shapes the ground around it
-    private record Footing(BlockBox bounds, float floor, boolean fitted, boolean cut) {}
+    // a structure piece that shapes the ground around it; ownBank when its structure sets its own bank
+    private record Footing(BlockBox bounds, float floor, boolean fitted, boolean cut, GroundBank bank, boolean ownBank) {}
 
     private static final int GROUNDED_GAP = 2;
-    // how far, in blocks, the outer edge of a structure's bank wanders in and out
-    private static final float BANK_RAGGEDNESS = 1.5f;
 
     // the pieces that shape this chunk's ground. A rigid jigsaw piece counts only where it rests on the ground somewhere
     // under it, so a platform up a tree or on stilts gets no earth piled under it
-    private static List<Footing> footings(List<StructureStart> structureStarts) {
+    private static List<Footing> footings(List<StructureStart> structureStarts, StructureTemplateManager templates) {
         List<Footing> footings = new ArrayList<>();
         for (StructureStart structureStart : structureStarts) {
             StructureTerrainAdaptation adaptation = structureStart.getStructure().getTerrainAdaptation();
             boolean box = adaptation == StructureTerrainAdaptation.BEARD_BOX;
             boolean thin = adaptation == StructureTerrainAdaptation.BEARD_THIN;
+            GroundBank own = StructureBank.of(structureStart.getStructure());
+            GroundBank bank = own == null ? GroundBank.DEFAULT : own;
             for (StructurePiece piece : structureStart.getChildren()) {
                 if (piece instanceof FittedPiece fittedPiece) {
                     BlockBox bounds = fittedPiece.terrainFit();
-                    if (bounds != null) footings.add(new Footing(bounds, bounds.getMinY() - DIRT_HEIGHT, true, false));
+                    if (bounds != null) footings.add(new Footing(bounds, bounds.getMinY() - DIRT_HEIGHT, true, false, GroundBank.DEFAULT, false));
                     continue;
                 }
                 if (!(box || thin) || !(piece instanceof PoolStructurePiece poolPiece)) continue;
                 if (poolPiece.getPoolElement().getProjection() != StructurePool.Projection.RIGID) continue;
                 if (LongbeardMine.isMineElement(poolPiece.getPoolElement())) continue;
                 BlockBox bounds = poolPiece.getBoundingBox();
-                int groundY = StructureGround.groundY(poolPiece);
+                int groundY = StructureGround.groundY(poolPiece, templates);
                 if (groundY > highestGround(bounds) + GROUNDED_GAP) continue;
-                footings.add(new Footing(bounds, groundY - DIRT_HEIGHT, false, box));
+                footings.add(new Footing(bounds, groundY - DIRT_HEIGHT, false, box, bank, own != null));
             }
         }
         return footings;
@@ -744,20 +759,21 @@ public class MiddleEarthChunkGenerator extends ChunkGenerator {
     }
 
     // pulls the terrain to nearby structures. Under a rigid jigsaw piece the ground meets the piece's ground row; out
-    // from its edge the ground eases back to its own height along a smoothstep, over a run twice as long as the height
-    // to make up (3 to STRUCTURE_MARGIN_ADAPT blocks), with a ragged edge, so it reads as a gentle bank, not terraces.
-    // Ground below the floor is filled that way; beard_box also cuts ground above it, beard_thin leaves it.
-    // Code-built FittedPieces blend linearly over the whole margin.
+    // from its edge the ground eases back to its own height along the structure's bank (GroundBank), with a ragged
+    // edge, so it reads as a bank, not terraces. Ground below the floor is filled that way; beard_box also cuts ground
+    // above it, beard_thin leaves it. Code-built FittedPieces blend linearly over the whole margin.
     private static float adaptToStructures(List<Footing> footings, int posX, int posZ, float height) {
         float fitted = height;
         float bestInfluence = 0f;
         float fill = Float.NEGATIVE_INFINITY;
         float cut = Float.POSITIVE_INFINITY;
         int probeY = (int) (DIRT_HEIGHT + height);
-        int reach = STRUCTURE_MARGIN_ADAPT + 1;
-        float ragged = -1f;
+        // the bank the ragged offset was last worked out for: pieces of one structure share theirs
+        GroundBank raggedFor = null;
+        float ragged = 0f;
         for (Footing footing : footings) {
             BlockBox bounds = footing.bounds();
+            int reach = footing.bank().reach();
             // a piece well under the ground (a cellar, a dungeon room) leaves the surface alone
             if (!footing.fitted() && probeY > bounds.getMaxY() + reach) continue;
             int dx = Math.max(0, Math.max(bounds.getMinX() - posX, posX - bounds.getMaxX()));
@@ -774,17 +790,52 @@ public class MiddleEarthChunkGenerator extends ChunkGenerator {
             }
             float diff = height - footing.floor();
             if (diff == 0 || (diff > 0 && !footing.cut())) continue;
-            if (distanceToEdge > 0 && ragged < 0) ragged = (float) (SimplexNoise.noise(posX / 5.0 + 311.0, posZ / 5.0 - 173.0) * BANK_RAGGEDNESS);
-            float run = MathHelper.clamp(2f * Math.abs(diff), 3f, STRUCTURE_MARGIN_ADAPT);
-            float out = distanceToEdge > 0 ? Math.max(0f, distanceToEdge + ragged) : 0f;
-            float t = Math.min(1f, out / run);
-            float weight = 1f - t * t * (3f - 2f * t);
-            float banked = height - weight * diff;
+            GroundBank bank = footing.bank();
+            if (distanceToEdge > 0 && bank != raggedFor) {
+                ragged = bank.ragged(posX, posZ);
+                raggedFor = bank;
+            }
+            float banked = bank.banked(height, diff, distanceToEdge, ragged);
             if (diff < 0) fill = Math.max(fill, banked);
             else cut = Math.min(cut, banked);
         }
         // filling wins over cutting where two pieces disagree, so no piece is left over air
         return Math.max(Math.min(fitted, cut), fill);
+    }
+
+    private static boolean hasOwnBank(List<Footing> footings) {
+        for (Footing footing : footings) {
+            if (footing.ownBank()) return true;
+        }
+        return false;
+    }
+
+    // within reach of a piece whose structure sets its own bank, where the surface follows the banked ground
+    private static boolean nearOwnBank(List<Footing> footings, int posX, int posZ) {
+        for (Footing footing : footings) {
+            if (!footing.ownBank()) continue;
+            BlockBox bounds = footing.bounds();
+            int reach = footing.bank().reach();
+            if (posX >= bounds.getMinX() - reach && posX <= bounds.getMaxX() + reach
+                    && posZ >= bounds.getMinZ() - reach && posZ <= bounds.getMaxZ() + reach) return true;
+        }
+        return false;
+    }
+
+    // the slope of the ground as the structures shape it, over the natural slope's narrow span, so a filled
+    // plateau reads as flat and its bank as steep as it is
+    private static float shapedSlope(MiddleEarthHeightMap.ChunkHeights heights, List<ShapedGround> shapers, List<Footing> footings,
+                                     int x, int z, int posX, int posZ) {
+        int offset = SLOPE_SAMPLE_OFFSET;
+        float east = shaped(heights, shapers, footings, x + offset, z, posX + offset, posZ) - shaped(heights, shapers, footings, x - offset, z, posX - offset, posZ);
+        float south = shaped(heights, shapers, footings, x, z + offset, posX, posZ + offset) - shaped(heights, shapers, footings, x, z - offset, posX, posZ - offset);
+        return (float) Math.toDegrees(Math.atan((Math.abs(east) + Math.abs(south)) / (4f * offset)));
+    }
+
+    private static float shaped(MiddleEarthHeightMap.ChunkHeights heights, List<ShapedGround> shapers, List<Footing> footings, int x, int z, int posX, int posZ) {
+        float height = heights.at(x, z);
+        for (ShapedGround shaper : shapers) height = shaper.shapeGround(posX, posZ, height);
+        return adaptToStructures(footings, posX, posZ, height);
     }
 
     // the deeps: a few ragged layers of bedrock, then a stone basement no cave opens into, shallow water in the grotto

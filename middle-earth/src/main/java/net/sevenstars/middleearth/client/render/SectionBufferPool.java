@@ -53,6 +53,7 @@ public final class SectionBufferPool {
 
     public static GpuBuffer acquire(GpuDevice device, Supplier<String> label, int usage, ByteBuffer data) {
         if (!RenderSystem.isOnRenderThread()) return device.createBuffer(label, usage, data);
+        FrameStats.sectionUploadBytes(data.remaining());
         if (SectionArena.wants(usage)) return SectionArena.acquire(device, label, usage, data);
         long size = sizeClass(data.remaining());
         ArrayDeque<Entry> free = FREE.get(key(usage, size));

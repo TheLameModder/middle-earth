@@ -123,7 +123,7 @@ class ChoppingActivity extends RoutineActivity {
             BlockPos home = npc.getRoutineHome() != null ? npc.getRoutineHome() : npc.getBlockPos();
             routine.setDropOff(routine.carried() == null ? null : routine.site.pickStation(List.of(StationKind.WOOD_PILE), home));
             routine.startReturn(world);
-        } else if(tree != null && random.nextInt(CHOP_SWING_ONE_IN) == 0) {
+        } else if(tree != null && routine.cue(random, CHOP_SWING_ONE_IN)) {
             npc.swingHand(Hand.MAIN_HAND);
             world.playSound(null, tree, SoundEvents.BLOCK_WOOD_HIT, SoundCategory.BLOCKS, CHOP_SOUND_VOLUME, CHOP_SOUND_PITCH + random.nextFloat() * CHOP_SOUND_PITCH_VARIATION);
             cracks(world, tree.up());

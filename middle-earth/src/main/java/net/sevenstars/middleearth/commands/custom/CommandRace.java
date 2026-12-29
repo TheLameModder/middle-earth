@@ -87,7 +87,7 @@ public class CommandRace {
             ServerPlayerEntity targetPlayer = EntityArgumentType.getPlayer(context, PLAYER);
             ServerPlayerEntity source = context.getSource().getPlayer();
             if(source != null){
-                PlayerData playerData = StateSaverAndLoader.getPlayerState(targetPlayer);
+                PlayerData playerData = StateSaverAndLoader.findPlayerState(targetPlayer);
                 if(playerData != null){
                     Identifier id = playerData.getRace();
                     if(id != null){
@@ -113,7 +113,7 @@ public class CommandRace {
             ServerPlayerEntity source = context.getSource().getPlayer();
 
             if(raceId != null && source != null) {
-                    PlayerData playerData = StateSaverAndLoader.getPlayerState(source);
+                    PlayerData playerData = StateSaverAndLoader.getOrCreatePlayerState(source);
                     if(playerData != null){
                         Race race = RaceLookup.getRace(source.getEntityWorld(), raceId);
                         if(race != null){
@@ -137,7 +137,7 @@ public class CommandRace {
         ServerPlayerEntity source = context.getSource().getPlayer();
 
         if(raceId != null && targetPlayer != null) {
-            PlayerData playerData = StateSaverAndLoader.getPlayerState(targetPlayer);
+            PlayerData playerData = StateSaverAndLoader.getOrCreatePlayerState(targetPlayer);
             if(playerData != null){
                 Race race = RaceLookup.getRace(targetPlayer.getEntityWorld(), raceId);
                 if(race != null){
@@ -167,7 +167,7 @@ public class CommandRace {
             ServerPlayerEntity source = context.getSource().getPlayer();
 
             if(source != null) {
-                PlayerData playerData = StateSaverAndLoader.getPlayerState(source);
+                PlayerData playerData = StateSaverAndLoader.getOrCreatePlayerState(source);
                 if(playerData != null){
                     RaceUtil.updateRace(source, null, true);
                     RaceUtil.reset(source);
@@ -186,7 +186,6 @@ public class CommandRace {
         ServerPlayerEntity targetPlayer = EntityArgumentType.getPlayer(context, PLAYER);
         ServerPlayerEntity source = context.getSource().getPlayer();
 
-        PlayerData playerData = StateSaverAndLoader.getPlayerState(targetPlayer);
         if(targetPlayer != null){
             RaceUtil.updateRace(targetPlayer, null, true);
             RaceUtil.reset(targetPlayer);

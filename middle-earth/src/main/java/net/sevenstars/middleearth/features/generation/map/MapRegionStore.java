@@ -1,5 +1,7 @@
 package net.sevenstars.middleearth.features.generation.map;
 
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.sevenstars.middleearth.features.generation.biomes.surface.MapBasedBiomePool;
 import net.sevenstars.middleearth.features.generation.biomes.surface.MapBasedCustomBiome;
 import net.sevenstars.middleearth.utils.resources.FileUtils;
@@ -18,8 +20,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -32,12 +32,23 @@ import java.util.concurrent.ThreadLocalRandom;
  *
  * Layout (little endian): int MAGIC, int VERSION, int width, int height, int palette size (0: no biome image), int
  * index bytes, int height bytes per pixel (0: no height image), int[palette] ARGB, then the indices, then the heights.
+ * Images are streamed from the PNG a strip of rows at a time (StripPngReader), so a bake holds under 1 MB of pixels; a
+ * PNG in another form is decoded whole instead, which gives the same store.
  */
-final class MapRegionStore {
+public final class MapRegionStore {
     private static final Logger LOGGER = LoggerFactory.getLogger("middle-earth/map");
     private static final int MAGIC = 0x4D455247, VERSION = 1, HEADER = 7 * 4;
-    // two decoded images per bake (~64 MB): at most two bakes at once keeps the first visit to new land off the heap's edge
+    private static final int HEIGHT_BYTES_OFFSET = 6 * 4;
+    // 3000 x 64 ARGB values: 768 KB, under G1's humongous size
+    private static final int STRIP_ROWS = 64;
+    // a streamed bake holds under 1 MB, but one decoded whole holds both images (~64 MB): at most two bakes at once keeps
+    // the first visit to new land off the heap's edge even then
     private static final Semaphore BAKES = new Semaphore(2);
+    // regions already logged as decoded whole, so each is logged once
+    private static final java.util.Set<String> DECODED_WHOLE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** How a bake reads the images: streamed in strips, or decoded whole as before (the fallback, and tests' reference). */
+    public enum Decode { STREAMED, WHOLE }
 
     final int width, height;
     private final MappedByteBuffer data;
@@ -142,6 +153,10 @@ final class MapRegionStore {
     private static final java.util.concurrent.LinkedBlockingDeque<Long> AHEAD = new java.util.concurrent.LinkedBlockingDeque<>();
     private static final java.util.Set<Long> QUEUED = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static volatile Thread baker;
+    private static final long[] RETRY_DELAYS_MS = {5_000, 30_000};
+    private static final java.util.Map<Long, Integer> FAILED = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Called with each region's key as the baker takes it, before anything is read; tests set it. */
+    public static volatile java.util.function.LongConsumer bakeHook;
 
     /** a region was just loaded: its neighbours go to the front of the queue, and the baker starts on first use */
     static void touched(int rx, int rz) {
@@ -167,6 +182,10 @@ final class MapRegionStore {
         Thread t = new Thread(MapRegionStore::bakeAhead, "ME region baker");
         t.setDaemon(true);
         t.setPriority(Thread.MIN_PRIORITY);
+        t.setUncaughtExceptionHandler((thread, e) -> {
+            LOGGER.error("The map region baker stopped; it starts again when new land is loaded", e);
+            baker = null;
+        });
         baker = t;
         t.start();
     }
@@ -175,24 +194,77 @@ final class MapRegionStore {
         try {
             while (true) {
                 long k = AHEAD.takeFirst();
-                if (lowDisk) continue;
-                if (!QUEUED.add(k)) continue;
-                int x = (int) (k >> 32), z = (int) k;
-                String biomePath = MiddleEarthMapConfigs.BIOME_PATH.formatted(MiddleEarthMapConfigs.MAP_ITERATION) + MiddleEarthMapConfigs.IMAGE_NAME.formatted(x, z);
-                String heightPath = MiddleEarthMapConfigs.HEIGHT_PATH + MiddleEarthMapConfigs.IMAGE_NAME.formatted(x, z);
-                File biomeFile = new File(biomePath), heightFile = new File(heightPath);
-                if (!biomeFile.exists() && !heightFile.exists()) continue;
-                Path file = fileFor(biomeFile, heightFile, x, z);
-                if (Files.exists(file)) continue;
+                if (lowDisk || !QUEUED.add(k)) continue;
                 try {
-                    bake(dir(), x + "_" + z + "_", file, biomePath, heightPath);
-                } catch (IOException | RuntimeException e) {
-                    LOGGER.warn("Map region {}_{} couldn't be baked ahead; it will be baked when first used", x, z, e);
+                    bakeQueued(k);
+                    FAILED.remove(k);
+                } catch (OutOfMemoryError e) {
+                    retryLater(k);
                 }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    private static void bakeQueued(long k) {
+        java.util.function.LongConsumer hook = bakeHook;
+        if (hook != null) hook.accept(k);
+        int x = (int) (k >> 32), z = (int) k;
+        String biomePath = biomePath(x, z), heightPath = heightPath(x, z);
+        File biomeFile = new File(biomePath), heightFile = new File(heightPath);
+        if (!biomeFile.exists() && !heightFile.exists()) return;
+        Path file = fileFor(biomeFile, heightFile, x, z);
+        if (Files.exists(file)) return;
+        try {
+            bake(dir(), x + "_" + z + "_", file, biomePath, heightPath);
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Map region {}_{} couldn't be baked ahead; it will be baked when first used", x, z, e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    // a bake that ran out of memory waits, then goes to the back of the queue; after the last retry it bakes on first use
+    private static void retryLater(long k) throws InterruptedException {
+        int failures = FAILED.merge(k, 1, Integer::sum);
+        long delay = retryDelayMs(failures);
+        int x = (int) (k >> 32), z = (int) k;
+        if (delay < 0) {
+            FAILED.remove(k);
+            LOGGER.warn("Map region {}_{} ran out of memory baking ahead {} times; it will be baked when first used", x, z, failures - 1);
+            return;
+        }
+        if (failures == 1) LOGGER.warn("Map region {}_{} ran out of memory baking ahead; trying again in {} s", x, z, delay / 1000);
+        QUEUED.remove(k);
+        Thread.sleep(delay);
+        AHEAD.offerLast(k);
+    }
+
+    /** The wait before a region whose bake ran out of memory is tried again, after this many failures; -1 to stop. */
+    public static long retryDelayMs(int failures) {
+        return failures >= 1 && failures <= RETRY_DELAYS_MS.length ? RETRY_DELAYS_MS[failures - 1] : -1;
+    }
+
+    /** Puts one region at the front of the bake-ahead queue, even one queued before, and starts the baker. */
+    public static void bakeAheadNow(int rx, int rz) {
+        long k = pack(rx, rz);
+        QUEUED.remove(k);
+        AHEAD.offerFirst(k);
+        if (baker == null) startBaker(rx, rz);
+    }
+
+    /** Where the store for a region's current images lives (it may not be baked yet). */
+    public static Path regionFile(int rx, int rz) {
+        return fileFor(new File(biomePath(rx, rz)), new File(heightPath(rx, rz)), rx, rz);
+    }
+
+    public static String biomePath(int rx, int rz) {
+        return MiddleEarthMapConfigs.BIOME_PATH.formatted(MiddleEarthMapConfigs.MAP_ITERATION) + MiddleEarthMapConfigs.IMAGE_NAME.formatted(rx, rz);
+    }
+
+    public static String heightPath(int rx, int rz) {
+        return MiddleEarthMapConfigs.HEIGHT_PATH + MiddleEarthMapConfigs.IMAGE_NAME.formatted(rx, rz);
     }
 
     private static int regionsPerSide() {
@@ -239,92 +311,202 @@ final class MapRegionStore {
         try {
             if (Files.exists(file)) return;
             Files.createDirectories(dir);
-            // checked before decoding: the largest a region's file can be (2-byte indices, 4-byte heights)
-            long size = (long) MiddleEarthMapConfigs.REGION_SIZE * MiddleEarthMapConfigs.REGION_SIZE * 6 + (1 << 20);
-            long free = Files.getFileStore(dir).getUsableSpace();
-            if (free < size + DISK_RESERVE) {
-                if (!lowDisk) LOGGER.warn("Under {} MB of free disk space left: map regions are no longer cached to disk", (size + DISK_RESERVE) >> 20);
-                lowDisk = true;
-                throw new IOException("not enough free disk space for the region cache (%d MB free)".formatted(free >> 20));
-            }
-            lowDisk = false;
-            BufferedImage biomeImage = FileUtils.getInstance().getRunImage(biomePath);
-            BufferedImage heightImage = FileUtils.getInstance().getRunImage(heightPath);
-            int w = biomeImage != null ? biomeImage.getWidth() : heightImage.getWidth();
-            int h = biomeImage != null ? biomeImage.getHeight() : heightImage.getHeight();
-            if (biomeImage != null && heightImage != null && (heightImage.getWidth() != w || heightImage.getHeight() != h))
-                throw new IOException("biome and height images differ in size");
-
-            int[] biomeRgb = biomeImage == null ? null : biomeImage.getRGB(0, 0, w, h, null, 0, w);
-            biomeImage = null;
-            Map<Integer, Integer> palette = new HashMap<>();
-            int[] paletteRgb = new int[0];
-            if (biomeRgb != null) {
-                for (int argb : biomeRgb) palette.putIfAbsent(argb, palette.size());
-                if (palette.size() > 65536) throw new IOException("more than 65536 biome colours");
-                paletteRgb = new int[palette.size()];
-                for (Map.Entry<Integer, Integer> e : palette.entrySet()) paletteRgb[e.getValue()] = e.getKey();
-            }
-            int indexBytes = paletteRgb.length > 256 ? 2 : 1;
-            int[] heightRgb = heightImage == null ? null : heightImage.getRGB(0, 0, w, h, null, 0, w);
-            heightImage = null;
-            int heightBytes = 0;
-            if (heightRgb != null) {
-                heightBytes = 3;
-                for (int argb : heightRgb) if (argb >>> 24 != 0xFF) { heightBytes = 4; break; }
-            }
-
+            checkDiskSpace(dir);
             Path tmp = dir.resolve(stem + "tmp" + ThreadLocalRandom.current().nextInt(1 << 30));
             boolean moved = false;
             try {
-            try (FileChannel ch = FileChannel.open(tmp, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-                ByteBuffer buf = ByteBuffer.allocateDirect(1 << 20).order(ByteOrder.LITTLE_ENDIAN);
-                buf.putInt(MAGIC).putInt(VERSION).putInt(w).putInt(h).putInt(paletteRgb.length).putInt(indexBytes).putInt(heightBytes);
-                for (int argb : paletteRgb) {
-                    if (buf.remaining() < 4) drain(ch, buf);
-                    buf.putInt(argb);
+                writeStore(tmp, biomePath, heightPath);
+                try {
+                    Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE);
+                    moved = true;
+                } catch (IOException e) {
+                    // another process baked the same region first and may have it mapped
+                    if (!Files.exists(file)) throw e;
                 }
-                if (biomeRgb != null) {
-                    for (int argb : biomeRgb) {
-                        if (buf.remaining() < 2) drain(ch, buf);
-                        int index = palette.get(argb);
-                        if (indexBytes == 1) buf.put((byte) index);
-                        else buf.putShort((short) index);
-                    }
-                }
-                if (heightRgb != null) {
-                    for (int argb : heightRgb) {
-                        if (buf.remaining() < 4) drain(ch, buf);
-                        buf.put((byte) (argb >> 16)).put((byte) (argb >> 8)).put((byte) argb);
-                        if (heightBytes == 4) buf.put((byte) (argb >>> 24));
-                    }
-                }
-                drain(ch, buf);
-                ch.force(false);
-            }
-            try {
-                Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE);
-                moved = true;
-            } catch (IOException e) {
-                // another process baked the same region first and may have it mapped
-                if (!Files.exists(file)) throw e;
-            }
             } finally {
                 if (!moved) Files.deleteIfExists(tmp);
             }
-            // older bakes of this region (an earlier map) go; a file still mapped somewhere stays until next time
-            try (DirectoryStream<Path> old = Files.newDirectoryStream(dir, stem + "*")) {
-                for (Path p : old) {
-                    if (p.equals(file)) continue;
-                    try {
-                        Files.deleteIfExists(p);
-                    } catch (IOException ignored) {
-                    }
-                }
-            }
+            deleteOlderBakes(dir, stem, file);
         } finally {
             BAKES.release();
         }
+    }
+
+    // checked before decoding: the largest a region's file can be (2-byte indices, 4-byte heights)
+    private static void checkDiskSpace(Path dir) throws IOException {
+        long size = (long) MiddleEarthMapConfigs.REGION_SIZE * MiddleEarthMapConfigs.REGION_SIZE * 6 + (1 << 20);
+        long free = Files.getFileStore(dir).getUsableSpace();
+        if (free < size + DISK_RESERVE) {
+            if (!lowDisk) LOGGER.warn("Under {} MB of free disk space left: map regions are no longer cached to disk", (size + DISK_RESERVE) >> 20);
+            lowDisk = true;
+            throw new IOException("not enough free disk space for the region cache (%d MB free)".formatted(free >> 20));
+        }
+        lowDisk = false;
+    }
+
+    // older bakes of this region (an earlier map) go; a file still mapped somewhere stays until next time
+    private static void deleteOlderBakes(Path dir, String stem, Path file) throws IOException {
+        try (DirectoryStream<Path> old = Files.newDirectoryStream(dir, stem + "*")) {
+            for (Path p : old) {
+                if (p.equals(file)) continue;
+                try {
+                    Files.deleteIfExists(p);
+                } catch (IOException ignored) {
+                    // still mapped by this or another process
+                }
+            }
+        }
+    }
+
+    /**
+     * Writes the store for these images to {@code out}, a new file: streamed, or decoded whole when streaming fails for
+     * any reason (a PNG not in the streamed form, damage, sizes that only disagree in a damaged header), so the result is
+     * always what the whole decode gives. Only one image is read at a time, a strip of rows into one reused array.
+     */
+    public static void writeStore(Path out, String biomePath, String heightPath) throws IOException {
+        try {
+            writeStore(out, biomePath, heightPath, Decode.STREAMED);
+        } catch (IOException e) {
+            if (DECODED_WHOLE.add(biomePath + "|" + heightPath))
+                LOGGER.info("Map images {} and {} decoded whole for their bake: {}", biomePath, heightPath, e.getMessage());
+            Files.deleteIfExists(out);
+            writeStore(out, biomePath, heightPath, Decode.WHOLE);
+        }
+    }
+
+    /** As writeStore, reading the images only the given way: STREAMED throws Unsupported for a PNG it can't stream. */
+    public static void writeStore(Path out, String biomePath, String heightPath, Decode decode) throws IOException {
+        MapImage biomeImage = MapImage.open(biomePath, decode);
+        MapImage heightImage = biomeImage == null ? MapImage.open(heightPath, decode) : null;
+        MapImage first = biomeImage != null ? biomeImage : heightImage;
+        if (first == null) throw new IOException("neither map image can be read");
+        int w = first.width, h = first.height;
+        int[] strip = new int[w * Math.min(h, STRIP_ROWS)];
+        Int2IntOpenHashMap palette = new Int2IntOpenHashMap();
+        IntArrayList paletteRgb = new IntArrayList();
+        if (biomeImage != null) collectPalette(biomeImage, strip, palette, paletteRgb);
+        if (paletteRgb.size() > 65536) throw new IOException("more than 65536 biome colours");
+        int indexBytes = paletteRgb.size() > 256 ? 2 : 1;
+        try (FileChannel ch = FileChannel.open(out, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            ByteBuffer buf = ByteBuffer.allocateDirect(1 << 20).order(ByteOrder.LITTLE_ENDIAN);
+            // the height bytes are filled in once the height image has been read
+            buf.putInt(MAGIC).putInt(VERSION).putInt(w).putInt(h).putInt(paletteRgb.size()).putInt(indexBytes).putInt(0);
+            for (int i = 0; i < paletteRgb.size(); i++) {
+                if (buf.remaining() < 4) drain(ch, buf);
+                buf.putInt(paletteRgb.getInt(i));
+            }
+            if (biomeImage != null) {
+                writeIndices(ch, buf, biomeImage, strip, palette, indexBytes);
+                biomeImage = null;
+                heightImage = MapImage.open(heightPath, decode);
+            }
+            int heightBytes = 0;
+            if (heightImage != null) {
+                if (heightImage.width != w || heightImage.height != h) throw new IOException("biome and height images differ in size");
+                heightBytes = hasTransparency(heightImage, strip) ? 4 : 3;
+                writeHeights(ch, buf, heightImage, strip, heightBytes);
+            }
+            drain(ch, buf);
+            ch.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(0, heightBytes), HEIGHT_BYTES_OFFSET);
+            ch.force(false);
+        }
+    }
+
+    // one map image: its size, and its pixels a strip at a time, from the PNG (a new reader per pass) or a whole decode
+    private static final class MapImage {
+        final int width, height;
+        final boolean mayHaveAlpha;
+        private final Path file;
+        private final BufferedImage whole;
+
+        private MapImage(Path file, BufferedImage whole, int width, int height, boolean mayHaveAlpha) {
+            this.file = file;
+            this.whole = whole;
+            this.width = width;
+            this.height = height;
+            this.mayHaveAlpha = mayHaveAlpha;
+        }
+
+        // null when the file is missing or (decoded whole) unreadable, as getRunImage gives
+        static MapImage open(String path, Decode decode) throws IOException {
+            if (decode == Decode.WHOLE) {
+                BufferedImage image = FileUtils.getInstance().getRunImage(path);
+                return image == null ? null : new MapImage(null, image, image.getWidth(), image.getHeight(), true);
+            }
+            Path file = Path.of(path);
+            if (!Files.exists(file)) return null;
+            try (StripPngReader reader = StripPngReader.open(file)) {
+                return new MapImage(file, null, reader.width(), reader.height(), reader.hasAlpha());
+            }
+        }
+
+        // the getRGB values in row order, a strip of rows at a time
+        void forEachStrip(int[] strip, Strip each) throws IOException {
+            int rows = strip.length / width;
+            if (whole != null) {
+                for (int y = 0; y < height; y += rows) {
+                    int n = Math.min(rows, height - y);
+                    whole.getRGB(0, y, width, n, strip, 0, width);
+                    each.accept(strip, n * width);
+                }
+                return;
+            }
+            try (StripPngReader reader = StripPngReader.open(file)) {
+                if (reader.width() != width || reader.height() != height) throw new StripPngReader.Unsupported("changed while baking");
+                for (int y = 0; y < height; y += rows) {
+                    int n = Math.min(rows, height - y);
+                    reader.readRows(strip, n);
+                    each.accept(strip, n * width);
+                }
+            }
+        }
+    }
+
+    private interface Strip {
+        void accept(int[] argb, int count) throws IOException;
+    }
+
+    // each colour's index is the order it is first met in
+    private static void collectPalette(MapImage image, int[] strip, Int2IntOpenHashMap palette, IntArrayList paletteRgb) throws IOException {
+        image.forEachStrip(strip, (argb, count) -> {
+            for (int i = 0; i < count; i++) {
+                if (palette.containsKey(argb[i])) continue;
+                palette.put(argb[i], paletteRgb.size());
+                paletteRgb.add(argb[i]);
+            }
+        });
+    }
+
+    private static void writeIndices(FileChannel ch, ByteBuffer buf, MapImage image, int[] strip, Int2IntOpenHashMap palette, int indexBytes) throws IOException {
+        image.forEachStrip(strip, (argb, count) -> {
+            for (int i = 0; i < count; i++) {
+                if (buf.remaining() < 2) drain(ch, buf);
+                int index = palette.get(argb[i]);
+                if (indexBytes == 1) buf.put((byte) index);
+                else buf.putShort((short) index);
+            }
+        });
+    }
+
+    // a PNG without an alpha channel gives opaque pixels only, so needs no pass
+    private static boolean hasTransparency(MapImage image, int[] strip) throws IOException {
+        if (!image.mayHaveAlpha) return false;
+        boolean[] any = new boolean[1];
+        image.forEachStrip(strip, (argb, count) -> {
+            for (int i = 0; i < count && !any[0]; i++) if (argb[i] >>> 24 != 0xFF) any[0] = true;
+        });
+        return any[0];
+    }
+
+    private static void writeHeights(FileChannel ch, ByteBuffer buf, MapImage image, int[] strip, int heightBytes) throws IOException {
+        image.forEachStrip(strip, (argb, count) -> {
+            for (int i = 0; i < count; i++) {
+                if (buf.remaining() < 4) drain(ch, buf);
+                int v = argb[i];
+                buf.put((byte) (v >> 16)).put((byte) (v >> 8)).put((byte) v);
+                if (heightBytes == 4) buf.put((byte) (v >>> 24));
+            }
+        });
     }
 
     private static void drain(FileChannel ch, ByteBuffer buf) throws IOException {

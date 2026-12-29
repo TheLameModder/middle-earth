@@ -1,0 +1,7 @@
+{
+  "parent": "middle-earth:block/calcite_statue_bottom",
+  "textures": {
+    "1": "middle-earth:block/calcite_statue_cracked_aged",
+    "particle": "middle-earth:block/calcite_statue_cracked_aged"
+  }
+}

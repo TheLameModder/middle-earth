@@ -2,7 +2,6 @@ package net.sevenstars.middleearth.features.smithing.block.forge;
 
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.block.BlockState;
-import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.sound.SoundCategory;
@@ -25,6 +24,7 @@ import net.sevenstars.middleearth.features.smithing.block.coalforge.CoalForgeBlo
 import net.sevenstars.middleearth.features.smithing.block.coalforge.CoalForgeBlockEntity;
 import net.sevenstars.middleearth.features.cooking.CookingItems;
 import net.sevenstars.middleearth.features.cooking.hearth.HearthCooking;
+import net.sevenstars.middleearth.features.smithing.tongs.TongsWork;
 import net.sevenstars.middleearth.item.items.rings.RefineryTongsItem;
 import net.sevenstars.middleearth.wheel.CrosshairHuds;
 import net.sevenstars.middleearth.wheel.HudView;
@@ -170,36 +170,20 @@ public final class ForgeClicks {
         Hand tongsHand = ForgeHold.tongsHand(player);
         if (tongsHand == null) return false;
         ItemStack tongs = player.getStackInHand(tongsHand);
-        ItemStack piece = RefineryTongsItem.held(tongs);
-        if (piece.isEmpty()) {
-            if (bed.pieces().stream().allMatch(ItemStack::isEmpty)) return false;
-            if (!RefineryTongsItem.canGrip(tongs, bed.hottest())) {
-                if (!world.isClient()) RefineryTongsItem.tooWeak(player);
-                return false;
-            }
-            if (!world.isClient()) {
-                RefineryTongsItem.hold(tongs, bed.takeHottest());
-                RefineryTongsItem.wear(player, tongs);
-                placed(world, station);
-            }
-            return true;
+        TongsWork.Result result = RefineryTongsItem.held(tongs).isEmpty()
+            ? TongsWork.fromBed(world, station, player, tongs) : TongsWork.toBed(world, station, player, tongs);
+        if (!world.isClient()) refuse(player, result);
+        return result == TongsWork.Result.DONE;
+    }
+
+    // why the tongs could not move a piece at the forge
+    private static void refuse(PlayerEntity player, TongsWork.Result result) {
+        switch (result) {
+            case TOO_WEAK -> RefineryTongsItem.tooWeak(player);
+            case BLOCKED -> player.sendMessage(Text.translatable(LANG + "crucible_in"), true);
+            case FULL -> player.sendMessage(Text.translatable(LANG + "full"), true);
+            case DONE, NOTHING -> { }
         }
-        if (!RefineryTongsItem.heatable(piece)) return false;
-        if (station.crucible() != null && station.crucibleAlone()) {
-            if (!world.isClient()) player.sendMessage(Text.translatable(LANG + "crucible_in"), true);
-            return false;
-        }
-        if (bed.free() < 0) {
-            if (!world.isClient()) player.sendMessage(Text.translatable(LANG + "full"), true);
-            return false;
-        }
-        if (!world.isClient()) {
-            bed.place(piece);
-            tongs.remove(DataComponentTypes.CONTAINER);
-            RefineryTongsItem.wear(player, tongs);
-            placed(world, station);
-        }
-        return true;
     }
 
     // a crucible set in the hearth (from crucible tongs or a Crucible item by hand) or lifted out with empty crucible tongs;

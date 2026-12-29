@@ -10,6 +10,7 @@ import net.sevenstars.middleearth.features.generation.biomes.BiomeColorsDTO;
 import net.sevenstars.middleearth.features.generation.biomes.BiomeKeyRegistryME;
 import net.sevenstars.middleearth.features.generation.worldfeatures.boulder.BoulderPlacedFeatureRegistryME;
 import net.sevenstars.middleearth.features.generation.worldfeatures.misc.MiscPlacedFeatureRegistryME;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.RegionalTrees;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.TreePlacedFeatureRegistryME;
 import net.sevenstars.middleearth.features.generation.worldfeatures.vegetation.VegetationPlacedFeatureRegistryME;
 import net.sevenstars.middleearth.features.generation.spawners.SpawnSettingsBuilderME;
@@ -34,8 +35,8 @@ public class BiomesME {
         createTolMorwenBiome(context, BiomeKeyRegistryME.TOL_MORWEN);
         createTolFuinHighlandsBiome(context, BiomeKeyRegistryME.TOL_FUIN_HIGHLANDS);
         createTaurNuFuinBiome(context, BiomeKeyRegistryME.TAUR_NU_FUIN);
-        createHimlingBiome(context, BiomeKeyRegistryME.HIMLING_SLOPES, false);
-        createHimlingBiome(context, BiomeKeyRegistryME.HIMLING_CROWN, true);
+        createHimringBiome(context, BiomeKeyRegistryME.HIMRING_SLOPES, false);
+        createHimringBiome(context, BiomeKeyRegistryME.HIMRING_CROWN, true);
         createBelfalasBiome(context, BiomeKeyRegistryME.BELFALAS, 0);
         createBelfalasShoresBiome(context, BiomeKeyRegistryME.BELFALAS_BEACH);
         createWesternShoresBiome(context, BiomeKeyRegistryME.WESTERN_SHORES);
@@ -496,8 +497,8 @@ public class BiomesME {
         registerBiome(context, biomeRegistryKey, spawnSettings, generationSettings);
     }
 
-    // Himling: windy heath with aeglos thickets on the slopes, a bald stony crown with seregon spreading over the rock
-    public static void createHimlingBiome(Registerable<Biome> context, RegistryKey<Biome> biomeRegistryKey, boolean crown) {
+    // Himring: windy heath with aeglos thickets on the slopes, a bald stony crown with seregon spreading over the rock
+    public static void createHimringBiome(Registerable<Biome> context, RegistryKey<Biome> biomeRegistryKey, boolean crown) {
         SpawnSettings.Builder spawnSettings = new SpawnSettings.Builder();
         if (crown) {
             SpawnSettingsBuilderME.addMountainsMobs(spawnSettings);
@@ -765,7 +766,7 @@ public class BiomesME {
             BiomeFeaturesME.addWildLettuce(vegetation);
             BiomeFeaturesME.addCoarseDirtOre(vegetation);
             BiomeFeaturesME.addGravelOre(vegetation);
-            BiomeFeaturesME.addExtremelyRareSpruceTrees(vegetation);
+            BiomeFeaturesME.addScarceOpenSpruceGroups(vegetation);
             BiomeFeaturesME.addOakBushes(vegetation);
             BiomeFeaturesME.addTallGrass(vegetation);
         }else if(step == 1) { // Forest
@@ -1087,14 +1088,14 @@ public class BiomesME {
             BiomeFeaturesME.addFirTrees(vegetation);
             BiomeFeaturesME.addLarchTrees(vegetation);
             BiomeFeaturesME.addPineTrees(vegetation);
-            BiomeFeaturesME.addScarceSpruceTrees(vegetation);
+            BiomeFeaturesME.addOpenSpruceGroups(vegetation);
             BiomeFeaturesME.addCommonSpruceBushes(vegetation);
         } else if (step == 1) {
             //ModBiomeFeatures.addStoneGrassOre(vegetation);
             BiomeFeaturesME.addRareFirTrees(vegetation);
             BiomeFeaturesME.addSparseLarchTrees(vegetation);
             BiomeFeaturesME.addSparsePineTrees(vegetation);
-            BiomeFeaturesME.addScarceSpruceTrees(vegetation);
+            BiomeFeaturesME.addOpenSpruceGroups(vegetation);
             vegetation.add(VegetationPlacedFeatures.PATCH_LARGE_FERN);
             vegetation.add(VegetationPlacedFeatures.PATCH_GRASS_TAIGA);
             vegetation.add(VegetationPlacedFeatures.PATCH_BERRY_RARE);
@@ -1106,7 +1107,7 @@ public class BiomesME {
             BiomeFeaturesME.addCoarseDirtOre(vegetation);
             BiomeFeaturesME.addSpruceBushes(vegetation);
             BiomeFeaturesME.addDolomiteBoulder(vegetation);
-            BiomeFeaturesME.addVeryRareSpruceTrees(vegetation);
+            BiomeFeaturesME.addRareOpenSpruceGroups(vegetation);
         }
         BiomeFeaturesME.addGravelOre(vegetation);
         BiomeFeaturesME.addAbundantTuffOre(vegetation);
@@ -4740,6 +4741,7 @@ public class BiomesME {
 
     public static void registerBiome(Registerable<Biome> context, RegistryKey<Biome> biomeRegistryKey, SpawnSettings.Builder spawnSettings, GenerationSettings.LookupBackedBuilder generationSettings, float temperature, boolean precipitation, boolean... removeDefaultOres) {
         net.sevenstars.middleearth.features.generation.worldfeatures.tree.FruitTrees.add(biomeRegistryKey, vegetation);
+        RegionalTrees.add(biomeRegistryKey, vegetation);
         if(removeDefaultOres.length == 0) {
             undergroundOres.add(OrePlacedFeatures.ORE_DIRT);
             undergroundOres.add(OrePlacedFeatures.ORE_GRAVEL);

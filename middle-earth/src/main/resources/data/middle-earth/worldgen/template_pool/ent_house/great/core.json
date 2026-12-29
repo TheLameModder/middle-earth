@@ -1,0 +1,15 @@
+{
+  "name": "middle-earth:ent_house/great/core",
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "middle-earth:ent_house/great/core",
+        "projection": "rigid",
+        "processors": "middle-earth:ent_house"
+      }
+    }
+  ]
+}

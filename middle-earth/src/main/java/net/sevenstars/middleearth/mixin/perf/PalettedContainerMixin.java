@@ -14,6 +14,7 @@ import net.minecraft.world.chunk.Palette;
 import net.minecraft.world.chunk.PaletteResizeListener;
 
 import java.util.function.IntConsumer;
+import net.sevenstars.middleearth.perf.DistinctIndexFilter;
 
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 
@@ -23,7 +24,7 @@ import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
  * it, a second thread gets the same crash report vanilla gives. One-value sections share their data (SharedSlices).
  */
 @Mixin(PalettedContainer.class)
-public abstract class PalettedContainerMixin {
+public abstract class PalettedContainerMixin implements net.sevenstars.middleearth.perf.DistinctValues {
     @Unique private volatile Thread middleearth$owner;
     @SuppressWarnings("rawtypes")
     @Unique private static final AtomicReferenceFieldUpdater<PalettedContainer, Thread> MIDDLEEARTH$OWNER =
@@ -101,6 +102,17 @@ public abstract class PalettedContainerMixin {
         return indices;
     }
 
+    // the biome walk of feature placement asks each section for its values; this answers without a set per section
+    @Override
+    public void middleearth$forEachDistinct(java.util.function.Consumer<Object> action) {
+        PalettedContainer.Data<Object> d = data;
+        if (d.storage() instanceof EmptyPaletteStorage) {
+            action.accept(d.palette().get(0));
+            return;
+        }
+        DistinctIndexFilter.forEachDistinctValue(d.storage(), d.palette(), action);
+    }
+
     @Unique private static final ThreadLocal<int[]> MIDDLEEARTH$INDICES = ThreadLocal.withInitial(() -> new int[4096]);
     @Unique private static final ThreadLocal<int[]> MIDDLEEARTH$BIOME_INDICES = ThreadLocal.withInitial(() -> new int[64]);
 
@@ -112,14 +124,6 @@ public abstract class PalettedContainerMixin {
             add.accept(0);
             return;
         }
-        long[] seen = new long[1];
-        original.call(storage, (IntConsumer) index -> {
-            if (index >= 64) {
-                add.accept(index);
-            } else if ((seen[0] & (1L << index)) == 0) {
-                seen[0] |= 1L << index;
-                add.accept(index);
-            }
-        });
+        DistinctIndexFilter.forEachDistinct(storage, add, original);
     }
 }

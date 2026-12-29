@@ -20,13 +20,17 @@ import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.ProjectionMatrix2;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.command.OrderedRenderCommandQueueImpl;
+import net.minecraft.client.render.command.RenderDispatcher;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.texture.GlTexture;
+import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.Identifier;
@@ -44,9 +48,10 @@ import org.lwjgl.opengl.GL30;
  * showing the picture for its facing and step, lit by its own light level, so capes, crests and hair look as they
  * should while costing one quad; every card uses the same sheet, so a crowd batches into one draw.
  * <p>
- * Baking happens at the start of a frame, before the world is drawn (the command queue is empty then), one outfit a
- * frame. Outfits not seen for a while give their place up to new ones (least recently used). Until an outfit is baked
- * the NPC draws as usual.
+ * Baking happens at the start of a frame, before the world is drawn, one outfit a frame, through a command queue and
+ * vertex buffers of its own that are drawn out before the bake's target is put back: nothing of a bake (held items
+ * above all, which sit in buffers the world pass draws later) can reach the world's frame. Outfits not seen for a
+ * while give their place up to new ones (least recently used). Until an outfit is baked the NPC draws as usual.
  */
 @Environment(EnvType.CLIENT)
 public final class NpcSprites {
@@ -69,6 +74,11 @@ public final class NpcSprites {
     private static GpuTexture atlas, scratch, scratchDepth;
     private static GpuTextureView scratchView, scratchDepthView;
     private static ProjectionMatrix2 projection;
+    // the bake's own queue and buffers, made once with the sheet and kept for the session as it is
+    private static final int BAKE_BUFFER_BYTES = 1 << 20;
+    private static OrderedRenderCommandQueueImpl bakeQueue;
+    private static VertexConsumerProvider.Immediate bakeBuffers, bakeCrumbling;
+    private static RenderDispatcher bakeDispatcher;
     private static boolean failed;
     private static boolean baking;
     private static int baked;
@@ -183,7 +193,13 @@ public final class NpcSprites {
                 sampler = RenderSystem.getSamplerCache().get(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.NEAREST, true);
             }
         };
-        MinecraftClient.getInstance().getTextureManager().registerTexture(ATLAS_ID, texture);
+        MinecraftClient client = MinecraftClient.getInstance();
+        client.getTextureManager().registerTexture(ATLAS_ID, texture);
+        bakeQueue = new OrderedRenderCommandQueueImpl();
+        bakeBuffers = VertexConsumerProvider.immediate(new BufferAllocator(BAKE_BUFFER_BYTES));
+        bakeCrumbling = VertexConsumerProvider.immediate(new BufferAllocator(BAKE_BUFFER_BYTES / 8));
+        bakeDispatcher = new RenderDispatcher(bakeQueue, client.getBlockRenderManager(), bakeBuffers, client.getAtlasManager(),
+                client.getBufferBuilders().getOutlineVertexConsumers(), bakeCrumbling, client.textRenderer);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -227,8 +243,8 @@ public final class NpcSprites {
                     matrices.translate(CELL_W / 2f, CELL_H - FOOT, 0);
                     matrices.scale(PPB, PPB, -PPB);
                     matrices.multiply(new Quaternionf().rotateZ((float) Math.PI));
-                    client.getEntityRenderDispatcher().render(state, camera, 0, 0, 0, matrices, client.gameRenderer.getEntityRenderDispatcher().getQueue());
-                    client.gameRenderer.getEntityRenderDispatcher().render();
+                    client.getEntityRenderDispatcher().render(state, camera, 0, 0, 0, matrices, bakeQueue);
+                    drawBake();
                     encoder.copyTextureToTexture(scratch, atlas, 0, baseX + dir * CELL_W, baseY + frame * CELL_H, 0, 0, CELL_W, CELL_H);
                 }
             }
@@ -242,6 +258,15 @@ public final class NpcSprites {
         GlStateManager._bindTexture(((GlTexture) atlas).getGlId());
         GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
         GlStateManager._bindTexture(0);
+    }
+
+    // everything one facing queued, drawn into the scratch target now: commands, layered parts, then every buffer
+    private static void drawBake() {
+        bakeDispatcher.render();
+        bakeDispatcher.endLayeredCustoms();
+        bakeBuffers.draw();
+        bakeCrumbling.draw();
+        bakeQueue.clear();
     }
 
     private static void clear() {

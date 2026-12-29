@@ -161,7 +161,7 @@ interface TravelMode {
 
         @Override
         public Gate gate(NpcEntity npc) {
-            return npc.getTravelHeading() != null && npc.getRandom().nextInt(LEADER_REST) == 0 ? Gate.FORCED : Gate.CHANCE;
+            return npc.getTravelHeading() != null && NpcDetail.chance(npc, LEADER_REST) ? Gate.FORCED : Gate.CHANCE;
         }
 
         @Override
@@ -205,7 +205,7 @@ interface TravelMode {
             BlockPos destination = npc.getTravelDestination();
             if(destination == null) {
                 // Settlements only become known as players pass by
-                if(!npc.keepsBounds() && npc.getRandom().nextInt(DESTINATION_CHECK_CHANCE) == 0 && npc.getEntityWorld() instanceof ServerWorld world)
+                if(!npc.keepsBounds() && NpcDetail.chance(npc, DESTINATION_CHECK_CHANCE) && npc.getEntityWorld() instanceof ServerWorld world)
                     npc.setTravelDestination(RoutineSites.findDestination(world, npc));
                 return heading;
             }

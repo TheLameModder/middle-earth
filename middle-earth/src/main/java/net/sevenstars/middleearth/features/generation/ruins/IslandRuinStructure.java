@@ -7,7 +7,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.gen.structure.Structure;
 import net.minecraft.world.gen.structure.StructureType;
-import net.sevenstars.middleearth.features.generation.map.MiddleEarthMapConfigs;
+import net.sevenstars.middleearth.features.generation.placement.SitedSpread;
 
 import java.util.Arrays;
 import java.util.Optional;
@@ -24,13 +24,12 @@ public final class IslandRuinStructure extends Structure {
             Codec.INT.optionalFieldOf("site_z").forGetter(s -> s.siteZ)
     ).apply(instance, IslandRuinStructure::new));
 
-    // the Beleriand islands, Tol Morwen to Himling; coordinates here and in the site_x/site_z of the data are authored on
+    // the Beleriand islands, Tol Morwen to Himring; coordinates here and in the site_x/site_z of the data are authored on
     // the iteration-3 map and scaled to the running one
-    static final double MAP_SCALE = Math.pow(2, MiddleEarthMapConfigs.MAP_ITERATION - 3);
     private static final int REGION_MIN_X = scaled(800), REGION_MAX_X = scaled(12400), REGION_MIN_Z = scaled(15000), REGION_MAX_Z = scaled(19900);
 
     static int scaled(int authored) {
-        return (int) Math.round(authored * MAP_SCALE);
+        return SitedSpread.scaled(authored);
     }
 
     private final String kind;

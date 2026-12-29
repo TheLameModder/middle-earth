@@ -17,7 +17,7 @@ public final class GameplayConfigClientSync {
 
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(GameplayConfigSync.Payload.ID, (payload, context) -> {
-            if (!GameplayConfigME.fromArray(payload.values())) return;
+            if (GameplayConfigME.SYNCED.apply(payload.values()) == 0) return;
             // keg sizes are fixed when blocks register, so a different server value can't take effect here
             if (!warned && (capacity(BrewBlocks.KEG) != GameplayConfigME.KEG_SERVINGS || capacity(BrewBlocks.BIG_KEG) != GameplayConfigME.BIG_KEG_SERVINGS)) {
                 MiddleEarth.LOGGER.logWarn("Server keg sizes (" + GameplayConfigME.KEG_SERVINGS + "/" + GameplayConfigME.BIG_KEG_SERVINGS

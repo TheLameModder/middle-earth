@@ -131,6 +131,8 @@ public class TreeConfiguredFeatureRegistryME {
     public static void bootstrap(Registerable<ConfiguredFeature<?, ?>> context) {
         ForestFloors.bootstrapConfigured(context);
         FruitTrees.bootstrapConfigured(context);
+        RegionalTrees.bootstrapConfigured(context);
+        OpenSpruces.bootstrapConfigured(context);
         RegistryEntryLookup<Block> registryEntryLookup = context.getRegistryLookup(RegistryKeys.BLOCK);
         final ArrayList<BlockState> emptyList = new ArrayList<>();
         final List<BlockState> mallornLeaves = List.of(WoodBlockSetRegistryME.MALLORN_SET.leaves.getDefaultState());
@@ -184,7 +186,7 @@ public class TreeConfiguredFeatureRegistryME {
             WoodBlockSetRegistryME.FIR_SET.leaves, coniferPads(leaves(WoodBlockSetRegistryME.FIR_SET.leaves), 0.15f)).build());
 
         // ash: tall and straight under a high, open crown; linden: a tall rounded dome; rowan: a small, light tree,
-        // often several-stemmed
+        // often several-stemmed, with one leaf cluster in four carrying berries
         register(context, ASH_TREE_KEY, Feature.TREE, procedural(WoodBlockSetRegistryME.ASH_SET.logBlocks.log(),
             new BroadleafTrunkPlacer(14, 3, 0, growth(0.2f, 1.3f, 5f, 32f), 0.6f, 0.08f, 0.1f, 5.5f, 6f, 100, 0.15f, 0.2f, 0.05f, 0.3f),
             WoodBlockSetRegistryME.ASH_SET.leaves, broadleafPads(leaves(WoodBlockSetRegistryME.ASH_SET.leaves))).build());
@@ -193,7 +195,8 @@ public class TreeConfiguredFeatureRegistryME {
             WoodBlockSetRegistryME.LINDEN_SET.leaves, broadleafPads(leaves(WoodBlockSetRegistryME.LINDEN_SET.leaves))).build());
         register(context, ROWAN_TREE_KEY, Feature.TREE, procedural(WoodBlockSetRegistryME.ROWAN_SET.logBlocks.log(),
             new BroadleafTrunkPlacer(7, 2, 0, growth(0.2f, 0.8f, 3.5f, 15f), 0.35f, 0.15f, 0.25f, 3.5f, 4f, 60, 0.15f, 0.1f, 0.4f, 0f),
-            WoodBlockSetRegistryME.ROWAN_SET.leaves, broadleafPads(leaves(WoodBlockSetRegistryME.ROWAN_SET.leaves))).build());
+            WoodBlockSetRegistryME.ROWAN_SET.leaves, broadleafPads(leaves(WoodBlockSetRegistryME.ROWAN_SET.leaves, WoodBlockSetRegistryME.ROWAN_SET.leaves,
+                WoodBlockSetRegistryME.ROWAN_SET.leaves, NatureBlockRegistryME.ROWAN_BERRY_LEAVES))).build());
 
         // the old giants of Fangorn and the Old Forest
         register(context, MEGA_BEECH_TREE_KEY, Feature.TREE, procedural(WoodBlockSetRegistryME.BEECH_SET.logBlocks.log(),
@@ -469,7 +472,7 @@ public class TreeConfiguredFeatureRegistryME {
 
     static Growth growth(float ageMin, float ageMax, float twig, float max, float youngMetres, float oldMetres) {
         return new Growth(ageMin, ageMax, twig, max, 0.15f, 0.2f, false, 0.06f,
-                youngMetres / Growth.METRES_PER_BLOCK, oldMetres / Growth.METRES_PER_BLOCK, 0, 0f, Optional.empty());
+                youngMetres / Growth.METRES_PER_BLOCK, oldMetres / Growth.METRES_PER_BLOCK, 0, 0f, Growth.DEFAULT_CROWN_FLOOR, Optional.empty());
     }
 
     // Mirkwood: gnarled, kinked trunk, often split, under a wide closed dome
@@ -530,7 +533,7 @@ public class TreeConfiguredFeatureRegistryME {
     }
 
     // small flat shelves on every conifer branch node
-    private static ClusterFoliagePlacer coniferPads(List<BlockState> leaves, float holes) {
+    static ClusterFoliagePlacer coniferPads(List<BlockState> leaves, float holes) {
         return new ClusterFoliagePlacer(ConstantIntProvider.create(1), ConstantIntProvider.create(0), 0.6f, holes, 3f, leaves, 0);
     }
 

@@ -15,6 +15,8 @@ import net.minecraft.component.type.UseRemainderComponent;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.state.StateManager;
@@ -33,6 +35,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
 import net.sevenstars.middleearth.MiddleEarth;
+import net.sevenstars.middleearth.common.food.TableEvents;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -111,10 +114,15 @@ public class SetBowlBlock extends BlockWithEntity {
         ItemStack dish = bowl.getStack();
         FoodComponent food = dish.get(DataComponentTypes.FOOD);
         if (food != null && !player.isSneaking()) {
-            if (!player.canConsume(food.canAlwaysEat())) return ActionResult.PASS;
-            if (!world.isClient()) {
-                ItemStack left = dish.copy().finishUsing(world, player);
-                bowl.setStack(left.isEmpty() ? new ItemStack(Items.BOWL) : left);
+            // a laid meal is served only to the hungry, as from a plate
+            boolean held = world instanceof ServerWorld server && TableEvents.HOLDS.invoker().holds(server, pos);
+            if (!player.canConsume(!held && food.canAlwaysEat())) return ActionResult.PASS;
+            if (world instanceof ServerWorld server && player instanceof ServerPlayerEntity eater) {
+                // a laid meal feeds a share itself; the dish stays in the bowl until the last serving clears the table
+                if (!TableEvents.SERVE.invoker().serve(server, pos, eater)) {
+                    ItemStack left = dish.copy().finishUsing(world, player);
+                    bowl.setStack(left.isEmpty() ? new ItemStack(Items.BOWL) : left);
+                }
             }
             return ActionResult.SUCCESS;
         }

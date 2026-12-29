@@ -37,6 +37,10 @@ public class SimpleFlowerPotModel {
             add(new FlowerPot(DecorativeBlockRegistryME.POTTED_WHITE_SPRUCE_SAPLING, NatureBlockRegistryME.WHITE_SPRUCE_SAPLING));
             add(new FlowerPot(DecorativeBlockRegistryME.POTTED_WILLOW_SAPLING, NatureBlockRegistryME.WILLOW_SAPLING));
             add(new FlowerPot(DecorativeBlockRegistryME.POTTED_UMBRELLA_THORN_SAPLING, NatureBlockRegistryME.UMBRELLA_THORN_SAPLING));
+            add(new FlowerPot(DecorativeBlockRegistryME.POTTED_JUNIPER_SAPLING, NatureBlockRegistryME.JUNIPER_SAPLING));
+            add(new FlowerPot(DecorativeBlockRegistryME.POTTED_MYRTLE_SAPLING, NatureBlockRegistryME.MYRTLE_SAPLING));
+            add(new FlowerPot(DecorativeBlockRegistryME.POTTED_CYPRESS_SAPLING, NatureBlockRegistryME.CYPRESS_SAPLING));
+            add(new FlowerPot(DecorativeBlockRegistryME.POTTED_TAMARISK_SAPLING, NatureBlockRegistryME.TAMARISK_SAPLING));
 
             add(new FlowerPot(DecorativeBlockRegistryME.POTTED_GREEN_SHRUB, NatureBlockRegistryME.GREEN_SHRUB));
             add(new FlowerPot(DecorativeBlockRegistryME.POTTED_ELANOR, NatureBlockRegistryME.ELANOR));

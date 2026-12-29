@@ -1,26 +1,43 @@
 package net.sevenstars.middleearth.features.wildlife.animals;
 
-import net.minecraft.client.model.*;
+import net.minecraft.client.model.Dilation;
+import net.minecraft.client.model.ModelData;
+import net.minecraft.client.model.ModelPart;
+import net.minecraft.client.model.ModelPartBuilder;
+import net.minecraft.client.model.ModelPartData;
+import net.minecraft.client.model.ModelTransform;
+import net.minecraft.client.model.TexturedModelData;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.AbstractHorseEntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.equipment.EquipmentModel;
-import net.minecraft.client.render.entity.feature.SaddleFeatureRenderer;
-import net.minecraft.client.render.entity.model.AbstractHorseEntityModel;
+import net.minecraft.client.render.entity.feature.FeatureRenderer;
+import net.minecraft.client.render.entity.feature.FeatureRendererContext;
+import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
-import net.minecraft.client.render.entity.model.HorseSaddleEntityModel;
+import net.minecraft.client.render.entity.model.ModelTransformer;
 import net.minecraft.client.render.entity.state.DonkeyEntityRenderState;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.MathHelper;
 import net.sevenstars.middleearth.MiddleEarth;
 
-// Shire pony: the horse rig and its animations, rebuilt at pony proportions so texels stay the size of everything
-// else's. The saddle is the vanilla horse saddle on parts laid out for the pony's back and head.
+/*
+ * Shire pony, on the asset repo's pony model (Resources/Models/Entity/Pony/pony.bbmodel) and its 64x80 sheet. The
+ * cube coordinates below are the bbmodel's own, grouped into a body, a head on the neck, a tail and four legs,
+ * with joints where those bend. The pony moves with its own short animation on those joints: legs swing when
+ * walking, the head follows the look and drops to graze, the forehand lifts when it rears and the tail swishes.
+ * The saddle and halter are painted on the coat sheet and shown while saddled. Chests use the vanilla donkey's
+ * chest pixels on their own layer.
+ */
 public class ShirePonyRenderer extends AbstractHorseEntityRenderer<ShirePonyEntity, ShirePonyRenderer.State, ShirePonyRenderer.Model> {
     public static final EntityModelLayer LAYER = new EntityModelLayer(MiddleEarth.id("shire_pony"), "main");
     public static final EntityModelLayer BABY_LAYER = new EntityModelLayer(MiddleEarth.id("shire_pony_baby"), "main");
-    public static final EntityModelLayer SADDLE_LAYER = new EntityModelLayer(MiddleEarth.id("shire_pony"), "saddle");
-    public static final EntityModelLayer BABY_SADDLE_LAYER = new EntityModelLayer(MiddleEarth.id("shire_pony_baby"), "saddle");
+    public static final EntityModelLayer CHEST_LAYER = new EntityModelLayer(MiddleEarth.id("shire_pony"), "chest");
+    public static final EntityModelLayer BABY_CHEST_LAYER = new EntityModelLayer(MiddleEarth.id("shire_pony_baby"), "chest");
+    // chestnut is the repo sheet; the other coats are palette swaps of it
     private static final String[] COATS = {"bay", "chestnut", "grey", "black", "dun", "bay_blaze"};
     private static final Identifier[] TEXTURES = new Identifier[COATS.length];
+    private static final Identifier DONKEY_TEXTURE = Identifier.ofVanilla("textures/entity/horse/donkey.png");
 
     static {
         for (int i = 0; i < COATS.length; i++) TEXTURES[i] = MiddleEarth.id("textures/entity/shire_pony/" + COATS[i] + ".png");
@@ -28,9 +45,7 @@ public class ShirePonyRenderer extends AbstractHorseEntityRenderer<ShirePonyEnti
 
     public ShirePonyRenderer(EntityRendererFactory.Context context) {
         super(context, new Model(context.getPart(LAYER)), new Model(context.getPart(BABY_LAYER)));
-        addFeature(new SaddleFeatureRenderer<>(this, context.getEquipmentRenderer(), EquipmentModel.LayerType.HORSE_SADDLE,
-            state -> state.saddleStack, new HorseSaddleEntityModel(context.getPart(SADDLE_LAYER)),
-            new HorseSaddleEntityModel(context.getPart(BABY_SADDLE_LAYER))));
+        addFeature(new ChestFeature(this, new Model(context.getPart(CHEST_LAYER)), new Model(context.getPart(BABY_CHEST_LAYER))));
     }
 
     @Override
@@ -54,22 +69,94 @@ public class ShirePonyRenderer extends AbstractHorseEntityRenderer<ShirePonyEnti
         public int coat;
     }
 
-    public static class Model extends AbstractHorseEntityModel<State> {
-        private final ModelPart leftChest = body.getChild("left_chest");
-        private final ModelPart rightChest = body.getChild("right_chest");
+    /** Donkey chests on the pony's flanks, posed by the pony's own animation. */
+    private static class ChestFeature extends FeatureRenderer<State, Model> {
+        private static final int NO_TINT = -1, LAYER_ORDER = 1;
+        private final Model adult;
+        private final Model baby;
+
+        ChestFeature(FeatureRendererContext<State, Model> context, Model adult, Model baby) {
+            super(context);
+            this.adult = adult;
+            this.baby = baby;
+        }
+
+        @Override
+        public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, State state, float limbAngle, float limbDistance) {
+            if (state.hasChest) render(state.baby ? baby : adult, DONKEY_TEXTURE, matrices, queue, light, state, NO_TINT, LAYER_ORDER);
+        }
+    }
+
+    public static class Model extends EntityModel<State> {
+        private static final int SHEET_WIDTH = 64, SHEET_HEIGHT = 80, DONKEY_SHEET = 64;
+        private static final float BABY_SCALE = 0.6F;
+        // joints in model space (y down from 24 above the ground)
+        private static final float[] BODY_JOINT = {0, 12, 7}, HEAD_JOINT = {0, 11, -6}, TAIL_JOINT = {0, 7, 9};
+        private static final float LEG_X = 3, LEG_TOP = 17, HIND_Z = 7, FRONT_Z = -7;
+        // donkey chest box (uv 26,21 on the donkey sheet) hung on the flanks just behind the saddle's middle
+        private static final float CHEST_X = 6, CHEST_Y = 8, CHEST_Z = 3;
+        // animation
+        private static final float WALK_RATE = 0.6662F, WALK_SWING = 0.7F, MAX_HEAD_YAW = 20, GRAZE_PITCH = 2.2F;
+        private static final float REAR_PITCH = -0.785F, REAR_FORELEG = -1.0F, PADDLE_RATE = 0.6F, PADDLE = 0.3F;
+        private static final float TAIL_REST = 0.15F, TAIL_LIFT = 0.3F, SWISH_RATE = 0.7F, SWISH = 0.5F;
+        // the tail bobs and sways with the stride, trailing the hind legs
+        private static final float TAIL_LAG = 0.8F, TAIL_BOB = 0.1F, TAIL_SWAY = 0.08F;
+
+        private final ModelPart body, head, tail, leftHindLeg, rightHindLeg, leftFrontLeg, rightFrontLeg;
+        private final ModelPart saddle, halter, noseband;
 
         public Model(ModelPart root) {
             super(root);
+            body = root.getChild("body");
+            head = body.getChild("head_parts");
+            tail = body.getChild("tail");
+            leftHindLeg = root.getChild("left_hind_leg");
+            rightHindLeg = root.getChild("right_hind_leg");
+            leftFrontLeg = body.getChild("left_front_leg");
+            rightFrontLeg = body.getChild("right_front_leg");
+            saddle = body.getChild("saddle");
+            halter = head.getChild("halter");
+            noseband = head.getChild("noseband");
         }
 
         @Override
         public void setAngles(State state) {
             super.setAngles(state);
-            leftChest.visible = rightChest.visible = state.hasChest;
+            saddle.visible = halter.visible = noseband.visible = !state.saddleStack.isEmpty();
+            float rear = state.angryAnimationProgress;
+            float walk = MathHelper.cos(state.limbSwingAnimationProgress * WALK_RATE) * WALK_SWING * state.limbSwingAmplitude * (1 - rear);
+            body.pitch = REAR_PITCH * rear;
+            head.yaw = MathHelper.clamp(state.relativeHeadYaw, -MAX_HEAD_YAW, MAX_HEAD_YAW) * MathHelper.RADIANS_PER_DEGREE;
+            head.pitch = MathHelper.lerp(state.eatingGrassAnimationProgress, state.pitch * MathHelper.RADIANS_PER_DEGREE, GRAZE_PITCH) - body.pitch;
+            leftHindLeg.pitch = walk;
+            rightHindLeg.pitch = -walk;
+            float paddle = MathHelper.cos(state.age * PADDLE_RATE) * PADDLE * rear;
+            leftFrontLeg.pitch = -walk + REAR_FORELEG * rear + paddle;
+            rightFrontLeg.pitch = walk + REAR_FORELEG * rear - paddle;
+            float stride = state.limbSwingAnimationProgress * WALK_RATE - TAIL_LAG;
+            float stridePower = state.limbSwingAmplitude * (1 - rear);
+            tail.pitch = TAIL_REST + TAIL_LIFT * state.limbSwingAmplitude + MathHelper.cos(stride) * TAIL_BOB * stridePower;
+            float sway = MathHelper.sin(stride) * TAIL_SWAY * stridePower;
+            tail.yaw = state.waggingTail ? MathHelper.cos(state.age * SWISH_RATE) * SWISH : sway;
         }
 
         public static TexturedModelData getTexturedModelData() {
-            return TexturedModelData.of(pony(true), 128, 64);
+            return TexturedModelData.of(pony(true), SHEET_WIDTH, SHEET_HEIGHT);
+        }
+
+        public static TexturedModelData getBabyTexturedModelData() {
+            return getTexturedModelData().transform(ModelTransformer.scaling(BABY_SCALE));
+        }
+
+        /** The pony's joints with donkey chests on the flanks and nothing else, for the chest layer. */
+        public static TexturedModelData getChestTexturedModelData(boolean baby) {
+            ModelData data = pony(false);
+            ModelPartData body = data.getRoot().getChild("body");
+            ModelPartBuilder chest = ModelPartBuilder.create().uv(26, 21).cuboid(-4, 0, -2, 8, 8, 3);
+            body.addChild("left_chest", chest, ModelTransform.of(CHEST_X, CHEST_Y - BODY_JOINT[1], CHEST_Z - BODY_JOINT[2], 0, -MathHelper.HALF_PI, 0));
+            body.addChild("right_chest", chest, ModelTransform.of(-CHEST_X, CHEST_Y - BODY_JOINT[1], CHEST_Z - BODY_JOINT[2], 0, MathHelper.HALF_PI, 0));
+            TexturedModelData chests = TexturedModelData.of(data, DONKEY_SHEET, DONKEY_SHEET);
+            return baby ? chests.transform(ModelTransformer.scaling(BABY_SCALE)) : chests;
         }
 
         /** The pony's part tree with no cuboids, for layers that hang their own pieces on it. */
@@ -77,64 +164,58 @@ public class ShirePonyRenderer extends AbstractHorseEntityRenderer<ShirePonyEnti
             return pony(false);
         }
 
-        public static TexturedModelData getBabyTexturedModelData() {
-            return TexturedModelData.of(pony(true), 128, 64).transform(BABY_TRANSFORMER);
-        }
+        // three nudges off the bbmodel keep faces out of each other's planes, so none flicker: the tail's front off
+        // the rump, the neck's front off the chest, and the noseband's top and bottom off the halter's
+        private static final float UNSHARE = 0.1F, NECK_SET_BACK = 0.05F, NOSEBAND_DILATION = 0.3F;
 
-        // the saddle layer keeps the pony's parts empty and only adds the tack, posed for the pony's back and head
-        public static TexturedModelData getSaddleTexturedModelData(boolean baby) {
-            ModelData data = pony(false);
-            ModelPartData body = data.getRoot().getChild("body");
-            ModelPartData head = data.getRoot().getChild("head_parts");
-            body.addChild("saddle", ModelPartBuilder.create().uv(26, 0).cuboid(-5, -8, -9, 10, 9, 9, new Dilation(0.5F)), ModelTransform.NONE);
-            head.addChild("left_saddle_mouth", ModelPartBuilder.create().uv(29, 5).cuboid(2, -9, -6, 1, 2, 2), ModelTransform.NONE);
-            head.addChild("right_saddle_mouth", ModelPartBuilder.create().uv(29, 5).cuboid(-3, -9, -6, 1, 2, 2), ModelTransform.NONE);
-            head.addChild("left_saddle_line", ModelPartBuilder.create().uv(32, 2).cuboid(3.1F, -6, -8, 0, 3, 16),
-                ModelTransform.rotation((float) (-Math.PI / 6), 0, 0));
-            head.addChild("right_saddle_line", ModelPartBuilder.create().uv(32, 2).cuboid(-3.1F, -6, -8, 0, 3, 16),
-                ModelTransform.rotation((float) (-Math.PI / 6), 0, 0));
-            head.addChild("head_saddle", ModelPartBuilder.create().uv(1, 1).cuboid(-3, -11, -1.9F, 6, 5, 6, new Dilation(0.22F)), ModelTransform.NONE);
-            head.addChild("mouth_saddle_wrap", ModelPartBuilder.create().uv(19, 0).cuboid(-2, -11, -4, 4, 5, 2, new Dilation(0.2F)), ModelTransform.NONE);
-            TexturedModelData saddle = TexturedModelData.of(data, 64, 64);
-            return baby ? saddle.transform(BABY_TRANSFORMER) : saddle;
-        }
-
-        /*
-         * Pony proportions on the horse rig (horse in brackets): legs 7 (11), body 10x9x18 (10x10x22), a neck 6 wide (4),
-         * a shaggy 3-wide mane with a forelock, and a tail that nearly reaches the ground. The head keeps the horse's
-         * shape so the vanilla bridle fits. Sheet is 128x64, every texel one model pixel.
-         */
+        // every cube as the bbmodel lists it (from, to), but for those nudges; joint() turns joints into each parent's space
         private static ModelData pony(boolean skin) {
             ModelData data = new ModelData();
             ModelPartData root = data.getRoot();
-            ModelPartData body = root.addChild("body",
-                part(skin, 0, 0, false, -5, -8, -14, 10, 9, 18, new Dilation(0.05F)), ModelTransform.origin(0, 16, 4));
-            ModelPartData headParts = root.addChild("head_parts",
-                part(skin, 56, 0, false, -3, -6, -2, 6, 11, 7, Dilation.NONE), ModelTransform.of(0, 9, -10, (float) (Math.PI / 6), 0, 0));
-            ModelPartData head = headParts.addChild("head", part(skin, 82, 0, false, -3, -11, -2, 6, 5, 7, Dilation.NONE), ModelTransform.NONE);
-            headParts.addChild("mane", part(skin, 56, 18, false, -1.5F, -11, 5.01F, 3, 16, 3, Dilation.NONE), ModelTransform.NONE);
-            headParts.addChild("upper_mouth", part(skin, 108, 0, false, -2, -11, -7, 4, 5, 5, Dilation.NONE), ModelTransform.NONE);
-            head.addChild("forelock", part(skin, 82, 12, false, -2, -12, -2.5F, 4, 3, 2, Dilation.NONE), ModelTransform.NONE);
-            head.addChild("left_ear", part(skin, 94, 12, false, 0.55F, -13, 4, 2, 3, 1, new Dilation(-0.001F)), ModelTransform.NONE);
-            head.addChild("right_ear", part(skin, 94, 12, false, -2.55F, -13, 4, 2, 3, 1, new Dilation(-0.001F)), ModelTransform.NONE);
-            root.addChild("left_hind_leg", part(skin, 80, 18, true, -3, -1.01F, -1, 4, 7, 4, Dilation.NONE), ModelTransform.origin(4, 18, 5));
-            root.addChild("right_hind_leg", part(skin, 80, 18, false, -1, -1.01F, -1, 4, 7, 4, Dilation.NONE), ModelTransform.origin(-4, 18, 5));
-            root.addChild("left_front_leg", part(skin, 80, 18, true, -3, -1.01F, -1.9F, 4, 7, 4, Dilation.NONE), ModelTransform.origin(4, 18, -8));
-            root.addChild("right_front_leg", part(skin, 80, 18, false, -1, -1.01F, -1.9F, 4, 7, 4, Dilation.NONE), ModelTransform.origin(-4, 18, -8));
-            body.addChild("tail", part(skin, 68, 18, false, -1.5F, 0, 0, 3, 15, 3, Dilation.NONE),
-                ModelTransform.of(0, -6, 3, (float) (Math.PI / 6), 0, 0));
-            ModelPartBuilder chest = part(skin, 96, 18, false, -4, 0, -2, 8, 8, 3, Dilation.NONE);
-            body.addChild("left_chest", chest, ModelTransform.of(6, -8, 0, 0, (float) (-Math.PI / 2), 0));
-            body.addChild("right_chest", chest, ModelTransform.of(-6, -8, 0, 0, (float) (Math.PI / 2), 0));
+            ModelPartData body = root.addChild("body", cube(skin, 6, 0, false, -5, 7, -9, 5, 17, 9, 0, BODY_JOINT),
+                ModelTransform.origin(BODY_JOINT[0], BODY_JOINT[1], BODY_JOINT[2]));
+            body.addChild("saddle", cube(skin, 0, 62, false, -5, 8, -3, 5, 17, 6, 0.5F, BODY_JOINT), ModelTransform.NONE);
+            body.addChild("tail", cube(skin, 8, 0, false, -1.5F, 3, 9 + UNSHARE, 1.5F, 17, 13 + UNSHARE, 0, TAIL_JOINT), joint(TAIL_JOINT, BODY_JOINT));
+            ModelPartData head = body.addChild("head_parts", cube(skin, 44, 48, false, -2, 13, -8.95F + NECK_SET_BACK, 2, 20, -2.95F + NECK_SET_BACK, 0, HEAD_JOINT),
+                joint(HEAD_JOINT, BODY_JOINT));
+            head.addChild("head", cube(skin, 0, 28, false, -3, 20, -8.95F, 3, 25, -2.95F, 0, HEAD_JOINT), ModelTransform.NONE);
+            head.addChild("muzzle", cube(skin, 16, 39, false, -2, 20, -12.95F, 2, 25, -8.95F, 0, HEAD_JOINT), ModelTransform.NONE);
+            head.addChild("halter", cube(skin, 0, 50, false, -3, 20, -8.95F, 3, 25, -2.95F, 0.2F, HEAD_JOINT), ModelTransform.NONE);
+            head.addChild("noseband", cube(skin, 24, 31, false, -2, 20, -10.95F, 2, 25, -8.95F, NOSEBAND_DILATION, HEAD_JOINT), ModelTransform.NONE);
+            head.addChild("mane", cube(skin, 0, 0, true, -1, 13, -3, 1, 25, -1, 0, HEAD_JOINT), ModelTransform.NONE);
+            head.addChild("mane_shell", cube(skin, 36, 28, false, -3, 14, -9, 3, 26, -1, 0.3F, HEAD_JOINT), ModelTransform.NONE);
+            head.addChild("crest", cube(skin, 44, 0, false, -1, 25, -9, 1, 26, -1, 0, HEAD_JOINT), ModelTransform.NONE);
+            head.addChild("left_ear", cube(skin, 0, 50, false, 0.5F, 25, -4, 2.5F, 27, -3, 0, HEAD_JOINT), ModelTransform.NONE);
+            head.addChild("right_ear", cube(skin, 0, 50, false, -2.5F, 25, -4, -0.5F, 27, -3, 0, HEAD_JOINT), ModelTransform.NONE);
+            addLeg(root, "left_hind_leg", skin, false, LEG_X, HIND_Z, null);
+            addLeg(root, "right_hind_leg", skin, true, -LEG_X, HIND_Z, null);
+            addLeg(body, "left_front_leg", skin, false, LEG_X, FRONT_Z, BODY_JOINT);
+            addLeg(body, "right_front_leg", skin, true, -LEG_X, FRONT_Z, BODY_JOINT);
             return data;
         }
 
-        private static ModelPartBuilder part(boolean skin, int u, int v, boolean mirrored, float x, float y, float z,
-                                             float sx, float sy, float sz, Dilation dilation) {
+        // legs are 4x7x4 columns jointed at the top; the right-hand ones are mirrored, as in the bbmodel
+        private static void addLeg(ModelPartData parent, String name, boolean skin, boolean mirrored, float x, float z, float[] parentJoint) {
+            float[] legJoint = {x, LEG_TOP, z};
+            ModelPartBuilder cube = cube(skin, 0, 39, mirrored, x - 2, 0, z - 2, x + 2, 7, z + 2, 0, legJoint);
+            parent.addChild(name, cube, parentJoint == null ? ModelTransform.origin(x, LEG_TOP, z) : joint(legJoint, parentJoint));
+        }
+
+        // a bbmodel cube (y up from the ground) as a cuboid around a joint in model space (y down from 24)
+        private static ModelPartBuilder cube(boolean skin, int u, int v, boolean mirrored, float x1, float y1, float z1,
+                                             float x2, float y2, float z2, float dilation, float[] joint) {
             ModelPartBuilder builder = ModelPartBuilder.create();
             if (!skin) return builder;
             if (mirrored) builder.mirrored();
-            return builder.uv(u, v).cuboid(x, y, z, sx, sy, sz, dilation);
+            return builder.uv(u, v).cuboid(x1 - joint[0], 24 - y2 - joint[1], z1 - joint[2], x2 - x1, y2 - y1, z2 - z1, new Dilation(dilation));
+        }
+
+        private static ModelTransform joint(float[] child, float[] parent) {
+            return joint(child[0], child[1], child[2], parent);
+        }
+
+        private static ModelTransform joint(float x, float y, float z, float[] parent) {
+            return ModelTransform.origin(x - parent[0], y - parent[1], z - parent[2]);
         }
     }
 }

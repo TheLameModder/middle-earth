@@ -54,6 +54,8 @@ public class WeatherConfigME {
     public static int RAIN_FADE_TICKS = 1200;
     /** How strong the wind blows everywhere, 1 normal. */
     public static double WIND_STRENGTH = 1;
+    /** How many times faster than real time clouds and storms live their lives (the day runs 72 times faster). */
+    public static double CONVECTIVE_TIME_SCALE = 6;
 
     // Desert
     /** Chance per desert cell and day of a sandstorm. */
@@ -154,6 +156,7 @@ public class WeatherConfigME {
         add("Blocks a second a front travels.", "frontSpeed", 3.0);
         add("Seconds rain takes to fade in or out.", "rainFadeSeconds", 20);
         add("How strong the wind blows everywhere. 1 is normal, 0 is still air.", "windStrength", 1.0);
+        add("How many times faster than real time clouds and storms grow and die (the day runs 72 times faster).", "convectiveTimeScale", 6.0);
         configs.addLineJump();
 
         configs.addComment("Desert");
@@ -208,6 +211,7 @@ public class WeatherConfigME {
         FRONT_SPEED = num("frontSpeed", 3, 0, 40) / 20.0;
         RAIN_FADE_TICKS = (int) Math.round(num("rainFadeSeconds", 20, 1, 3600) * 20);
         WIND_STRENGTH = num("windStrength", 1, 0, 5);
+        CONVECTIVE_TIME_SCALE = num("convectiveTimeScale", 6, 1, 72);
 
         SANDSTORM_CHANCE = num("sandstormChance", 0.33, 0, 1);
         HABOOB_CHANCE = num("haboobChance", 0.12, 0, 1);
@@ -239,12 +243,13 @@ public class WeatherConfigME {
                 SEASON_SWING_COAST, SEASON_SWING_INLAND, INLAND_DISTANCE, SOUTH_SWING_CUT,
                 FRONT_CHANCE, FRONT_CELL_SIZE, FRONT_PERIOD, FRONT_LIFE, FRONT_SPEED, RAIN_FADE_TICKS,
                 SANDSTORM_CHANCE, HABOOB_CHANCE, DUST_STORM_SPEED, SNOW_LINE_TEMP, PATCHY_SNOW_TEMP, WIND_STRENGTH,
-                POND_FREEZE_TEMP, RIVER_FREEZE_TEMP, CALM_REACH_FREEZE_TEMP, RAPIDS_FREEZE_TEMP, CALM_REACH_MAX_SPEED, RAPIDS_MIN_SPEED};
+                POND_FREEZE_TEMP, RIVER_FREEZE_TEMP, CALM_REACH_FREEZE_TEMP, RAPIDS_FREEZE_TEMP, CALM_REACH_MAX_SPEED, RAPIDS_MIN_SPEED,
+                CONVECTIVE_TIME_SCALE};
     }
 
     /** Takes the server's values on the client; ignored if the layout doesn't match. */
     public static void fromArray(double[] v) {
-        if (v.length != 28) return;
+        if (v.length != 29) return;
         HEIGHT_COOLING = (float) v[0];
         SNOW_AT = (float) v[1];
         SLEET_BELOW = (float) v[2];
@@ -273,6 +278,7 @@ public class WeatherConfigME {
         RAPIDS_FREEZE_TEMP = (float) v[25];
         CALM_REACH_MAX_SPEED = (float) v[26];
         RAPIDS_MIN_SPEED = (float) v[27];
+        CONVECTIVE_TIME_SCALE = v[28];
     }
 
     /** /middle_earth config reload */

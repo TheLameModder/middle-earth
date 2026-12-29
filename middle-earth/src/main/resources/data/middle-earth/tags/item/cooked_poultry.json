@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
+    "middle-earth:poultry_jerky",
+    "middle-earth:dried_poultry_leg",
     "minecraft:cooked_chicken",
     "wild-things:cooked_poultry",
     "wild-things:cooked_swan",

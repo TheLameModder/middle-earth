@@ -1,6 +1,7 @@
 package net.sevenstars.middleearth.common.weather;
 
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.biome.Biome;
 import net.minecraft.world.World;
 import net.sevenstars.middleearth.config.WeatherConfigME;
 import net.sevenstars.middleearth.features.generation.biomes.surface.MapBasedCustomBiome;
@@ -9,6 +10,7 @@ import net.sevenstars.middleearth.features.generation.map.MiddleEarthMapRuntime;
 import net.sevenstars.middleearth.features.smithing.heat.HeatSource;
 
 import java.util.concurrent.ConcurrentHashMap;
+
 
 /**
  * Middle-earth's air temperature in °C, one formula for server, client and worldgen. The sea-level mean follows
@@ -20,7 +22,27 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class Climate {
     public static final int SEA_Y = 63;
     private static final int REGION_CELL = 512;
-    private static final ConcurrentHashMap<Long, float[]> REGIONS = new ConcurrentHashMap<>();
+    // per-region climate, direct-mapped by the mixed cell key: an entry is immutable once made, so threads share the
+    // table without locks, and a slot taken by another cell is simply recomputed (the same values every time)
+    private static final int REGION_SLOTS = 1 << 14;
+    private static final RegionCell[] REGIONS = new RegionCell[REGION_SLOTS];
+
+    // moist: the set dew-point depressions over the nine biomes sampled, summed and divided by nine; moistShare: how
+    // many of the nine set one, over nine (the rest take the distance to the sea)
+    private record RegionCell(long key, float offset, float swing, float sea, float moist, float moistShare) {
+        float part(int i) {
+            return switch (i) {
+                case 0 -> offset;
+                case 1 -> swing;
+                case 2 -> sea;
+                case 3 -> moist;
+                default -> moistShare;
+            };
+        }
+    }
+
+    // dew-point depressions, °C: over open sea, in deserts, and on land from the coast to far inland
+    private static final float SEA_DEPRESSION = 2, DESERT_DEPRESSION = 22, COAST_DEPRESSION = 3, INLAND_DEPRESSION = 9;
 
     public enum Precip { NONE, DRIZZLE, RAIN, SLEET, FREEZING_RAIN, SNOW }
 
@@ -66,8 +88,7 @@ public final class Climate {
     /** the climate's mean air temperature at a height, no time of day and no fronts: what worldgen's snow line reads */
     public static float mean(double x, double y, double z) {
         float lat = latitudeMean(z);
-        float[] r = region(x, z);
-        return lat + maritime(x, r[2], lat) + r[0] + orodruinHeat(x, z) - (float) Math.max(0, y - SEA_Y) * WeatherConfigME.HEIGHT_COOLING;
+        return lat + maritime(x, regionPart(x, z, 2), lat) + regionPart(x, z, 0) + orodruinHeat(x, z) - (float) Math.max(0, y - SEA_Y) * WeatherConfigME.HEIGHT_COOLING;
     }
 
     // Orodruin's own heat: strongest at the lip, fading to nothing at the foot of its skirt, so its high cone stays warm
@@ -273,6 +294,66 @@ public final class Climate {
         return t + fireWarmth(world, pos);
     }
 
+    // The dry northern and eastern ranges, where little snow falls, have their own lasting-snow line in the climate data
+    // (snow_line, snow_lift). Snow readers add this correction on those ranges' own ground, so lying snow, falling snow
+    // and the generated cover all follow one line; the air itself (trees, river ice, how cold a player feels) keeps
+    // the plain mean. Degrees, blended over 3x3 cells of SNOW_CELL so the line has no step at a cell edge.
+    private static final int SNOW_CELL = 512;
+    private static final ConcurrentHashMap<Long, Float> SNOW_BIAS = new ConcurrentHashMap<>();
+
+    /** the mean a snow reader sees: the plain mean, plus the range's snow-line correction where the biome has one */
+    public static float snowMean(double x, double y, double z, Biome biome) {
+        float m = mean(x, y, z);
+        return WeatherSetup.SNOW_CORRECTED.contains(biome) ? m + snowBias(x, z) : m;
+    }
+
+    /** the temperature a block feels, for snow lying or falling there */
+    public static float snowAt(World world, BlockPos pos) {
+        float t = at(world, pos);
+        return WeatherSetup.SNOW_CORRECTED.contains(world.getBiome(pos).value()) ? t + snowBias(pos.getX(), pos.getZ()) : t;
+    }
+
+    /** degrees added on a snow-corrected range so the climate's lasting line falls on the range's own */
+    public static float snowBias(double x, double z) {
+        int cx = (int) Math.floor(x / SNOW_CELL), cz = (int) Math.floor(z / SNOW_CELL);
+        double fx = x / SNOW_CELL - cx, fz = z / SNOW_CELL - cz;
+        float a = snowCell(cx, cz), b = snowCell(cx + 1, cz), c = snowCell(cx, cz + 1), d = snowCell(cx + 1, cz + 1);
+        return (float) ((a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz);
+    }
+
+    private static float snowCell(int cx, int cz) {
+        long key = ((long) cx << 32) ^ (cz & 0xFFFFFFFFL);
+        Float held = SNOW_BIAS.get(key);
+        if (held != null) return held;
+        MiddleEarthMapRuntime map = MiddleEarthMapRuntime.getInstance();
+        if (map == null) return 0;
+        float sum = 0;
+        for (int i = -1; i <= 1; i++)
+            for (int j = -1; j <= 1; j++) {
+                int x = cx * SNOW_CELL + i * SNOW_CELL, z = cz * SNOW_CELL + j * SNOW_CELL;
+                MapBasedCustomBiome biome = map.getBiome(x, z);
+                if (biome == null || biome.getBiomeKey() == null) continue;
+                sum += sampleSnowBias(ClimateData.of(biome.getBiomeKey()), x, z);
+            }
+        float made = sum / 9;
+        SNOW_BIAS.put(key, made);
+        return made;
+    }
+
+    private static float sampleSnowBias(ClimateData.Entry e, int x, int z) {
+        if (!Float.isNaN(e.snowLine())) return snowLineBias(e.snowLine(), x, z);
+        ClimateData.Lift lift = e.snowLift();
+        if (lift == null) return 0;
+        // the climate's own line raised by as much as the relief lifted the range, blending into a fixed line to the north
+        float w = (float) smooth(lift.northFromZ(), lift.northToZ(), z);
+        return (1 - w) * snowLineBias(lift.northLine(), x, z) + w * lift.at(z) * WeatherConfigME.HEIGHT_COOLING;
+    }
+
+    // degrees that put the lasting line (SNOW_LINE_TEMP) at height y here
+    private static float snowLineBias(float y, int x, int z) {
+        return WeatherConfigME.SNOW_LINE_TEMP + (y - SEA_Y) * WeatherConfigME.HEIGHT_COOLING - mean(x, SEA_Y, z);
+    }
+
     /** heat from the smithing heat sources near a block (fires, campfires, lava, magma, lit forges): up to ~25°C at 1 block */
     public static float fireWarmth(World world, BlockPos pos) {
         // every heat source glows (lit fires, braziers, lava, magma): no block light here, none near enough to count.
@@ -297,9 +378,23 @@ public final class Climate {
         return best;
     }
 
+    /**
+     * The day's mean dew-point depression (°C) at a place: the climate data's moisture where biomes set it (sea and
+     * desert biomes have their own), otherwise from the distance to the sea, blended like the other regional parts.
+     */
+    public static float dewDepression(double x, double z) {
+        double inland = COAST_DEPRESSION + (INLAND_DEPRESSION - COAST_DEPRESSION) * Math.min(1, seaDistance(x, z) / WeatherConfigME.INLAND_DISTANCE);
+        return (float) (regionPart(x, z, 3) + (1 - regionPart(x, z, 4)) * inland);
+    }
+
+    /** the ground's height at a column, or the sea's surface where the ground is under it */
+    public static float surfaceY(double x, double z) {
+        return Math.max(SEA_Y, groundY((int) Math.floor(x), (int) Math.floor(z)));
+    }
+
     /** day/night: warmest mid-afternoon, coldest before dawn; wide in deserts and on high ground, narrow at sea */
     public static float diurnal(double x, double y, double z, long timeOfDay) {
-        float swing = region(x, z)[1] * (1 + (float) Math.max(0, y - SEA_Y) / 600f);
+        float swing = regionPart(x, z, 1) * (1 + (float) Math.max(0, y - SEA_Y) / 600f);
         // timeOfDay 0 = 6:00; peak at 14:00 (8000), low at 2:00
         double phase = ((timeOfDay % 24000) - 8000) / 24000.0 * Math.PI * 2;
         return swing * (float) Math.cos(phase);
@@ -345,26 +440,25 @@ public final class Climate {
         return net.sevenstars.middleearth.common.weather.Wind.at(x, z, tick);
     }
 
-    /** regional offset and day/night swing, blended over ~1.5 km so no border shows as a step in the snow line */
-    static float[] region(double x, double z) {
+    /**
+     * One part of the regional climate (0 offset, 1 day/night swing, 2 sea air), blended over ~1.5 km so no border
+     * shows as a step in the snow line.
+     */
+    static float regionPart(double x, double z, int part) {
         int cx = (int) Math.floor(x / REGION_CELL), cz = (int) Math.floor(z / REGION_CELL);
         double fx = x / REGION_CELL - cx, fz = z / REGION_CELL - cz;
-        float[] a = cell(cx, cz), b = cell(cx + 1, cz), c = cell(cx, cz + 1), d = cell(cx + 1, cz + 1);
-        float[] out = new float[3];
-        for (int i = 0; i < 3; i++) {
-            out[i] = (float) ((a[i] * (1 - fx) + b[i] * fx) * (1 - fz) + (c[i] * (1 - fx) + d[i] * fx) * fz);
-        }
-        return out;
+        float a = cell(cx, cz).part(part), b = cell(cx + 1, cz).part(part), c = cell(cx, cz + 1).part(part), d = cell(cx + 1, cz + 1).part(part);
+        return (float) ((a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz);
     }
 
-    private static float[] cell(int cx, int cz) {
-        // mixed: packed coordinates collide in Long.hashCode, turning map bins into slow reflective trees
-        long key = it.unimi.dsi.fastutil.HashCommon.mix(((long) cx << 32) ^ (cz & 0xFFFFFFFFL));
-        float[] v = REGIONS.get(key);
-        if (v != null) return v;
+    private static RegionCell cell(int cx, int cz) {
+        long key = ((long) cx << 32) ^ (cz & 0xFFFFFFFFL);
+        int slot = (int) it.unimi.dsi.fastutil.HashCommon.mix(key) & (REGION_SLOTS - 1);
+        RegionCell held = REGIONS[slot];
+        if (held != null && held.key() == key) return held;
         MiddleEarthMapRuntime map = MiddleEarthMapRuntime.getInstance();
-        float off = 0, swing = 0, sea = 0;
-        int n = 0;
+        float off = 0, swing = 0, sea = 0, moist = 0;
+        int n = 0, moistN = 0;
         for (int i = -1; i <= 1; i++)
             for (int j = -1; j <= 1; j++) {
                 MapBasedCustomBiome b = map == null ? null : map.getBiome(cx * REGION_CELL + i * REGION_CELL, cz * REGION_CELL + j * REGION_CELL);
@@ -372,11 +466,16 @@ public final class Climate {
                 off += r.offset();
                 swing += r.swing();
                 sea += r.seaAir();
+                float d = !Float.isNaN(r.moisture()) ? r.moisture() : r.sea() ? SEA_DEPRESSION : r.desert() ? DESERT_DEPRESSION : Float.NaN;
+                if (!Float.isNaN(d)) {
+                    moist += d;
+                    moistN++;
+                }
                 n++;
             }
-        v = new float[]{off / n, swing / n, sea / n};
-        if (map != null) REGIONS.put(key, v);
-        return v;
+        RegionCell made = new RegionCell(key, off / n, swing / n, sea / n, moist / n, moistN / (float) n);
+        if (map != null) REGIONS[slot] = made;
+        return made;
     }
 
     private static ClimateData.Entry biomeClimate(MapBasedCustomBiome biome) {
@@ -396,7 +495,8 @@ public final class Climate {
 
     /** drops the per-region cache after the climate data or config changes */
     public static void clearCaches() {
-        REGIONS.clear();
+        java.util.Arrays.fill(REGIONS, null);
+        SNOW_BIAS.clear();
     }
 
     private static double smooth(double a, double b, double x) {

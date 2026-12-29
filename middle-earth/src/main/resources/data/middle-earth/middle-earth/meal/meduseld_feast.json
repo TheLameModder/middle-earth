@@ -1,0 +1,26 @@
+{
+  "name": "meal.middle-earth.meduseld_feast",
+  "dishes": [
+    {
+      "item": "#middle-earth:roasts"
+    },
+    {
+      "item": "#middle-earth:roasts"
+    },
+    {
+      "item": "middle-earth:barley_bread"
+    },
+    {
+      "item": "middle-earth:cheese_wedge"
+    }
+  ],
+  "drinks": [
+    "middle-earth:mead",
+    "middle-earth:spiced_mead",
+    "middle-earth:juniper_mead",
+    "middle-earth:beorns_mead"
+  ],
+  "servings": 8,
+  "feast": true,
+  "well_fed_seconds": 900
+}

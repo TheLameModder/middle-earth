@@ -24,6 +24,7 @@ public class CycledSelectionWidget extends CustomWidget {
     private final ButtonWidget selectionButton;
     private final CycledSelectionButtonType buttonType;
     private boolean shouldDisplay = true;
+    private boolean recessed;
     static final int ARROW_SIZE_X = 7;
     static final int ARROW_SIZE_Y = 11;
     static final int PANEL_SIZE_X = CycledSelectionButtonType.WIDTH;
@@ -76,6 +77,12 @@ public class CycledSelectionWidget extends CustomWidget {
         this.buttonLeft.active = activate && leftCanBeActive;
         this.buttonRight.active = activate && rightCanBeActive;
         this.selectionButton.active = activate && centerCanBeActive;
+    }
+
+    /** Draws the value box as a sunken slot, like an inventory slot, instead of a raised button. */
+    public CycledSelectionWidget recessed(){
+        this.recessed = true;
+        return this;
     }
 
     public void setText(MutableText text){
@@ -131,9 +138,12 @@ public class CycledSelectionWidget extends CustomWidget {
         x += ARROW_SIZE_X + MARGIN;
         selectionButton.setPosition(x, y + buttonStartOffsetY);
         buttonIsHovered = selectionButton.active && (selectionButton.isFocused() || isMouseOver(PANEL_SIZE_X, PANEL_SIZE_Y, x, y + buttonStartOffsetY));
-        context.drawTexture(RenderPipelines.GUI_TEXTURED, TEXTURE,
-                x, y + buttonStartOffsetY, buttonIsHovered ? buttonType.hoveredUvX : buttonType.uvX, buttonIsHovered ? buttonType.hoveredUvY : buttonType.uvY,
-                PANEL_SIZE_X, PANEL_SIZE_Y, 256, 256);
+        if(recessed)
+            drawSlot(context, x, y + buttonStartOffsetY, buttonIsHovered);
+        else
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, TEXTURE,
+                    x, y + buttonStartOffsetY, buttonIsHovered ? buttonType.hoveredUvX : buttonType.uvX, buttonIsHovered ? buttonType.hoveredUvY : buttonType.uvY,
+                    PANEL_SIZE_X, PANEL_SIZE_Y, 256, 256);
 
         if(selectionButton.isFocused() && getFocusEnabled())
             context.drawTexture(RenderPipelines.GUI_TEXTURED, TEXTURE,
@@ -165,5 +175,15 @@ public class CycledSelectionWidget extends CustomWidget {
         }
 
         return PANEL_SIZE_Y;
+    }
+
+    // vanilla inventory slot shading: dark top and left edge, light bottom and right
+    private static void drawSlot(DrawContext context, int x, int y, boolean hovered){
+        int right = x + PANEL_SIZE_X, bottom = y + PANEL_SIZE_Y;
+        context.fill(x, y, right - 1, y + 1, 0xFF373737);
+        context.fill(x, y, x + 1, bottom - 1, 0xFF373737);
+        context.fill(x + 1, bottom - 1, right, bottom, 0xFFFFFFFF);
+        context.fill(right - 1, y + 1, right, bottom, 0xFFFFFFFF);
+        context.fill(x + 1, y + 1, right - 1, bottom - 1, hovered ? 0xFF9C9C9C : 0xFF8B8B8B);
     }
 }

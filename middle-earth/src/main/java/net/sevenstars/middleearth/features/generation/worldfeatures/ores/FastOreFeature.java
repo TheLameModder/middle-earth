@@ -22,6 +22,7 @@ import net.minecraft.world.gen.feature.util.FeatureContext;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Predicate;
 
 // vanilla's OreFeature with identical random calls and blocks. Only the bookkeeping differs: rule verdicts are cached
 // per block state, the visited set is a reused array, and section lookups and air checks do not allocate
@@ -40,6 +41,15 @@ public class FastOreFeature extends Feature<OreFeatureConfig> {
         int cachedCount;
         int cachedNext;
         final BlockPos.Mutable neighbour = new BlockPos.Mutable();
+        final BlockPos.Mutable cursor = new BlockPos.Mutable();
+        double[] blobs = new double[16 * BLOB_STRIDE];
+        // asks whether a section holds any state a target accepts; one per thread instead of a lambda per section
+        final SectionCheck sectionCheck = new SectionCheck(this);
+
+        double[] blobs(int size) {
+            if (blobs.length < size * BLOB_STRIDE) blobs = new double[size * BLOB_STRIDE];
+            return blobs;
+        }
 
         void clearVisited() {
             Arrays.fill(visited, 0, Math.min(visitedWords, visited.length), 0L);
@@ -54,6 +64,22 @@ public class FastOreFeature extends Feature<OreFeatureConfig> {
             visited[word] |= bit;
             if (word >= visitedWords) visitedWords = word + 1;
             return true;
+        }
+    }
+
+    private static final class SectionCheck implements Predicate<BlockState> {
+        private final Scratch scratch;
+        List<OreFeatureConfig.Target> targets;
+        int targetCount;
+        Random random;
+
+        SectionCheck(Scratch scratch) {
+            this.scratch = scratch;
+        }
+
+        @Override
+        public boolean test(BlockState state) {
+            return passingTargets(scratch, targets, targetCount, state, random) != 0L;
         }
     }
 
@@ -145,9 +171,10 @@ public class FastOreFeature extends Feature<OreFeatureConfig> {
         int placed = 0;
         Scratch scratch = SCRATCH.get();
         scratch.clearVisited();
-        BlockPos.Mutable mutable = new BlockPos.Mutable();
+        BlockPos.Mutable mutable = scratch.cursor;
         int size = config.size;
-        double[] blobs = new double[size * BLOB_STRIDE];
+        // every entry read below is written by fillBlobs first
+        double[] blobs = scratch.blobs(size);
         fillBlobs(blobs, size, random, startX, endX, startY, endY, startZ, endZ);
         dropOverlapping(blobs, size);
 
@@ -161,6 +188,10 @@ public class FastOreFeature extends Feature<OreFeatureConfig> {
         float discardChance = config.discardOnAirChance;
         int verticalCells = horizontalSize * verticalSize;
 
+        SectionCheck sectionCheck = scratch.sectionCheck;
+        sectionCheck.targets = targets;
+        sectionCheck.targetCount = targetCount;
+        sectionCheck.random = random;
         try (ChunkSectionCache chunkSectionCache = new ChunkSectionCache(world)) {
             int sectionX = 0;
             int sectionY = 0;
@@ -206,7 +237,7 @@ public class FastOreFeature extends Feature<OreFeatureConfig> {
                                                         sectionY = sy;
                                                         sectionZ = sz;
                                                         sectionMayMatch = !cached || section == null
-                                                                || section.hasAny(state -> passingTargets(scratch, targets, targetCount, state, random) != 0L);
+                                                                || section.hasAny(sectionCheck);
                                                     }
                                                     if (section != null && sectionMayMatch) {
                                                         int ad = ChunkSectionPos.getLocalCoord(t);
@@ -238,6 +269,9 @@ public class FastOreFeature extends Feature<OreFeatureConfig> {
                     }
                 }
             }
+        } finally {
+            sectionCheck.targets = null;
+            sectionCheck.random = null;
         }
 
         return placed > 0;

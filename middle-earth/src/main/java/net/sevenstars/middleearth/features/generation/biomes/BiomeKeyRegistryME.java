@@ -21,8 +21,8 @@ public class BiomeKeyRegistryME extends BiomeKeys {
     public static final RegistryKey<Biome> TOL_MORWEN = register("tol_morwen");
     public static final RegistryKey<Biome> TOL_FUIN_HIGHLANDS = register("tol_fuin_highlands");
     public static final RegistryKey<Biome> TAUR_NU_FUIN = register("taur_nu_fuin");
-    public static final RegistryKey<Biome> HIMLING_SLOPES = register("himling_slopes");
-    public static final RegistryKey<Biome> HIMLING_CROWN = register("himling_crown");
+    public static final RegistryKey<Biome> HIMRING_SLOPES = register("himring_slopes");
+    public static final RegistryKey<Biome> HIMRING_CROWN = register("himring_crown");
     public static final RegistryKey<Biome> BELFALAS = register("belfalas");
     public static final RegistryKey<Biome> BELFALAS_FOREST = register("belfalas_forest");
     public static final RegistryKey<Biome> BELFALAS_HILLS = register("belfalas_hills");

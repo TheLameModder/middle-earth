@@ -25,6 +25,7 @@ import net.sevenstars.middleearth.block.special.remains.ArmedRemains;
 public class KhandRemains extends Feature<DefaultFeatureConfig> {
     private static final int[] LYING = {2, 3, 4, 5, 6, 7, 8};
     private static final float ORC = 1 / 4f, GROUP = 0.08f;
+    private static final int GROUP_MIN = 2, GROUP_EXTRA = 2, SPREAD = 4, MAX_STEP = 1;
     private static final Identifier SITE = ArmedRemains.site("khand_war_road");
 
     public KhandRemains(Codec<DefaultFeatureConfig> codec) {
@@ -36,10 +37,10 @@ public class KhandRemains extends Feature<DefaultFeatureConfig> {
         StructureWorldAccess world = context.getWorld();
         Random random = context.getRandom();
         BlockPos o = context.getOrigin();
-        int count = random.nextFloat() < GROUP ? 2 + random.nextInt(2) : 1;
+        int count = random.nextFloat() < GROUP ? GROUP_MIN + random.nextInt(GROUP_EXTRA) : 1;
         boolean placed = false;
         for (int i = 0; i < count; i++) {
-            int x = o.getX() + (i == 0 ? 0 : random.nextInt(9) - 4), z = o.getZ() + (i == 0 ? 0 : random.nextInt(9) - 4);
+            int x = o.getX() + (i == 0 ? 0 : offset(random)), z = o.getZ() + (i == 0 ? 0 : offset(random));
             placed |= one(world, random, new BlockPos(x, world.getTopY(Heightmap.Type.OCEAN_FLOOR_WG, x, z), z));
         }
         return placed;
@@ -49,12 +50,16 @@ public class KhandRemains extends Feature<DefaultFeatureConfig> {
         if (!world.getBlockState(pos).isAir() || !ground(world.getBlockState(pos.down()))) return false;
         for (Direction d : Direction.Type.HORIZONTAL) {
             int y = world.getTopY(Heightmap.Type.OCEAN_FLOOR_WG, pos.getX() + d.getOffsetX(), pos.getZ() + d.getOffsetZ());
-            if (Math.abs(y - pos.getY()) > 1) return false;
+            if (Math.abs(y - pos.getY()) > MAX_STEP) return false;
         }
         Block block = random.nextFloat() < ORC ? DecorativeBlockRegistryME.ORC_SKELETON : DecorativeBlockRegistryME.SKELETON;
         BlockState state = block.getDefaultState().with(SkeletonBlock.POSE, LYING[random.nextInt(LYING.length)])
                 .with(SkeletonBlock.HORIZONTAL_FACING, Direction.Type.HORIZONTAL.random(random));
         return ArmedRemains.place(world, pos, state, SITE, random);
+    }
+
+    private static int offset(Random random) {
+        return random.nextInt(SPREAD * 2 + 1) - SPREAD;
     }
 
     private static boolean ground(BlockState s) {

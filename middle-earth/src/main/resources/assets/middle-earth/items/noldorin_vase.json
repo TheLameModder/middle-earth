@@ -1,6 +1,20 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "middle-earth:item/noldorin_vase"
+    "type": "minecraft:select",
+    "property": "minecraft:block_state",
+    "block_state_property": "mended",
+    "cases": [
+      {
+        "when": "true",
+        "model": {
+          "type": "minecraft:model",
+          "model": "middle-earth:block/mended_noldorin_vase"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "middle-earth:item/noldorin_vase"
+    }
   }
 }

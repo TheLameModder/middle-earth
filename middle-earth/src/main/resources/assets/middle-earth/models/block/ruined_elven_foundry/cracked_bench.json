@@ -1,0 +1,83 @@
+{
+  "textures": {
+    "foundry": "middle-earth:block/ruined_elven_foundry/cracked_elven_foundry",
+    "particle": "middle-earth:block/ruined_elven_foundry/cracked_elven_foundry"
+  },
+  "elements": [
+    {
+      "name": "bench 1",
+      "from": [
+        -8,
+        0,
+        0
+      ],
+      "to": [
+        8,
+        11,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.7143,
+            4.625,
+            9,
+            6
+          ],
+          "texture": "#foundry"
+        },
+        "east": {
+          "uv": [
+            0.1429,
+            0.75,
+            2.4286,
+            2.125
+          ],
+          "texture": "#foundry"
+        },
+        "south": {
+          "uv": [
+            9.2857,
+            4.625,
+            11.5714,
+            6
+          ],
+          "texture": "#foundry"
+        },
+        "down": {
+          "uv": [
+            0.1429,
+            0.125,
+            2.4286,
+            2.125
+          ],
+          "texture": "#foundry"
+        }
+      }
+    },
+    {
+      "name": "bench 2",
+      "from": [
+        -8,
+        11,
+        0
+      ],
+      "to": [
+        8,
+        11.01,
+        16
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            12.85714,
+            9.375,
+            15.14286,
+            11.375
+          ],
+          "texture": "#foundry"
+        }
+      }
+    }
+  ]
+}

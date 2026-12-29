@@ -6,7 +6,9 @@ import net.minecraft.block.Block;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryWrapper;
 import net.sevenstars.middleearth.MiddleEarth;
+import net.sevenstars.middleearth.features.npcs.jobs.NpcJob;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJobs;
+import net.sevenstars.middleearth.features.npcs.jobs.NpcTier;
 import net.sevenstars.middleearth.datageneration.content.TranslationEntries;
 import net.sevenstars.middleearth.item.utils.armor.backAttachments.BackAttachmentsME;
 import net.sevenstars.middleearth.item.utils.armor.helmetAttachments.HelmetAttachmentsME;
@@ -16,6 +18,8 @@ import net.sevenstars.middleearth.block.special.structureManager.marker.MarkerKi
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import net.sevenstars.middleearth.datageneration.content.GemTranslations;
 import net.sevenstars.middleearth.datageneration.content.RingTranslations;
@@ -84,10 +88,17 @@ public class LanguageProvider extends FabricLanguageProvider {
         });
 
         // The job replaces the noun: Shire Baker, Rohan Herdsman
+        // Faction titles (an orc hold's Labourer) are named the same way
+        Set<String> roles = new TreeSet<>();
         NpcJobs.all().forEach(job -> {
-            String path = job.getValue().getPath();
-            translationBuilder.add("npc_role." + MiddleEarth.MOD_ID + "." + path, "%s " + generateName(path));
+            roles.add(job.getValue().getPath());
+            NpcJob found = NpcJobs.get(job.getValue());
+            if(found != null)
+                roles.addAll(found.titles().values());
         });
+        roles.forEach(path -> translationBuilder.add("npc_role." + MiddleEarth.MOD_ID + "." + path, "%s " + generateName(path)));
+        for(NpcTier tier : NpcTier.values())
+            translationBuilder.add("npc_tier." + MiddleEarth.MOD_ID + "." + tier.asString(), generateName(tier.asString()));
 
         TranslationEntries.itemEntries.forEach(item -> {
             translationBuilder.add(item, generateName(Registries.ITEM.getId(item).getPath()));
@@ -231,7 +242,6 @@ public class LanguageProvider extends FabricLanguageProvider {
             }
         }
 
-        result = result.replace(" Flecked ", "-flecked ");
         result = result.replace(" Of ", " of ");
         result = result.replace(" The ", " the ");
 

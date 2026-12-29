@@ -33,6 +33,8 @@ public class NpcNavigation extends MobNavigation {
     // The game's multiplier is private, so keep a copy
     private float searchMultiplier = 1;
     private boolean planning = false;
+    // One search at full length although the npc walks in short hops
+    private boolean fullLength = false;
     // Server tick of a path start the shared queue granted, which the next search uses up
     int prepaidTick = -1;
     // Set while the super constructor builds it, so no initialiser
@@ -47,12 +49,18 @@ public class NpcNavigation extends MobNavigation {
     protected @Nullable Path findPathToAny(Set<BlockPos> positions, int range, boolean useHeadPos, int distance, float followRange) {
         float length = planning ? PLAN_LENGTH : searchMultiplier > 1 ? LONG_PATH_LENGTH : PATH_LENGTH;
         // Reduced detail walks in short hops; a partial path towards a further target is fine
-        boolean hop = !planning && entity instanceof NpcEntity npc && npc.getDetail() == NpcDetail.Band.REDUCED;
+        boolean hop = !planning && !fullLength && entity instanceof NpcEntity npc && npc.getDetail() == NpcDetail.Band.REDUCED;
+        fullLength = false;
         PathQueue.countSearch(this, entity);
         long profileStart = WorldProfiler.begin();
         Path path = super.findPathToAny(positions, range, useHeadPos, distance, hop ? NpcDetail.HOP_LENGTH : Math.max(followRange, length));
         WorldProfiler.end(WorldProfiler.WorldSystem.PATHFINDING, profileStart);
         return path;
+    }
+
+    /** The next search ignores the reduced-detail hop length, for a way that has to go round. */
+    public void searchFullLength() {
+        fullLength = true;
     }
 
     // The game moves a target out of a block it thinks is solid, but an open trapdoor's isn't,

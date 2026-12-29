@@ -4,11 +4,12 @@ import java.util.Locale;
 
 /** The World Update's load numbers; every system reads them from the current preset. */
 public enum PerformancePreset {
-    LOW(32, 64, 4, 8, 16),
-    STANDARD(48, 96, 8, 12, 24),
-    HIGH(64, 128, 12, 16, 32);
+    LOW(48, 64, 4, 8, 16),
+    STANDARD(64, 96, 8, 12, 24),
+    HIGH(96, 128, 12, 16, 32);
 
     public final int fullDetailRange;
+    // A floor only: NPCs are never held inside the NPC view distance
     public final int reducedDetailRange;
     public final int pathStartsPerTick;
     public final int fightersPerSide;

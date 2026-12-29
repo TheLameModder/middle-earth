@@ -1,34 +1,45 @@
 #version 330
 
 // Middle-earth coloured light.
-// A brick texel is (r, g, b, sky) as stored, each level / 15. Brightness always comes from vanilla's lightmap at
-// (brightest of r, g, b; sky), so night vision, darkness, gamma, flicker and the time of day stay vanilla. Only the
-// share that block light adds over sky light is tinted, by the source colour (r, g, b over their brightest).
+// A brick texel is (r, g, b, sky) as stored, each level / 15. The bricks give only the colour of the block light; how
+// bright a vertex is comes from its own vertex light, vanilla's smooth light, which never passes through opaque
+// blocks. Brightness is vanilla's lightmap at those levels, so night vision, darkness, gamma, flicker and the time of
+// day stay vanilla. Only the share that block light adds over sky light is tinted, by the source colour.
 
 vec3 me_lightmap(sampler2D lightMap, float block, float sky) {
     return texture(lightMap, clamp((vec2(block, sky) + 0.5) / 16.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0))).rgb;
 }
 
-vec3 me_light_at(sampler2D lightMap, vec3 rgb, float sky) {
-    float block = max(rgb.r, max(rgb.g, rgb.b));
+vec3 me_light_at(sampler2D lightMap, vec3 hue, float block, float sky) {
     vec3 skyOnly = me_lightmap(lightMap, 0.0, sky);
     vec3 both = me_lightmap(lightMap, block, sky);
-    vec3 hue = block > 0.001 ? rgb / block : vec3(1.0);
     return skyOnly + max(both - skyOnly, vec3(0.0)) * hue;
 }
 
-// the light colour for a brick sample
-vec3 me_light(sampler2D lightMap, vec4 brick) {
-    return me_light_at(lightMap, brick.rgb * 15.0, brick.a * 15.0);
+// the colour of a brick sample's block light (r, g, b over their brightest), white where it holds none
+vec3 me_light_hue(vec4 brick) {
+    float m = max(brick.r, max(brick.g, brick.b));
+    return m > 0.001 ? brick.rgb / m : vec3(1.0);
+}
+
+// a vertex's levels (block, sky) from its vertex light, as vanilla's lightmap lookup reads them
+vec2 me_light_levels(ivec2 uv2) {
+    return vec2(uv2) / 16.0;
+}
+
+// the light colour for a vertex: brightness from its vertex light, colour from the brick
+vec3 me_light(sampler2D lightMap, vec4 brick, ivec2 uv2) {
+    vec2 level = me_light_levels(uv2);
+    return me_light_at(lightMap, me_light_hue(brick), level.x, level.y);
 }
 
 // how dark full shade from the sun would leave this light (only the sky share dims): the shadow tag's shade value
-float me_light_shade(sampler2D lightMap, vec4 brick) {
+float me_light_shade(sampler2D lightMap, vec4 brick, ivec2 uv2) {
     const vec3 luma = vec3(0.299, 0.587, 0.114);
-    vec3 rgb = brick.rgb * 15.0;
-    float sky = brick.a * 15.0;
-    float lit = dot(me_light_at(lightMap, rgb, sky), luma);
-    float shaded = dot(me_light_at(lightMap, rgb, sky * 0.62), luma);
+    vec3 hue = me_light_hue(brick);
+    vec2 level = me_light_levels(uv2);
+    float lit = dot(me_light_at(lightMap, hue, level.x, level.y), luma);
+    float shaded = dot(me_light_at(lightMap, hue, level.x, level.y * 0.62), luma);
     return clamp(shaded / max(lit, 1e-3), 0.0, 1.0);
 }
 
@@ -55,7 +66,7 @@ const vec3 ME_FACE_NORMALS[6] = vec3[6](
 // sample, and local the point inside it for me_brick. face is a Direction index (0-5), or 6 for cross plants.
 // A face takes its own block's section and samples half a block out in front of it, so faces on a section
 // boundary read the right brick. Plants sample at the vertex itself; the brick's filtering and its dilated solid
-// texels keep their bases from going dark.
+// texels keep their bases from losing their colour.
 void me_brick_local(vec3 position, int face, out ivec3 section, out vec3 local) {
     vec3 n = face < 6 ? ME_FACE_NORMALS[face] : vec3(0.0);
     section = ivec3(floor((position - 0.5 * n) / 16.0));

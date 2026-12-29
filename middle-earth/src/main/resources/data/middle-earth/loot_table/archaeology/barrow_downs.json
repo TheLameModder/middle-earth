@@ -38,6 +38,11 @@
           "type": "minecraft:item",
           "name": "middle-earth:silver_cup",
           "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "middle-earth:cardolan_pottery_shard",
+          "weight": 2
         }
       ]
     }

@@ -17,7 +17,8 @@ import java.util.WeakHashMap;
  * A mob that is idle (standing on the ground, not pathing, not fighting, not hurt, burning, swimming, leashed or
  * riding) and more than 32 blocks from every player ticks one tick in four; anything else ticks every tick. Idle far
  * mobs are most of a populated world, and nothing a player can see changes: a mob that starts walking ticks fully
- * from then on. -Dmiddleearth.activationRange=false ticks every mob every tick.
+ * from then on. Spectators count as players here, since they can see. Mobs that budget their own ticks (NPCs at full
+ * or reduced detail) are left alone. -Dmiddleearth.activationRange=false ticks every mob every tick.
  */
 public final class ActivationRange {
     public static final boolean ENABLED = PerfSettings.flag("activationRange", true);
@@ -29,9 +30,14 @@ public final class ActivationRange {
     private ActivationRange() {
     }
 
+    /** A mob with its own distance-based tick budget, which this would only slow further, while that budget applies. */
+    public interface Exempt {
+        boolean budgetsOwnTicks();
+    }
+
     /** True when this tick of the entity can be skipped. Server thread. */
     public static boolean skip(ServerWorld world, Entity entity) {
-        if (!(entity instanceof MobEntity mob)) return false;
+        if (!(entity instanceof MobEntity mob) || entity instanceof Exempt exempt && exempt.budgetsOwnTicks()) return false;
         if (((world.getTime() + entity.getId()) % EVERY) == 0) return false;
         if (!mob.isOnGround() || mob.getTarget() != null || mob.isAttacking() || mob.hurtTime > 0 || mob.getAttacker() != null
                 || mob.isOnFire() || mob.isTouchingWater() || mob.isInLava() || mob.hasVehicle() || mob.hasPassengers()
@@ -54,7 +60,6 @@ public final class ActivationRange {
             time = world.getTime();
             cells.clear();
             for (ServerPlayerEntity player : world.getPlayers()) {
-                if (player.isSpectator()) continue;
                 cells.computeIfAbsent(key(player.getX(), player.getZ()), k -> new ArrayList<>(4)).add(player);
             }
         }

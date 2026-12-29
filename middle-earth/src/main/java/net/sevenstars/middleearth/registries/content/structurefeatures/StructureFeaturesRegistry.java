@@ -164,7 +164,7 @@ public class StructureFeaturesRegistry {
         applyOffLimits(scan);
         List<List<BlockPos>> tables = tables(scan.tableBlocks, scan.seats);
         List<StructureFeatureData.Bed> bedData = bedData(scan, registries);
-        return new Template(templateId, new StructureFeatureData(bedData, tables, scan.stations, scan.seats, scan.doors, scan.ladders, scan.markers, scan.managers),
+        return new Template(templateId, new StructureFeatureData(bedData, tables, scan.stations, scan.seats, scan.doors, scan.ladders, scan.markers, scan.managers, List.of()),
                 scan.stores.size(), scan.pools, scan.unresolved, scan.managerIds);
     }
 

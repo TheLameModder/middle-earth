@@ -14,13 +14,28 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Saving a chunk writes every section's block palette, and each palette entry went through the general codec machinery
  * (a result, an optional and a lambda per field, a value object per property): three quarters of the chunk saver's
- * garbage. A block state always saves to the same NBT, so it is encoded once and copied after that. Loading is
- * unchanged, and so is the saved data.
+ * garbage. A block state always saves to the same NBT, so it is encoded once and the same element is handed out
+ * after that, shared by every palette that holds the state. Nothing on the save path writes into a palette entry: the
+ * chunk NBT is only serialized, and reads of a pending save get a deep copy. Loading is unchanged, and so is the
+ * saved data.
  */
 public final class StateNbtCache {
     private static final ConcurrentHashMap<BlockState, NbtElement> CACHE = new ConcurrentHashMap<>();
 
     private StateNbtCache() {
+    }
+
+    /**
+     * A block state's NBT as its codec writes it, a fresh copy each call. A state the codec can't write fully (an error,
+     * even with a partial result) gives null and is never cached, so the caller falls back to the codec path and bad
+     * data fails there exactly as before.
+     */
+    public static NbtElement nbt(BlockState state) {
+        NbtElement cached = CACHE.get(state);
+        if (cached != null) return cached.copy();
+        NbtElement encoded = BlockState.CODEC.encodeStart(NbtOps.INSTANCE, state).result().orElse(null);
+        if (encoded != null) CACHE.putIfAbsent(state, encoded.copy());
+        return encoded;
     }
 
     public static Codec<BlockState> wrap(Codec<BlockState> base) {
@@ -35,7 +50,7 @@ public final class StateNbtCache {
             public <T> DataResult<T> encode(BlockState state, DynamicOps<T> ops, T prefix) {
                 if (!(ops instanceof NbtOps) || prefix != ops.empty()) return base.encode(state, ops, prefix);
                 NbtElement cached = CACHE.get(state);
-                if (cached != null) return DataResult.success((T) cached.copy());
+                if (cached != null) return DataResult.success((T) cached);
                 DataResult<T> result = base.encode(state, ops, prefix);
                 Optional<T> value = result.result();
                 if (value.isPresent() && value.get() instanceof NbtElement nbt) CACHE.putIfAbsent(state, nbt.copy());

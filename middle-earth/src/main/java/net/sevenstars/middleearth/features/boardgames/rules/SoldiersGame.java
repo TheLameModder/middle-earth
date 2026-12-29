@@ -87,7 +87,7 @@ public class SoldiersGame extends RookGridGame {
 
     @Override
     public void load(int[] data) {
-        if (data == null || data.length != 5 + board.length || data[0] != VERSION) {
+        if (data == null || data.length != 5 + board.length || data[0] != VERSION || !valid(data)) {
             reset();
             return;
         }
@@ -96,5 +96,10 @@ public class SoldiersGame extends RookGridGame {
         selected = data[3];
         quiet = data[4];
         System.arraycopy(data, 5, board, 0, board.length);
+    }
+
+    private boolean valid(int[] data) {
+        return SavedValues.outcome(data[2]) && SavedValues.cellOrNone(data[3], board.length)
+            && SavedValues.within(data[4], 0, QUIET_LIMIT) && SavedValues.allWithin(data, 5, board.length, 0, DARK_LEADER);
     }
 }

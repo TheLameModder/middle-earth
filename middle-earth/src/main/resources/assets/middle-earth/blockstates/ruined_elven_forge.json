@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=north,stage=cracked,upper=false": {
+      "model": "middle-earth:block/ruined_elven_forge/cracked_bottom"
+    },
+    "facing=east,stage=cracked,upper=false": {
+      "model": "middle-earth:block/ruined_elven_forge/cracked_bottom",
+      "y": 90
+    },
+    "facing=south,stage=cracked,upper=false": {
+      "model": "middle-earth:block/ruined_elven_forge/cracked_bottom",
+      "y": 180
+    },
+    "facing=west,stage=cracked,upper=false": {
+      "model": "middle-earth:block/ruined_elven_forge/cracked_bottom",
+      "y": 270
+    },
+    "facing=north,stage=cracked,upper=true": {
+      "model": "middle-earth:block/ruined_elven_forge/cracked_top"
+    },
+    "facing=east,stage=cracked,upper=true": {
+      "model": "middle-earth:block/ruined_elven_forge/cracked_top",
+      "y": 90
+    },
+    "facing=south,stage=cracked,upper=true": {
+      "model": "middle-earth:block/ruined_elven_forge/cracked_top",
+      "y": 180
+    },
+    "facing=west,stage=cracked,upper=true": {
+      "model": "middle-earth:block/ruined_elven_forge/cracked_top",
+      "y": 270
+    },
+    "facing=north,stage=patched,upper=false": {
+      "model": "middle-earth:block/ruined_elven_forge/patched_bottom"
+    },
+    "facing=east,stage=patched,upper=false": {
+      "model": "middle-earth:block/ruined_elven_forge/patched_bottom",
+      "y": 90
+    },
+    "facing=south,stage=patched,upper=false": {
+      "model": "middle-earth:block/ruined_elven_forge/patched_bottom",
+      "y": 180
+    },
+    "facing=west,stage=patched,upper=false": {
+      "model": "middle-earth:block/ruined_elven_forge/patched_bottom",
+      "y": 270
+    },
+    "facing=north,stage=patched,upper=true": {
+      "model": "middle-earth:block/ruined_elven_forge/patched_top"
+    },
+    "facing=east,stage=patched,upper=true": {
+      "model": "middle-earth:block/ruined_elven_forge/patched_top",
+      "y": 90
+    },
+    "facing=south,stage=patched,upper=true": {
+      "model": "middle-earth:block/ruined_elven_forge/patched_top",
+      "y": 180
+    },
+    "facing=west,stage=patched,upper=true": {
+      "model": "middle-earth:block/ruined_elven_forge/patched_top",
+      "y": 270
+    }
+  }
+}

@@ -219,6 +219,8 @@ public class TreePlacedFeatureRegistryME {
         var configuredFeatureRegistryEntryLookup = context.getRegistryLookup(RegistryKeys.CONFIGURED_FEATURE);
         ForestFloors.bootstrapPlaced(context);
         FruitTrees.bootstrapPlaced(context);
+        RegionalTrees.bootstrapPlaced(context);
+        OpenSpruces.bootstrapPlaced(context);
         register(context, ACACIA_PLACED_TREE_KEY, configuredFeatureRegistryEntryLookup.getOrThrow(TreeConfiguredFeatureRegistryME.UMBRELLA_THORN_TREE_KEY),
                 VegetationPlacedFeatures.treeModifiersWithWouldSurvive(scarceTree,
                         NatureBlockRegistryME.UMBRELLA_THORN_SAPLING));

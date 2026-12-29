@@ -1,0 +1,316 @@
+{
+  "processors": [
+    {
+      "processor_type": "minecraft:rule",
+      "rules": [
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_block_match",
+            "block": "minecraft:smooth_stone",
+            "probability": 0.5
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "minecraft:mossy_cobblestone"
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:block_match",
+            "block": "minecraft:smooth_stone"
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "minecraft:stone"
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_block_match",
+            "block": "minecraft:stone",
+            "probability": 0.35
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "minecraft:mossy_cobblestone"
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_block_match",
+            "block": "minecraft:stone",
+            "probability": 0.3077
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "minecraft:andesite"
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_block_match",
+            "block": "minecraft:moss_carpet",
+            "probability": 0.45
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "minecraft:air"
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_block_match",
+            "block": "middle-earth:beech_leaves",
+            "probability": 0.1
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "minecraft:air"
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_blockstate_match",
+            "block_state": {
+              "Name": "middle-earth:ent_jar",
+              "Properties": {
+                "content": "deep_root",
+                "level": "4"
+              }
+            },
+            "probability": 0.166667
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "middle-earth:ent_jar",
+            "Properties": {
+              "content": "deep_root",
+              "level": "3"
+            }
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_blockstate_match",
+            "block_state": {
+              "Name": "middle-earth:ent_jar",
+              "Properties": {
+                "content": "deep_root",
+                "level": "4"
+              }
+            },
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "middle-earth:ent_jar",
+            "Properties": {
+              "content": "deep_root",
+              "level": "2"
+            }
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_blockstate_match",
+            "block_state": {
+              "Name": "middle-earth:ent_jar",
+              "Properties": {
+                "content": "deep_root",
+                "level": "4"
+              }
+            },
+            "probability": 0.25
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "middle-earth:ent_jar",
+            "Properties": {
+              "content": "water",
+              "level": "2"
+            }
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_blockstate_match",
+            "block_state": {
+              "Name": "middle-earth:ent_jar",
+              "Properties": {
+                "content": "deep_root",
+                "level": "4"
+              }
+            },
+            "probability": 0.333333
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "middle-earth:ent_jar",
+            "Properties": {
+              "content": "water",
+              "level": "1"
+            }
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_blockstate_match",
+            "block_state": {
+              "Name": "middle-earth:ent_jar",
+              "Properties": {
+                "content": "deep_root",
+                "level": "4"
+              }
+            },
+            "probability": 0.5
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "middle-earth:ent_jar",
+            "Properties": {
+              "content": "water",
+              "level": "0"
+            }
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_blockstate_match",
+            "block_state": {
+              "Name": "middle-earth:ent_jar",
+              "Properties": {
+                "content": "clear_spring",
+                "level": "4"
+              }
+            },
+            "probability": 0.166667
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "middle-earth:ent_jar",
+            "Properties": {
+              "content": "clear_spring",
+              "level": "3"
+            }
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_blockstate_match",
+            "block_state": {
+              "Name": "middle-earth:ent_jar",
+              "Properties": {
+                "content": "clear_spring",
+                "level": "4"
+              }
+            },
+            "probability": 0.2
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "middle-earth:ent_jar",
+            "Properties": {
+              "content": "clear_spring",
+              "level": "2"
+            }
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_blockstate_match",
+            "block_state": {
+              "Name": "middle-earth:ent_jar",
+              "Properties": {
+                "content": "clear_spring",
+                "level": "4"
+              }
+            },
+            "probability": 0.25
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "middle-earth:ent_jar",
+            "Properties": {
+              "content": "water",
+              "level": "2"
+            }
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_blockstate_match",
+            "block_state": {
+              "Name": "middle-earth:ent_jar",
+              "Properties": {
+                "content": "clear_spring",
+                "level": "4"
+              }
+            },
+            "probability": 0.333333
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "middle-earth:ent_jar",
+            "Properties": {
+              "content": "water",
+              "level": "1"
+            }
+          }
+        },
+        {
+          "input_predicate": {
+            "predicate_type": "minecraft:random_blockstate_match",
+            "block_state": {
+              "Name": "middle-earth:ent_jar",
+              "Properties": {
+                "content": "clear_spring",
+                "level": "4"
+              }
+            },
+            "probability": 0.5
+          },
+          "location_predicate": {
+            "predicate_type": "minecraft:always_true"
+          },
+          "output_state": {
+            "Name": "middle-earth:ent_jar",
+            "Properties": {
+              "content": "water",
+              "level": "0"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

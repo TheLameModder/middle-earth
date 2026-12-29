@@ -39,6 +39,11 @@
               "damage": 0.0
             }
           ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "middle-earth:feanorean_pottery_shard",
+          "weight": 3
         }
       ]
     }

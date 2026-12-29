@@ -334,42 +334,14 @@ final class ColouredLight {
             return;
         }
 
-        int t = 0;
         for (int z = -1; z <= 16; z++)
             for (int y = -1; y <= 16; y++)
                 for (int x = -1; x <= 16; x++) {
                     SectionLight light = section(sx + (x >> 4), sy + (y >> 4), sz + (z >> 4));
-                    texels[t++] = light.texel(x & 15, y & 15, z & 15);
+                    texels[LightBricks.index(x + 1, y + 1, z + 1)] = light.texel(x & 15, y & 15, z & 15);
                 }
-        LightBricks.publish(new LightBricks.Brick(sectionPos, dilate(texels)));
+        LightBricks.publish(new LightBricks.Brick(sectionPos, LightBricks.dilate(texels)));
         LightStats.published(true);
-    }
-
-    // solid blocks read 0; give them the brightest of their open neighbours so filtering doesn't darken edges
-    private static short[] dilate(short[] in) {
-        short[] out = in.clone();
-        int s = LightBricks.SIDE;
-        for (int z = 0; z < s; z++)
-            for (int y = 0; y < s; y++)
-                for (int x = 0; x < s; x++) {
-                    int i = (z * s + y) * s + x;
-                    if (in[i] != 0) continue;
-                    int max = 0;
-                    if (x > 0) max = nibbleMax(max, in[i - 1]);
-                    if (x < s - 1) max = nibbleMax(max, in[i + 1]);
-                    if (y > 0) max = nibbleMax(max, in[i - s]);
-                    if (y < s - 1) max = nibbleMax(max, in[i + s]);
-                    if (z > 0) max = nibbleMax(max, in[i - s * s]);
-                    if (z < s - 1) max = nibbleMax(max, in[i + s * s]);
-                    out[i] = (short) max;
-                }
-        return out;
-    }
-
-    private static int nibbleMax(int a, int b) {
-        int out = 0;
-        for (int shift = 0; shift < 16; shift += 4) out |= Math.max(a >> shift & 15, b >> shift & 15) << shift;
-        return out;
     }
 
     // per-section light, cached for one update

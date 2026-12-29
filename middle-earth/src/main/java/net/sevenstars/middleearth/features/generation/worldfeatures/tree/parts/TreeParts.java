@@ -23,6 +23,7 @@ public final class TreeParts {
 
     private static final Map<Block, Block> LOG_OF_PART = new LinkedHashMap<>();
     private static final Map<Block, BlockRecordTypes.WoodSet> SET_OF_LOG = new HashMap<>();
+    private static final Map<Block, Block> SAPLING_OF_WOOD = new HashMap<>();
 
     private TreeParts() {
     }
@@ -34,6 +35,18 @@ public final class TreeParts {
                 LOG_OF_PART.put(part, set.log());
             }
         }
+    }
+
+    public static void registerSapling(BlockRecordTypes.WoodSet set, Block sapling) {
+        SAPLING_OF_WOOD.put(set.log(), sapling);
+        SAPLING_OF_WOOD.put(set.wood(), sapling);
+    }
+
+    /** The sapling that grows this log's, wood's or tree part's tree; null for woods with none (deadwood, mushrooms) */
+    @Nullable
+    public static Block saplingFor(Block block) {
+        Block log = LOG_OF_PART.getOrDefault(block, block);
+        return SAPLING_OF_WOOD.get(log);
     }
 
     public static boolean isTreePart(BlockState state) {

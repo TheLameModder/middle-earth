@@ -22,6 +22,8 @@ import net.sevenstars.middleearth.features.generation.chunkgen.map.MiddleEarthHe
  * march reads one filtered texel per step instead of sixteen for each:
  *  weather smooth, tint smooth: the weather and tint read over 16 texels
  *  base smooth: the valley floor read over 16 texels, then over 32
+ * and the lowest any cloud could reach around each texel (see CloudFloor), so the shader skips rays that stay under it:
+ *  floor: main layer, mist, caps (in 5-block steps)
  */
 @Environment(EnvType.CLIENT)
 public final class CloudWeatherMap {
@@ -29,10 +31,10 @@ public final class CloudWeatherMap {
     public static final int TEXEL = 128;
     private static final int BLUR = 4;
     private static final int CHANNELS = 20;
-    private static final int REEK = 20, SMOOTH = 24, ALL_CHANNELS = 36;
+    private static final int REEK = 20, SMOOTH = 24, FLOOR = 36, ALL_CHANNELS = 40;
 
-    private GpuTexture weather, tint, extra, terrain, special, reek, weatherSmooth, tintSmooth, baseSmooth;
-    private GpuTextureView weatherView, tintView, extraView, terrainView, specialView, reekView, weatherSmoothView, tintSmoothView, baseSmoothView;
+    private GpuTexture weather, tint, extra, terrain, special, reek, weatherSmooth, tintSmooth, baseSmooth, floor;
+    private GpuTextureView weatherView, tintView, extraView, terrainView, specialView, reekView, weatherSmoothView, tintSmoothView, baseSmoothView, floorView;
     private int originX = Integer.MIN_VALUE, originZ = Integer.MIN_VALUE;
 
     public int originX() {
@@ -84,6 +86,10 @@ public final class CloudWeatherMap {
 
     public GpuTextureView baseSmoothView() {
         return baseSmoothView;
+    }
+
+    public GpuTextureView floorView() {
+        return floorView;
     }
 
     public void update(double cameraX, double cameraZ) {
@@ -153,6 +159,8 @@ public final class CloudWeatherMap {
             tintSmoothView = device.createTextureView(tintSmooth);
             baseSmooth = device.createTexture("ME cloud base smooth", usage, TextureFormat.RGBA8, SIZE, SIZE, 1, 1);
             baseSmoothView = device.createTextureView(baseSmooth);
+            floor = device.createTexture("ME cloud floor", usage, TextureFormat.RGBA8, SIZE, SIZE, 1, 1);
+            floorView = device.createTextureView(floor);
         }
         upload(weather, channels, 0);
         upload(tint, channels, 4);
@@ -163,6 +171,7 @@ public final class CloudWeatherMap {
         upload(weatherSmooth, channels, SMOOTH);
         upload(tintSmooth, channels, SMOOTH + 4);
         upload(baseSmooth, channels, SMOOTH + 8);
+        upload(floor, channels, FLOOR);
     }
 
     private static void upload(GpuTexture texture, float[][] channels, int first) {
@@ -179,7 +188,7 @@ public final class CloudWeatherMap {
     }
 
     private static int byteOf(float v) {
-        return Math.max(0, Math.min(255, Math.round(v * 255)));
+        return CloudFloor.toByte(v);
     }
 
     // raw sky per texel, then a weighted box blur that skips texels with no sky of their own
@@ -276,6 +285,10 @@ public final class CloudWeatherMap {
                 }
             }
         }
+        float[][] floors = CloudFloor.build(SIZE, all[SMOOTH + 8], all[SMOOTH + 2], all[REEK], all[REEK + 1],
+                all[13], all[8], all[9], all[14]);
+        System.arraycopy(floors, 0, all, FLOOR, floors.length);
+        all[FLOOR + 3] = new float[SIZE * SIZE];
         return all;
     }
 
@@ -416,6 +429,8 @@ public final class CloudWeatherMap {
             tintSmooth.close();
             baseSmoothView.close();
             baseSmooth.close();
+            floorView.close();
+            floor.close();
             weather = null;
         }
     }

@@ -49,6 +49,12 @@ public abstract class WaterfowlEntity extends AnimalEntity {
     public static final TagKey<Item> FOOD = TagKey.of(RegistryKeys.ITEM, OfBeastsAndWildThings.id("waterfowl_food"));
     public static final TagKey<Biome> FARM_SPAWNS = TagKey.of(RegistryKeys.BIOME, OfBeastsAndWildThings.id("farm_fowl_spawns"));
     private static final TrackedData<Integer> VARIANT = DataTracker.registerData(WaterfowlEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    /** Share of the body that rides below the water line. */
+    private static final double DRAUGHT = 0.35;
+    /** Vertical speed per block of distance from the water line. */
+    private static final double LIFT_GAIN = 0.4;
+    private static final double MAX_LIFT = 0.1;
+    private static final double MAX_SINK = -0.05;
 
     public final AnimationState swimState = new AnimationState();
     public final AnimationState eatState = new AnimationState();
@@ -174,8 +180,8 @@ public abstract class WaterfowlEntity extends AnimalEntity {
         // sits from that line, so it settles there instead of bobbing; fully under, it rises at the swan's 0.1
         if (this.isTouchingWater()) {
             boolean under = world.getFluidState(this.getBlockPos().up()).isIn(FluidTags.WATER);
-            double lift = under ? 0.1 : (this.getFluidHeight(FluidTags.WATER) - this.getHeight() * 0.35) * 0.4;
-            this.setVelocity(this.getVelocity().x, MathHelper.clamp(lift, -0.05, 0.1), this.getVelocity().z);
+            double lift = under ? MAX_LIFT : (this.getFluidHeight(FluidTags.WATER) - this.getHeight() * DRAUGHT) * LIFT_GAIN;
+            this.setVelocity(this.getVelocity().x, MathHelper.clamp(lift, MAX_SINK, MAX_LIFT), this.getVelocity().z);
             if (!under) this.setOnGround(true);
         }
         super.mobTick(world);

@@ -14,6 +14,7 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.Heightmap;
@@ -25,6 +26,7 @@ import net.sevenstars.middleearth.dev.NpcFailureRecorder;
 import net.sevenstars.middleearth.features.cooking.brew.BrewContents;
 import net.sevenstars.middleearth.features.cooking.brew.DrinkVesselItem;
 import net.sevenstars.middleearth.features.npcs.NpcEntity;
+import net.sevenstars.middleearth.features.npcs.ai.NpcDetail;
 import net.sevenstars.middleearth.entity.seat.SeatEntity;
 import net.sevenstars.middleearth.features.npcs.classes.NpcClass;
 import net.sevenstars.middleearth.features.npcs.classes.data.RoutineData;
@@ -42,7 +44,7 @@ import java.util.Set;
 public class NpcRoutine {
     enum Phase { NONE, GOING, WORKING, HUNTING, RETURNING, SLEEPING }
 
-    // Delays are in think ticks
+    // Delays are in full-detail think ticks; slower thinkers count the ones they skipped
     private static final int IDLE_DELAY = 100;
     private static final int IDLE_DELAY_VARIATION = 60;
     private static final int WAITING_DELAY = 10;
@@ -51,6 +53,14 @@ public class NpcRoutine {
     private static final int FIRST_CHECK_ID_FACTOR = 31;
     private static final int FIRST_CHECK_SPREAD = 300;
     private static final int THINK_INTERVAL = 5;
+    // The routine thinks in world time: every 10 ticks at full detail, every 16 to 24 at reduced, so cues don't bunch
+    private static final int THINK_TICKS = THINK_INTERVAL * NpcDetail.FULL_THINK_TICKS;
+    private static final int REDUCED_THINK_TICKS = 16;
+    private static final int REDUCED_THINK_SPREAD = 9;
+    // The longest stretch one think makes up for, after a hold
+    private static final int CATCH_UP_TICKS = 40;
+    // Waking out of sight further than about three hops from where it was going, an npc is put there
+    private static final int SNAP_DISTANCE = 3 * NpcDetail.HOP_LENGTH;
 
     // Test runs widen it, so one player covers a whole village
     private static final int PLAYER_RANGE = Integer.getInteger("me.routineRange", 48);
@@ -86,7 +96,11 @@ public class NpcRoutine {
     final double speed;
 
     private int delay;
-    private int thinkCooldown = 0;
+    private long nextThink = 0;
+    private long lastThink = -1;
+    private int thoughtTicks = THINK_TICKS;
+    private long lastCheck = -1;
+    private boolean walking = false;
     private Phase phase = Phase.NONE;
     RoutineData.Activity activity = RoutineData.Activity.PATROL;
     @Nullable RoutineSite site = null;
@@ -189,7 +203,7 @@ public class NpcRoutine {
         }
         if(npc.isConfined())
             return false;
-        if(--delay > 0)
+        if((delay -= delaySteps()) > 0)
             return false;
         delay = WAITING_DELAY;
         if(!(npc.getEntityWorld() instanceof ServerWorld world))
@@ -472,7 +486,7 @@ public class NpcRoutine {
             startReturn(world);
         }
         walker.resetWalk();
-        thinkCooldown = 0;
+        nextThink = 0;
         showProp();
     }
 
@@ -481,6 +495,7 @@ public class NpcRoutine {
     }
 
     public void stop() {
+        lastCheck = -1;
         if(phase == Phase.GOING || phase == Phase.WORKING || phase == Phase.RETURNING) {
             LivingEntity foe = npc.getTarget();
             // All npcs share one entity type, so tell them apart by npc class
@@ -506,13 +521,19 @@ public class NpcRoutine {
     public void tick() {
         if(phase == Phase.WORKING && lookTarget != null)
             npc.getLookControl().lookAt(lookTarget.x, lookTarget.y, lookTarget.z);
-        if(--thinkCooldown > 0)
-            return;
-        thinkCooldown = THINK_INTERVAL;
         if(!(npc.getEntityWorld() instanceof ServerWorld world))
             return;
-
         long time = world.getTime();
+        // A finished hop walks on at once rather than standing until the next think
+        boolean moving = !npc.getNavigation().isIdle();
+        boolean hopEnded = walking && !moving;
+        walking = moving;
+        if(time < nextThink && !hopEnded)
+            return;
+        thoughtTicks = lastThink < 0 ? THINK_TICKS : (int) MathHelper.clamp(time - lastThink, 1, CATCH_UP_TICKS);
+        lastThink = time;
+        nextThink = time + (npc.getDetail() == NpcDetail.Band.REDUCED ? REDUCED_THINK_TICKS + npc.getRandom().nextInt(REDUCED_THINK_SPREAD) : THINK_TICKS);
+
         if(phase == Phase.SLEEPING) {
             if(!npc.isRestTime())
                 finish(world, 0);
@@ -590,6 +611,39 @@ public class NpcRoutine {
         abandoned(what, "could not start, " + why);
         hold(what, npc.getEntityWorld().getTime());
         return false;
+    }
+
+    /** A one-in-n chance per full-detail routine think, scaled to the ticks this think covers, so cues come as often per second at any band. */
+    boolean cue(Random random, int oneIn) {
+        return NpcDetail.hits(random.nextInt(oneIn * THINK_TICKS), thoughtTicks);
+    }
+
+    // Behaviours check whether the routine can start on their own think ticks, two ticks apart at full detail
+    private int delaySteps() {
+        long time = npc.getEntityWorld().getTime();
+        int steps = lastCheck < 0 ? 1 : (int) MathHelper.clamp((time - lastCheck) / NpcDetail.FULL_THINK_TICKS, 1, CATCH_UP_TICKS / NpcDetail.FULL_THINK_TICKS);
+        lastCheck = time;
+        return steps;
+    }
+
+    /**
+     * After a hold. Work whose time ran out ends on the next think as it would have; a walk out of every player's sight
+     * that is still far from its spot is put there, onto clear standing room. Within sight it always walks.
+     */
+    public void wake(ServerWorld world, double nearestPlayerSquared) {
+        nextThink = 0;
+        double view = NpcDetail.viewBlocks(world.getServer());
+        if(phase != Phase.GOING || npc.hasVehicle() || nearestPlayerSquared <= view * view)
+            return;
+        if(spot.getSquaredDistance(npc.getEntityPos()) <= (double) SNAP_DISTANCE * SNAP_DISTANCE || !isLoaded(world, spot) || !NpcDetail.isOutOfSight(world, spot))
+            return;
+        BlockPos below = spot.down();
+        Vec3d at = Vec3d.ofBottomCenter(spot);
+        if(!world.getBlockState(below).isSideSolidFullSquare(world, below, Direction.UP) || !world.isSpaceEmpty(npc, npc.getType().getDimensions().getBoxAt(at)))
+            return;
+        npc.getNavigation().stop();
+        npc.refreshPositionAndAngles(at.x, at.y, at.z, npc.getYaw(), npc.getPitch());
+        walker.resetWalk();
     }
 
     static boolean isLoaded(ServerWorld world, BlockPos pos) {
@@ -914,7 +968,7 @@ public class NpcRoutine {
     void walkOn(BlockPos spot) {
         lookTarget = null;
         walkTo(spot);
-        thinkCooldown = 0;
+        nextThink = 0;
     }
 
     void restartTimeLimit(long time) {
@@ -924,7 +978,7 @@ public class NpcRoutine {
     void freshWalk(long time) {
         lookTarget = null;
         walker.resetWalk();
-        thinkCooldown = 0;
+        nextThink = 0;
         restartTimeLimit(time);
     }
 }

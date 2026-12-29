@@ -5,6 +5,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.TestContext;
 import net.sevenstars.middleearth.features.generation.biomes.surface.MapBasedCustomBiome;
 import net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkGenerator;
+import net.sevenstars.middleearth.features.generation.chunkgen.map.LakeOutlets;
 import net.sevenstars.middleearth.features.generation.chunkgen.map.LoreStreams;
 import net.sevenstars.middleearth.features.generation.chunkgen.map.MiddleEarthHeightMap;
 import net.sevenstars.middleearth.features.generation.chunkgen.map.StandingWater;
@@ -129,6 +130,48 @@ public class WaterBodiesTests {
             if (most > 4) LOG.info("Lake lip {} at x {}, z {}: raised up to {} blocks at x {}, z {}", b.biome(), b.x(), b.z(), Math.round(most), mx, mz);
         }
         if (unevenLakes > 0) failures.append(unevenLakes).append(" lifted lakes aren't flat; ");
+        // every walked outlet starts at its lake's level, never rises, falls at most a step at a time and stands level
+        // across its width
+        int spilling = 0, bad = 0;
+        for (LakeOutlets.Outlet o : LakeOutlets.outlets()) {
+            float[] w = o.water();
+            String problem = w[0] != o.level() ? "starts at " + w[0] : null;
+            for (int i = 1; i < w.length && problem == null; i++)
+                if (w[i] > w[i - 1] || w[i - 1] - w[i] > LakeOutlets.FALL_STEP + 1e-3f) problem = "steps from " + w[i - 1] + " to " + w[i] + " at step " + i;
+            for (int i = 0; i < w.length && problem == null; i++) {
+                float first = LakeOutlets.nodeWater(o.nodes()[i][0]);
+                for (long node : o.nodes()[i])
+                    if (LakeOutlets.nodeWater(node) != first) problem = "uneven at step " + i + " (x " + LakeOutlets.nodeX(node) + ", z " + LakeOutlets.nodeZ(node) + ")";
+            }
+            if (problem != null) {
+                bad++;
+                LOG.info("Outlet of {} at x {}, z {} {}", o.lake(), o.mouthX(), o.mouthZ(), problem);
+            }
+            if (!o.spills()) continue;
+            spilling++;
+            long[] last = o.nodes()[w.length - 1];
+            // where the walk ends, the water beyond it: a drop over FALL_STEP there is a visible step
+            float beyond = Float.NaN;
+            for (long node : last)
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    int bx = LakeOutlets.nodeX(node) + d[0] * LakeOutlets.NODE, bz = LakeOutlets.nodeZ(node) + d[1] * LakeOutlets.NODE;
+                    if (!Float.isNaN(LakeOutlets.nodeWater(((long) Math.floorDiv(bx, LakeOutlets.NODE) << 32) | (Math.floorDiv(bz, LakeOutlets.NODE) & 0xFFFFFFFFL)))) continue;
+                    float g = MiddleEarthChunkGenerator.DIRT_HEIGHT + MiddleEarthHeightMap.getHeight(bx, bz);
+                    int wb = MiddleEarthHeightMap.waterHeight(MiddleEarthHeightMap.getBiomeFromMap(bx, bz), bx, bz);
+                    if (wb > g && (Float.isNaN(beyond) || wb < beyond)) beyond = wb;
+                }
+            float endGap = Float.isNaN(beyond) ? 0 : w[w.length - 1] - beyond;
+            if (o.capped()) LOG.info("Outlet of {} ends at the step cap; water beyond it {}, a drop of {}", o.lake(), beyond, endGap);
+            if (o.capped() && endGap > LakeOutlets.FALL_STEP + 0.5f) {
+                bad++;
+                LOG.info("Outlet of {} drops {} where its walk ends", o.lake(), endGap);
+            }
+            LOG.info("Outlet of {} (x {}, z {}, level {}) leaves at x {}, z {}: {} steps over about {} blocks, water {} down to {}, {} at x {}, z {}",
+                    o.lake(), o.lakeX(), o.lakeZ(), o.level(), o.mouthX(), o.mouthZ(), w.length, w.length * LakeOutlets.NODE, w[0], w[w.length - 1],
+                    o.joined() ? "joins the bake" : "ends unjoined", LakeOutlets.nodeX(last[0]), LakeOutlets.nodeZ(last[0]));
+        }
+        LOG.info("{} walked outlets, {} spilling, {} broken", LakeOutlets.outlets().size(), spilling, bad);
+        if (bad > 0) failures.append(bad).append(" outlets step wrongly; ");
         ctx.assertTrue(failures.isEmpty(), failures.toString());
         ctx.complete();
     }

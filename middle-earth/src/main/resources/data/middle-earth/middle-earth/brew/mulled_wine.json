@@ -6,8 +6,8 @@
   "hot": true,
   "effects": [
     {
-      "id": "minecraft:resistance",
-      "duration": 400,
+      "id": "middle-earth:hearty",
+      "duration": 800,
       "amplifier": 0
     }
   ]

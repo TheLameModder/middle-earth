@@ -40,7 +40,7 @@ public class OilBottleItem extends Item {
         if (world instanceof ServerWorld server) {
             // the piece hangs a little in front of the smith, below the eyes
             Vec3d at = player.getEyePos().add(player.getRotationVec(1F).multiply(0.8)).add(0, -0.5, 0);
-            RefineryTongsItem.quench(server, at, tongs, piece, player, true);
+            player.getInventory().offerOrDrop(RefineryTongsItem.quench(server, at, tongs, piece, true));
             server.playSound(null, player.getBlockPos(), SoundEvents.ITEM_BOTTLE_EMPTY, SoundCategory.PLAYERS, 0.6F, 1.1F);
             if (!player.isCreative()) {
                 int used = bottle.getDamage() + 1;

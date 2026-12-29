@@ -103,13 +103,13 @@ class HuntingActivity extends RoutineActivity {
             routine.abandoned("found no game");
             routine.hold(RoutineData.Activity.HUNT, time);
             routine.startReturn(world);
-        } else if(random.nextInt(PREY_SEARCH_ONE_IN) == 0 && RoutineSites.takeEntitySearch(world)) {
+        } else if(routine.cue(random, PREY_SEARCH_ONE_IN) && RoutineSites.takeEntitySearch(world)) {
             LivingEntity prey = findPrey(world);
             if(prey != null) {
                 npc.startHunt(prey, CHASE_TIME);
                 routine.startChase();
             }
-        } else if(random.nextInt(HUNT_ROAM_ONE_IN) == 0 && npc.getNavigation().isIdle() && PathQueue.take(npc)) {
+        } else if(routine.cue(random, HUNT_ROAM_ONE_IN) && npc.getNavigation().isIdle() && PathQueue.take(npc)) {
             npc.getNavigation().startMovingTo(routine.spot().getX() + random.nextBetween(-HUNT_ROAM, HUNT_ROAM), routine.spot().getY(),
                     routine.spot().getZ() + random.nextBetween(-HUNT_ROAM, HUNT_ROAM), routine.speed * ROAM_SPEED);
         }

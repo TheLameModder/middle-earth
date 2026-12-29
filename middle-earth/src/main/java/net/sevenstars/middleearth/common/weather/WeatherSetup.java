@@ -44,6 +44,9 @@ public final class WeatherSetup implements ModInitializer {
     // biomes marked never_freezes: their water stays open, however cold the air
     public static final Set<Biome> OPEN_SEA = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
 
+    // biomes of the ranges with their own lasting-snow line in the climate data (snow_line, snow_lift)
+    public static final Set<Biome> SNOW_CORRECTED = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+
     private static MinecraftServer server;
 
     @Override
@@ -133,6 +136,8 @@ public final class WeatherSetup implements ModInitializer {
             else ASH_BIOMES.remove(b);
             if (c.neverFreezes()) OPEN_SEA.add(b);
             else OPEN_SEA.remove(b);
+            if (c.snowCorrected()) SNOW_CORRECTED.add(b);
+            else SNOW_CORRECTED.remove(b);
         }));
     }
 
@@ -225,6 +230,8 @@ public final class WeatherSetup implements ModInitializer {
         float day = Climate.diurnal(pos.x, pos.y, pos.z, tod);
         float fronts = Climate.frontAnomaly(pos.x, pos.z, tick);
         float fire = Climate.fireWarmth(w, bp);
+        // the range's snow-line correction, felt only by snow
+        float snow = Climate.snowAt(w, bp) - feel;
         Climate.Wind wind = Climate.wind(pos.x, pos.z, tick);
         float rain = w.getRainGradient(1);
         WeatherFronts.Local l = WeatherFronts.at(pos.x, pos.z, tick);
@@ -236,9 +243,9 @@ public final class WeatherSetup implements ModInitializer {
         String[] pts = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
         String dir = pts[(int) Math.floorMod(Math.round(from / 45.0), 8)];
         src.sendFeedback(() -> Text.literal(String.format(Locale.ROOT,
-                "%s | %.1f°C here (air %.1f: climate %.1f, season %+.1f, day/night %+.1f, fronts %+.1f, lever %+.1f; fire %+.1f%s) | wind %.0f m/s from %s | %s",
+                "%s | %.1f°C here (air %.1f: climate %.1f, season %+.1f, day/night %+.1f, fronts %+.1f, lever %+.1f; fire %+.1f%s) | snow %+.1f | wind %.0f m/s from %s | %s",
                 ShireCalendar.date(Math.floorDiv(tod, 24000L)).text(), feel, air, mean, Climate.seasonal(pos.x, pos.z, tod), day, fronts, WeatherOverrides.current().offset(), fire,
-                w.isSkyVisible(bp.up()) ? "" : ", sheltered", ms, dir, pr.name().toLowerCase(Locale.ROOT).replace('_', ' '))), false);
+                w.isSkyVisible(bp.up()) ? "" : ", sheltered", snow, ms, dir, pr.name().toLowerCase(Locale.ROOT).replace('_', ' '))), false);
         return 1;
     }
 }

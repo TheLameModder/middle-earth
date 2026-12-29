@@ -45,47 +45,76 @@ public class NpcJobs {
     private static final Map<String, RegistryKey<NpcJob>> NEST_JOBS = new LinkedHashMap<>();
 
     private static final RoutineData HERDING = RoutineData.create(Period.DAY).timid();
+    // Orc holds call their plain workers labourers
+    private static final Map<String, String> ORC_TITLES = Map.of("goblin_town", "labourer", "hobgoblin_tribes", "labourer",
+            "isengard", "labourer", "mordor", "labourer", "moria", "labourer", "wild_goblins", "labourer");
 
-    // [HERDERS]
-    public static final RegistryKey<NpcJob> SWINEHERD = register("swineherd", NpcJob.named(HERDING));
-    public static final RegistryKey<NpcJob> HERDSMAN = register("herdsman", NpcJob.named(HERDING));
-    public static final RegistryKey<NpcJob> DROVER = register("drover", NpcJob.named(HERDING));
-
-    // [TRADES]
+    // [GATHERERS]
+    // One herding job for pigs, cattle, sheep, goats and pack beasts. Its party or its settlement says which herd
+    public static final RegistryKey<NpcJob> HERDSMAN = register("herdsman", NpcJob.named(HERDING).as(JobKind.GATHERER));
     public static final RegistryKey<NpcJob> FARMER = registerForNest("farmer", "farmer",
-            NpcJob.named(RoutineData.create(Period.DAY).timid().add(Activity.FARM, 4).add(Activity.TABLE, 1).add(Activity.VISIT, 1)).holding(Items.IRON_HOE).atStations(StationKind.FIELD));
-    public static final RegistryKey<NpcJob> BAKER = registerForNest("baker", "baker", trade(StationKind.OVEN, StationKind.GRILLE));
-    public static final RegistryKey<NpcJob> SMITH = registerForNest("smith", "smith", trade(StationKind.FORGE, StationKind.GRINDSTONE).holding(SmithingItems.SMITHING_HAMMER));
-    public static final RegistryKey<NpcJob> COOK = registerForNest("cook", "cook", trade(StationKind.GRILLE, StationKind.SPIT, StationKind.CROCKPOT, StationKind.HEARTH, StationKind.OVEN));
-    public static final RegistryKey<NpcJob> POTTER = registerForNest("potter", "potter", trade(StationKind.HEARTH));
+            NpcJob.named(RoutineData.create(Period.DAY).timid().add(Activity.FARM, 4).add(Activity.TABLE, 1).add(Activity.VISIT, 1)).holding(Items.IRON_HOE).atStations(StationKind.FIELD).as(JobKind.GATHERER));
     // Doesn't fell trees or work a log pile. Logs it cuts go on the wood pile
     public static final RegistryKey<NpcJob> WOODCUTTER = registerForNest("woodcutter", "lumber", NpcJob.named(RoutineData.create(Period.DAY).timid()
-            .add(Activity.CHOP, 4).add(Activity.TABLE, 1).add(Activity.VISIT, 1)).holding(Items.IRON_AXE).atStations(StationKind.WOOD_PILE));
+            .add(Activity.CHOP, 4).add(Activity.TABLE, 1).add(Activity.VISIT, 1)).holding(Items.IRON_AXE).atStations(StationKind.WOOD_PILE).as(JobKind.GATHERER));
     public static final RegistryKey<NpcJob> FISHER = registerForNest("fisher", "fisher",
-            NpcJob.named(RoutineData.create(Period.DAY).timid().add(Activity.FISH, 4).add(Activity.TABLE, 1).add(Activity.VISIT, 1)).holding(Items.FISHING_ROD));
+            NpcJob.named(RoutineData.create(Period.DAY).timid().add(Activity.FISH, 4).add(Activity.TABLE, 1).add(Activity.VISIT, 1)).holding(Items.FISHING_ROD).as(JobKind.GATHERER));
     // Bow or crossbow plus a knife, no armour. Doesn't run from a fight
     public static final RegistryKey<NpcJob> HUNTER = registerForNest("hunter", "hunter",
             NpcJob.named(RoutineData.create(Period.DAY).add(Activity.HUNT, 4).add(Activity.TABLE, 1).add(Activity.VISIT, 1))
-                    .holding(Items.BOW).orHolding(Items.CROSSBOW).withSidearm(WeaponItemsME.IRON_DAGGER).withoutArmour());
-    public static final RegistryKey<NpcJob> MINER = registerForNest("miner", "miner",
-            NpcJob.named(RoutineData.create(Period.DAY).timid().add(Activity.TABLE, 1).add(Activity.VISIT, 1)).holding(Items.IRON_PICKAXE));
-    // Orcs and goblins in a place with no trade for them. They work shifts, like the guard
-    public static final RegistryKey<NpcJob> LABOURER = registerForNest("labourer", "labourer",
+                    .holding(Items.BOW).orHolding(Items.CROSSBOW).withSidearm(WeaponItemsME.IRON_DAGGER).withoutArmour().as(JobKind.GATHERER));
+    public static final RegistryKey<NpcJob> MINER = registerForNest("miner", "miner", digger());
+    // Works the deep seams for rare ores and gems
+    public static final RegistryKey<NpcJob> DELVER = registerForNest("delver", "delver", digger());
+    // Hives are kept where they stand, not worked as a bench
+    public static final RegistryKey<NpcJob> BEEKEEPER = registerForNest("beekeeper", "beekeeper", trade(StationKind.HIVE).as(JobKind.GATHERER));
+    // Plain hands with no profession or tier. Orcs and goblins work shifts, like the guard
+    public static final RegistryKey<NpcJob> VILLAGER = registerForNests(List.of("labourer"), "villager",
             NpcJob.named(RoutineData.create(Period.SHIFTS).working(StationKind.FORGE, StationKind.HEARTH, StationKind.WOOD_PILE)
-                    .add(Activity.WORK, 2).add(Activity.CHOP, 2).add(Activity.FORAGE, 1)).holding(Items.STONE_PICKAXE));
+                    .add(Activity.WORK, 2).add(Activity.CHOP, 2).add(Activity.FORAGE, 1)).holding(Items.STONE_PICKAXE).as(JobKind.GATHERER).titled(ORC_TITLES));
     // Only gives the name. Its party does the travelling
     public static final RegistryKey<NpcJob> TRAVELLER = register("traveller", NpcJob.named());
-    public static final RegistryKey<NpcJob> BEEKEEPER = registerForNest("beekeeper", "beekeeper", trade(StationKind.HIVE));
-    public static final RegistryKey<NpcJob> INNKEEPER = registerForNest("innkeeper", "innkeeper", trade(StationKind.KEG, StationKind.HEARTH, StationKind.OVEN));
+
+    // [CRAFTERS]
+    public static final RegistryKey<NpcJob> BAKER = registerForNest("baker", "baker", craft(StationKind.OVEN, StationKind.GRILLE));
+    public static final RegistryKey<NpcJob> SMITH = registerForNest("smith", "smith", craft(StationKind.FORGE, StationKind.GRINDSTONE).holding(SmithingItems.SMITHING_HAMMER));
+    public static final RegistryKey<NpcJob> WEAPONSMITH = registerForNest("weaponsmith", "weaponsmith", craft(StationKind.FORGE, StationKind.GRINDSTONE).holding(SmithingItems.SMITHING_HAMMER));
+    public static final RegistryKey<NpcJob> ARMOURER = registerForNest("armourer", "armourer", craft(StationKind.FORGE, StationKind.ARTISAN_TABLE).holding(SmithingItems.SMITHING_HAMMER));
+    // Lamps, sconces and lanterns for the halls and the mines
+    public static final RegistryKey<NpcJob> LIGHT_MASTER = registerForNest("light_master", "light_master", craft(StationKind.FORGE, StationKind.ARTISAN_TABLE));
+    public static final RegistryKey<NpcJob> COOK = registerForNest("cook", "cook", craft(StationKind.GRILLE, StationKind.SPIT, StationKind.CROCKPOT, StationKind.HEARTH, StationKind.OVEN));
     // Brews at the crockpot and fills from the kegs; what it makes is its own people's drink
-    public static final RegistryKey<NpcJob> BREWER = registerForNest("brewer", "brewer", trade(StationKind.CROCKPOT, StationKind.KEG));
-    public static final RegistryKey<NpcJob> STABLES_MASTER = registerForNest("stables_master", "stables_master", trade().atMarkers(MarkerKind.SPAWN_ANIMAL));
+    public static final RegistryKey<NpcJob> BREWER = registerForNest("brewer", "brewer", craft(StationKind.CROCKPOT, StationKind.KEG));
+    // Cuts meat, hides and culls, and cures them on the rack
+    public static final RegistryKey<NpcJob> BUTCHER = registerForNest("butcher", "butcher", craft(StationKind.DRYING_RACK, StationKind.HEARTH).holding(WeaponItemsME.IRON_DAGGER));
+    public static final RegistryKey<NpcJob> COLLIER = registerForNest("collier", "collier", craft(StationKind.FURNACE, StationKind.WOOD_PILE));
+    public static final RegistryKey<NpcJob> STONEMASON = registerForNest("stonemason", "stonemason", craft(StationKind.STONECUTTER).holding(Items.IRON_PICKAXE));
+    public static final RegistryKey<NpcJob> WOODWORKER = registerForNest("woodworker", "woodworker", craft(StationKind.WORKBENCH, StationKind.WOOD_PILE).holding(Items.IRON_AXE));
+    public static final RegistryKey<NpcJob> BOWYER = registerForNest("bowyer", "bowyer", craft(StationKind.FLETCHING));
+    // Works wherever its project is, so it needs no bench of its own
+    public static final RegistryKey<NpcJob> BUILDER = registerForNest("builder", "builder", craft().holding(Items.IRON_SHOVEL));
+
+    // [TRADERS]
+    public static final RegistryKey<NpcJob> POTTER = registerForNest("potter", "potter", sell(StationKind.HEARTH));
+    public static final RegistryKey<NpcJob> INNKEEPER = registerForNest("innkeeper", "innkeeper", sell(StationKind.KEG, StationKind.HEARTH, StationKind.OVEN));
+    public static final RegistryKey<NpcJob> STABLES_MASTER = registerForNest("stables_master", "stables_master", sell().atMarkers(MarkerKind.SPAWN_ANIMAL));
+    public static final RegistryKey<NpcJob> GOAT_MASTER = registerForNest("goat_master", "goat_master", sell(StationKind.HAY).atMarkers(MarkerKind.SPAWN_ANIMAL));
+    public static final RegistryKey<NpcJob> JEWELLER = registerForNest("jeweller", "jeweller", sell());
+    // Refines gold and silver as well as selling them
+    public static final RegistryKey<NpcJob> FINE_SMITH = registerForNest("fine_smith", "fine_smith", sell(StationKind.FORGE).holding(SmithingItems.SMITHING_HAMMER));
+    public static final RegistryKey<NpcJob> TANNER = registerForNest("tanner", "tanner", sell());
+    public static final RegistryKey<NpcJob> WEAVER = registerForNest("weaver", "weaver", sell(StationKind.LOOM));
+    public static final RegistryKey<NpcJob> MERCHANT = registerForNest("merchant", "merchant", sell());
+
+    // [ADMINS]
+    public static final RegistryKey<NpcJob> QUARTERMASTER = registerForNest("quartermaster", "quartermaster", keeper());
+    public static final RegistryKey<NpcJob> TREASURER = registerForNest("treasurer", "treasurer", keeper());
 
     // [WARRIORS]
     // Only for npcs saved with it. Nests assign the duties below
     public static final RegistryKey<NpcJob> GUARD = register("guard", duty(NpcRoutines.GUARD));
     // Keeps its class's routine, so orc chiefs still keep to the night
-    public static final RegistryKey<NpcJob> LORD = registerForNests(LORD_NESTS, "lord", new NpcJob(Optional.empty(), false, Optional.empty()));
+    public static final RegistryKey<NpcJob> LORD = registerForNests(LORD_NESTS, "lord", new NpcJob(Optional.empty(), false, Optional.empty()).as(JobKind.ADMIN));
     // Guard nest duties, picked when the guard spawns
     public static final RegistryKey<NpcJob> GATE_GUARD = register("gate_guard", duty(NpcRoutines.GUARD).atMarkers(MarkerKind.GUARD_POST, MarkerKind.ENTRANCE));
     public static final RegistryKey<NpcJob> PATROL = register("patrol", duty(NpcRoutines.WATCH));
@@ -95,7 +124,10 @@ public class NpcJobs {
     private static final Map<Identifier, Identifier> RETIRED = Map.of(
             MiddleEarth.id("sentry"), PATROL.getValue(),
             MiddleEarth.id("bodyguard"), PATROL.getValue(),
-            MiddleEarth.id("night_lord"), LORD.getValue());
+            MiddleEarth.id("night_lord"), LORD.getValue(),
+            MiddleEarth.id("swineherd"), HERDSMAN.getValue(),
+            MiddleEarth.id("drover"), HERDSMAN.getValue(),
+            MiddleEarth.id("labourer"), VILLAGER.getValue());
 
     public static void bootstrap(Registerable<NpcJob> context) {
         JOBS.forEach(context::register);
@@ -228,6 +260,23 @@ public class NpcJobs {
 
     private static NpcJob trade(StationKind... stations) {
         return NpcJob.named(RoutineData.create(Period.DAY).timid().working(stations).add(Activity.WORK, 4).add(Activity.TABLE, 1).add(Activity.VISIT, 1));
+    }
+
+    private static NpcJob craft(StationKind... stations) {
+        return trade(stations).as(JobKind.CRAFTER);
+    }
+
+    private static NpcJob sell(StationKind... stations) {
+        return trade(stations).as(JobKind.TRADER);
+    }
+
+    // Until digging lands they keep to the table and their rounds, pick in hand
+    private static NpcJob digger() {
+        return NpcJob.named(RoutineData.create(Period.DAY).timid().add(Activity.TABLE, 1).add(Activity.VISIT, 1)).holding(Items.IRON_PICKAXE).as(JobKind.GATHERER);
+    }
+
+    private static NpcJob keeper() {
+        return NpcJob.named(RoutineData.create(Period.DAY).timid().add(Activity.TABLE, 2).add(Activity.VISIT, 1)).as(JobKind.ADMIN);
     }
 
     // Keeps the class name, so a Gondor Knight on duty is still a knight

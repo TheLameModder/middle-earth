@@ -1,0 +1,57 @@
+{
+  "name": "middle-earth:ent_house/rowan",
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "middle-earth:ent_house/rowan_1",
+        "projection": "rigid",
+        "processors": "middle-earth:ent_house"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "middle-earth:ent_house/rowan_2",
+        "projection": "rigid",
+        "processors": "middle-earth:ent_house"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "middle-earth:ent_house/rowan_3",
+        "projection": "rigid",
+        "processors": "middle-earth:ent_house"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "middle-earth:ent_house/rowan_4",
+        "projection": "rigid",
+        "processors": "middle-earth:ent_house"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "middle-earth:ent_house/rowan_5",
+        "projection": "rigid",
+        "processors": "middle-earth:ent_house"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:empty_pool_element"
+      }
+    }
+  ]
+}

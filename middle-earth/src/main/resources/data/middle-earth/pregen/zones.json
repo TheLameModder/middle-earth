@@ -12,7 +12,7 @@
     { "name": "lonely_mountain", "tier": 2, "x": 2018, "z": 710, "radius": 32 },
     { "name": "barrow_downs", "tier": 2, "x": 1064, "z": 942, "radius": 32 },
     { "name": "old_forest", "tier": 2, "x": 1028, "z": 936, "radius": 32 },
-    { "name": "himling", "tier": 2, "x": 348, "z": 552, "radius": 32 },
+    { "name": "himring", "tier": 2, "x": 348, "z": 552, "radius": 32 },
     { "name": "tol_fuin_highlands", "tier": 2, "x": 204, "z": 515, "radius": 32 }
   ]
 }

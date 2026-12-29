@@ -8,8 +8,8 @@
   "saturation": 3.6,
   "effects": [
     {
-      "id": "minecraft:resistance",
-      "duration": 200,
+      "id": "middle-earth:hearty",
+      "duration": 1200,
       "amplifier": 0
     }
   ]

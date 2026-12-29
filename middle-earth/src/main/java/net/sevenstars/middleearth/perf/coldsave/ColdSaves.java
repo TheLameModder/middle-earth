@@ -12,9 +12,11 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 /**
@@ -22,6 +24,8 @@ import java.util.stream.Stream;
  * the packs consistent:
  *  - a chunk the .mca doesn't hold is looked up in the region's pack;
  *  - saving or deleting a chunk clears it from the pack, so the .mca copy is the only live one;
+ *  - a chunk the .mca holds but can't read (damaged bytes, a missing external file) falls back to its older packed
+ *    copy, with a warning naming the chunk the first time per region;
  *  - any access to a region while it is being packed calls the packing off, so the .mca is never deleted under a
  *    reader or writer.
  * Reading packs is always on, whatever the setting, so a world packed once stays whole if packing is switched off.
@@ -120,6 +124,45 @@ public final class ColdSaves {
             MiddleEarth.LOGGER.logError("Cold chunk " + pos + " can't be read from " + pack.path() + ": " + e);
             return null;
         }
+    }
+
+    private static final int NAMED_PER_FILE = 64;
+    // per region file (so each dimension has its own): the chunks already named in a warning
+    private static final Map<Path, LongSet> warned = new HashMap<>();
+    private static final AtomicInteger olderCopiesServed = new AtomicInteger();
+
+    /**
+     * The .mca holds the chunk but couldn't read it, so its older packed copy was loaded instead. Each chunk is named
+     * once, up to NAMED_PER_FILE per region file, then one line says the rest are only counted.
+     */
+    public static void servedOlderCopy(Path regionFile, ChunkPos pos) {
+        olderCopiesServed.incrementAndGet();
+        int named;
+        synchronized (warned) {
+            LongSet chunks = warned.computeIfAbsent(regionFile, f -> new LongOpenHashSet());
+            if (chunks.size() > NAMED_PER_FILE || !chunks.add(pos.toLong())) return;
+            named = chunks.size();
+        }
+        if (named <= NAMED_PER_FILE) {
+            MiddleEarth.LOGGER.logWarn("Chunk " + pos + " in " + regionFile + " couldn't be read, so its older packed copy was loaded."
+                    + " Anything saved there since it was packed is missing.");
+        } else {
+            MiddleEarth.LOGGER.logWarn("More chunks in " + regionFile + " couldn't be read and were loaded from older packed copies;"
+                    + " they are counted on /middle_earth coldsaves status");
+        }
+    }
+
+    /** Server stopped: a later world in the same game warns afresh. */
+    public static void clearWarnings() {
+        synchronized (warned) {
+            warned.clear();
+        }
+        olderCopiesServed.set(0);
+    }
+
+    /** How many chunks were loaded from an older packed copy since the server started. */
+    public static int olderCopiesServed() {
+        return olderCopiesServed.get();
     }
 
     /** Whether a pack holds the chunk (for anything that checks what is already on disk, such as pre-generation). */

@@ -12,7 +12,7 @@ import java.util.Arrays;
 
 /**
  * The wild plants of cooking and brewing (grape, hop and bean vines, barley, lembas grain, ginger, herbs, berry, tea and coffee bushes,
- * field mushrooms) and rock salt veins, added to the ME biomes at load so the shared biome files stay untouched.
+ * meadow white mushrooms) and rock salt veins, added to the ME biomes at load so the shared biome files stay untouched.
  * The features themselves are plain JSON under worldgen/configured_feature and worldgen/placed_feature.
  */
 public class CookingWorldgen {
@@ -72,12 +72,15 @@ public class CookingWorldgen {
     // Yavanna's corn, wild only in the glades and meadows of the Elves
     private static final String[] LEMBAS_GRAIN = {"lothlorien_glade", "lothlorien_blossom", "woodland_glade", "lindon_meadow", "eregion_glade"};
     private static final String[] CARAWAY = {"shire", "shire_edge", "dale_meadow", "rohan_field", "anorien", "enedwaith_field"};
-    private static final String[] FIELD_MUSHROOM = {"shire", "shire_edge", "the_angle", "old_arthedain_meadow", "anduin_vales", "dale_meadow",
+    // white mushrooms out in the open meadows, where the hobbits gather them
+    private static final String[] MEADOW_WHITE_MUSHROOM = {"shire", "shire_edge", "the_angle", "old_arthedain_meadow", "anduin_vales", "dale_meadow",
             "lindon_meadow", "enedwaith"};
     private static final String[] WHITE_SALT = {"ocean", "ocean_coast", "lindon_shores", "lindon_shores_cliffs", "belfalas_beach",
         "lebennin_shores", "beleriand_island", "tolfalas", "ethir_anduin", "western_shores", "northern_shingle"};
     private static final String[] PINK_SALT = {"harad", "harad_desert", "harad_great_dunes", "harad_stone_badlands", "harad_oasis", "harondor", "umbar", "corsair_coasts", "nurn", "eastern_nurn",
         "nurn_sea", "rhun", "rhun_field", "sea_of_rhun"};
+    // pink salt just under the Sea of Rhûn's salt-flat shores (Khand's salt flats are crusted with white rock salt already)
+    private static final String[] SHORE_PINK_SALT = {"sea_of_rhun"};
 
     // tea on mild, moist hills from the East to Lindon; coffee only where no frost comes: the far south and Gondor's warm coast
     private static final String[] TEA = {"rhun_forest", "rhun_hidden_blossom", "rhun_field", "dorwinion", "dorwinion_hills", "dorwinion_lavender_field",
@@ -106,11 +109,12 @@ public class CookingWorldgen {
         add(RASPBERRY, GenerationStep.Feature.VEGETAL_DECORATION, "patch_raspberry_bush");
         add(BLACKBERRY, GenerationStep.Feature.VEGETAL_DECORATION, "patch_blackberry_bush");
         add(BLUEBERRY, GenerationStep.Feature.VEGETAL_DECORATION, "patch_blueberry_bush");
-        add(FIELD_MUSHROOM, GenerationStep.Feature.VEGETAL_DECORATION, "patch_field_mushroom");
+        add(MEADOW_WHITE_MUSHROOM, GenerationStep.Feature.VEGETAL_DECORATION, "patch_meadow_white_mushroom");
         add(LEMBAS_GRAIN, GenerationStep.Feature.VEGETAL_DECORATION, "patch_wild_lembas_grain");
         add(CARAWAY, GenerationStep.Feature.VEGETAL_DECORATION, "patch_wild_caraway");
         add(WHITE_SALT, GenerationStep.Feature.UNDERGROUND_ORES, "ore_white_rock_salt");
         add(PINK_SALT, GenerationStep.Feature.UNDERGROUND_ORES, "ore_pink_rock_salt");
+        add(SHORE_PINK_SALT, GenerationStep.Feature.UNDERGROUND_ORES, "ore_shore_pink_rock_salt");
         add(TEA, GenerationStep.Feature.VEGETAL_DECORATION, "patch_tea_bush");
         add(COFFEE, GenerationStep.Feature.VEGETAL_DECORATION, "patch_coffee_bush");
     }

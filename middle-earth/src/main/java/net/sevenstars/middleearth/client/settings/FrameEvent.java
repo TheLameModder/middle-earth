@@ -32,4 +32,38 @@ public class FrameEvent extends jdk.jfr.Event {
     public int aboveGround;
     @Label("Sodium")
     public boolean sodium;
+    @Label("Section Uploads")
+    public int sectionUploads;
+    @Label("Section Upload Bytes")
+    public long sectionUploadBytes;
+    @Label("Section Upload Time (ns)")
+    public long sectionUploadNs;
+    @Label("Far Tile Uploads")
+    public int farUploads;
+    @Label("Far Tile Upload Bytes")
+    public long farUploadBytes;
+    @Label("Rebuilds Queued or Running")
+    public int rebuildsInFlight;
+    @Label("Render Thread Allocated Bytes (-1 unknown)")
+    public long allocatedBytes;
+    @Label("Allocated in Our Draw Passes (-1 unknown)")
+    public long ownDrawAllocatedBytes;
+    @Label("GC Collections Ended")
+    public int gcCount;
+    @Label("GC Pause (us)")
+    public long gcPauseUs;
+    @Label("GC Cause")
+    public String gcCause;
+    @Label("Terrain Draw Calls")
+    public int terrainDrawCalls;
+    @Label("Terrain Section Layers Drawn")
+    public int terrainSectionLayers;
+    @Label("Sections Hidden by Hi-Z")
+    public int hiZSections;
+    @Label("Entities Hidden by Hi-Z")
+    public int hiZEntities;
+    @Label("Block Entities Hidden by Hi-Z")
+    public int hiZBlockEntities;
+    @Label("Entities Culled Behind Terrain")
+    public int entitiesCulled;
 }

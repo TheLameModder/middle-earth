@@ -40,6 +40,7 @@ public final class PerfSettings {
             new Key("lightSnapshot", "true", "Light updates copy only the sections that changed"),
             new Key("lookahead", "true", "Start generating chunks ahead of moving players"),
             new Key("saveHandoff", "true", "Hand chunk saves to the disk thread only once packed"),
+            new Key("playerSavesOffThread", "true", "Write player data, stats and advancements files off the main thread"),
             new Key("maxSavesInFlight", "256", "Most chunk saves queued at once"),
             new Key("chunkLoadSlots", "auto", "Player chunk requests loading at once; auto is two per CPU thread"),
             new Key("coldSaves", "false", "Pack Middle-earth regions nobody has visited for a while into smaller files while the server is idle (no block changes)"),
@@ -50,6 +51,7 @@ public final class PerfSettings {
             new Key("pregenFullSpeedWhenEmpty", "true", "Pre-generate at full speed while nobody is online"),
             new Key("cpuAllocator", "watch", "One budget of worker cores shared by all background work: watch reports what it would do, on makes server work (world generation, chunk saves, cold packing) follow it, off turns it off"),
             new Key("cpuReserve", "-1", "Cores kept free for the main threads and the system; -1 picks automatically"),
+            new Key("crowdLimit", "0", "Most neighbours a mob pushes each tick in a packed crowd (0, the default, is vanilla); cramming damage and pushes onto players are unchanged"),
             new Key("memory", "adaptive", "adaptive lets the Java heap shrink back to what the server uses while it is quiet and grow freely under load; fixed leaves the launcher's memory settings alone"));
 
     private static Properties file;
@@ -62,6 +64,15 @@ public final class PerfSettings {
         if (dev != null) return dev.trim();
         String v = file().getProperty(name);
         return v == null ? def : v.trim();
+    }
+
+    /**
+     * The generation controller that widens during chunk waits (GenTraffic, ChunkWait). It stands down with parallel
+     * generation (under C2ME or Moonrise, or with that switched off). Safe to call from the mixin plugin.
+     */
+    public static boolean genWaitWide() {
+        return flag("perf", true) && flag("parallelGen", true) && flag("genWaitWide", true)
+                && !FabricLoader.getInstance().isModLoaded("c2me") && !net.sevenstars.middleearth.compat.ModCompat.CHUNK_SYSTEM_REPLACED;
     }
 
     public static boolean flag(String name, boolean def) {

@@ -3,6 +3,8 @@
 #moj_import <minecraft:fog.glsl>
 #moj_import <minecraft:globals.glsl>
 #moj_import <minecraft:chunksection.glsl>
+#moj_import <minecraft:projection.glsl>
+#moj_import <minecraft:me_water.glsl>
 
 uniform sampler2D Sampler0;
 
@@ -12,6 +14,9 @@ in vec4 vertexColor;
 in vec2 texCoord0;
 in vec3 meRel;
 in float meShade;
+in vec4 meWater;
+in float meSky;
+in vec4 meMirror;
 
 out vec4 fragColor;
 
@@ -104,6 +109,16 @@ void main() {
     // vertex alpha is 1; only water carries a shore distance in it, which the divide below undoes
     if (ALPHA_CUTOUT > 0.3 && color.a < ALPHA_CUTOUT) discard;
 #endif
+    // Middle-earth: the water surface (me_water.glsl), on water vertices with the Water setting on: depth tints the base
+    // colour here, before the waves' foam; the sky's reflection comes after it. A top face seen from beneath (the camera
+    // under water) gets Snell's window instead, below
+    vec3 meWaterN = normalize(cross(ddx, ddy));
+    if (dot(meWaterN, meRel) > 0.0) meWaterN = -meWaterN;
+    bool meWet = meWater.w > 0.5 && me_water_on() && meWaterN.y > -0.5;
+    bool meBelow = meWater.w > 0.5 && me_water_on() && meWaterN.y <= -0.5;
+    if (meWet) color = me_water_depth(color, meWater, meWaterN);
+    float foam = 0.0;
+    float meShore = 0.0;
     // Middle-earth: shore waves. Sea water carries its distance to land in the vertex alpha (FluidRendererFlowMixin):
     // crests roll in, bunch up and brighten towards the shore, then break into a wash at the waterline. Their timing
     // matches RiverFlow.wavePhase, which sets off the spray; 170 waves a day, so the day's wrap is seamless
@@ -120,6 +135,7 @@ void main() {
             vec2 texel = floor(world.xz * 16.0);
             vec2 px = (texel + 0.5) / 16.0;
             d = max(0.0, d + dot(clamp(grad, -1.5, 1.5), px - world.xz));
+            meShore = 1.0 - smoothstep(7.0, 9.0, d);
             float day = GameTime * 170.0;
             float wobble = 0.06 * sin(px.x * 0.43 + px.y * 0.31) + 0.04 * sin(px.x * 0.17 - px.y * 0.53);
             float q = fract(4.0 * log(1.0 + d / 12.0) + day + wobble);
@@ -127,15 +143,51 @@ void main() {
             float along = 0.75 + 0.25 * sin(px.x * 0.11 + px.y * 0.07);
             float amp = (1.0 - smoothstep(9.0, 16.0, d)) * mix(0.35, 1.0, 1.0 - smoothstep(1.5, 8.0, d)) * along;
             float wash = (1.0 - smoothstep(0.4, 2.2, d)) * exp(-fract(day) * 3.5);
-            float foam = clamp(crest * amp + wash * 0.9, 0.0, 1.0);
+            float surf = clamp(crest * amp + wash * 0.9, 0.0, 1.0);
             // three flat tones with a per-texel dither, like a block texture's foam
             float n = meHash2(ivec2(texel));
-            float f = foam + (n - 0.5) * 0.4;
+            float f = surf + (n - 0.5) * 0.4;
             float tone = f > 0.7 ? 1.0 : f > 0.4 ? 0.6 : f > 0.22 ? 0.3 : 0.0;
             float light = clamp(max(vertexColor.r, max(vertexColor.g, vertexColor.b)) / 0.7, 0.0, 1.0);
             color.rgb = mix(color.rgb, vec3(0.92, 0.95, 0.96) * light, tone * 0.85);
             color.a = mix(color.a, 0.95, tone);
+            foam = tone;
         }
+    }
+    if (meBelow) {
+        vec3 meLocal = vec3((CameraBlockPos % ME_RIPPLE_WRAP + ME_RIPPLE_WRAP) % ME_RIPPLE_WRAP) + meRel - CameraOffset;
+        color = me_water_from_below(color, meRel, me_water_ripple(meWater, meRel, meLocal.xz, ddx.xz, ddy.xz, 0.0).xyz, 0.0, FogColor.rgb);
+    }
+    if (meWet) {
+        // ripples bend a top face; a fall's side face gets streaks instead. Whitewater on either is drawn in the waves'
+        // three flat foam tones, dithered per texel, and like foam it masks the reflection
+        vec3 meLocal = vec3((CameraBlockPos % ME_RIPPLE_WRAP + ME_RIPPLE_WRAP) % ME_RIPPLE_WRAP) + meRel - CameraOffset;
+        vec3 surfaceN = meWaterN;
+        float white, whiteMix;
+        vec2 texel;
+        if (abs(meWaterN.y) > 0.5) {
+            vec4 ripple = me_water_ripple(meWater, meRel, meLocal.xz, ddx.xz, ddy.xz, meShore);
+            surfaceN = ripple.xyz;
+            white = ripple.w;
+            whiteMix = 0.85;
+            texel = floor(meLocal.xz * 16.0);
+        } else {
+            white = me_water_fall(meLocal, meWaterN, ddx, ddy, length(meRel));
+            whiteMix = 0.3;
+            texel = floor(vec2(abs(meWaterN.x) > abs(meWaterN.z) ? meLocal.z : meLocal.x, meLocal.y) * 16.0);
+        }
+        if (white > 0.0) {
+            float f = white + (meHash2(ivec2(texel)) - 0.5) * 0.4;
+            float tone = f > 0.7 ? 1.0 : f > 0.4 ? 0.6 : f > 0.22 ? 0.3 : 0.0;
+            float light = clamp(max(vertexColor.r, max(vertexColor.g, vertexColor.b)) / 0.7, 0.0, 1.0);
+            color.rgb = mix(color.rgb, vec3(0.92, 0.95, 0.96) * light, tone * whiteMix);
+            color.a = mix(color.a, 0.95, tone * whiteMix);
+            foam = max(foam, tone * whiteMix);
+        }
+        if (me_water_mirror_by_corner() && meWaterN.y > 0.5) color = me_water_surface_by_corner(color, meMirror, foam);
+        else color = me_water_surface(color, meRel, surfaceN, meWater, meSky, foam, FogColor.rgb);
+        color = me_water_highlight(color, meRel, surfaceN, meWater, meSky, foam, meShore, max(length(ddx), length(ddy)),
+                ProjMat * ModelViewMat, gl_FragCoord.xy / ScreenSize);
     }
     // Middle-earth: a chunk fading in dissolves in over the long-view land behind it instead of fading up from a
     // flat fog-coloured patch, which left a pale strip along the edge of the loaded world while moving

@@ -22,6 +22,7 @@ import net.sevenstars.middleearth.block.special.plants.CustomLeavesBlock;
 import net.sevenstars.middleearth.features.building.sets.BlockSetRegistration;
 import net.sevenstars.middleearth.features.building.sets.WoodBlockTypes;
 import net.sevenstars.middleearth.features.building.sets.builders.WoodBlockSetBuilder;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.parts.TreeParts;
 import net.sevenstars.middleearth.datageneration.content.tags.ModdedStrippedLogs;
 import net.sevenstars.middleearth.item.utils.ItemGroupsME;
 
@@ -220,6 +221,50 @@ public class WoodBlockSetRegistryME {
 
     public static WoodBlockSetBuilder ROWAN_SET = registerWoodSet(new WoodBlockSetBuilder("rowan",
             WOOD_STRENGTH, WOOD_BLAST_RESISTANCE, MapColor.TERRACOTTA_RED, NoteBlockInstrument.BASS, BlockSoundGroup.WOOD, NatureBlockRegistryME.ROWAN_SAPLING)
+            .addToSet(WoodBlockTypes.LOG_BLOCKS)
+            .addToSet(WoodBlockTypes.STRIPPED_LOG_BLOCKS)
+            .addToSet(WoodBlockTypes.PLANK_BLOCKS)
+            .addToSet(WoodBlockTypes.REDSTONE_BLOCKS)
+            .addToSet(WoodBlockTypes.FURNITURE_BLOCKS)
+            .addToSet(WoodBlockTypes.ROOFING_BLOCKS)
+            .addToSet(WoodBlockTypes.SHINGLE_BLOCKS)
+            .addToSet(WoodBlockTypes.LEAVES));
+
+    public static WoodBlockSetBuilder JUNIPER_SET = registerWoodSet(new WoodBlockSetBuilder("juniper",
+            WOOD_STRENGTH, WOOD_BLAST_RESISTANCE, MapColor.TERRACOTTA_BROWN, NoteBlockInstrument.BASS, BlockSoundGroup.WOOD, NatureBlockRegistryME.JUNIPER_SAPLING)
+            .addToSet(WoodBlockTypes.LOG_BLOCKS)
+            .addToSet(WoodBlockTypes.STRIPPED_LOG_BLOCKS)
+            .addToSet(WoodBlockTypes.PLANK_BLOCKS)
+            .addToSet(WoodBlockTypes.REDSTONE_BLOCKS)
+            .addToSet(WoodBlockTypes.FURNITURE_BLOCKS)
+            .addToSet(WoodBlockTypes.ROOFING_BLOCKS)
+            .addToSet(WoodBlockTypes.SHINGLE_BLOCKS)
+            .addToSet(WoodBlockTypes.LEAVES));
+
+    public static WoodBlockSetBuilder MYRTLE_SET = registerWoodSet(new WoodBlockSetBuilder("myrtle",
+            WOOD_STRENGTH, WOOD_BLAST_RESISTANCE, MapColor.TERRACOTTA_WHITE, NoteBlockInstrument.BASS, BlockSoundGroup.WOOD, NatureBlockRegistryME.MYRTLE_SAPLING)
+            .addToSet(WoodBlockTypes.LOG_BLOCKS)
+            .addToSet(WoodBlockTypes.STRIPPED_LOG_BLOCKS)
+            .addToSet(WoodBlockTypes.PLANK_BLOCKS)
+            .addToSet(WoodBlockTypes.REDSTONE_BLOCKS)
+            .addToSet(WoodBlockTypes.FURNITURE_BLOCKS)
+            .addToSet(WoodBlockTypes.ROOFING_BLOCKS)
+            .addToSet(WoodBlockTypes.SHINGLE_BLOCKS)
+            .addToSet(WoodBlockTypes.LEAVES));
+
+    public static WoodBlockSetBuilder CYPRESS_SET = registerWoodSet(new WoodBlockSetBuilder("cypress",
+            WOOD_STRENGTH, WOOD_BLAST_RESISTANCE, MapColor.PALE_YELLOW, NoteBlockInstrument.BASS, BlockSoundGroup.WOOD, NatureBlockRegistryME.CYPRESS_SAPLING)
+            .addToSet(WoodBlockTypes.LOG_BLOCKS)
+            .addToSet(WoodBlockTypes.STRIPPED_LOG_BLOCKS)
+            .addToSet(WoodBlockTypes.PLANK_BLOCKS)
+            .addToSet(WoodBlockTypes.REDSTONE_BLOCKS)
+            .addToSet(WoodBlockTypes.FURNITURE_BLOCKS)
+            .addToSet(WoodBlockTypes.ROOFING_BLOCKS)
+            .addToSet(WoodBlockTypes.SHINGLE_BLOCKS)
+            .addToSet(WoodBlockTypes.LEAVES));
+
+    public static WoodBlockSetBuilder TAMARISK_SET = registerWoodSet(new WoodBlockSetBuilder("tamarisk",
+            WOOD_STRENGTH, WOOD_BLAST_RESISTANCE, MapColor.TERRACOTTA_WHITE, NoteBlockInstrument.BASS, BlockSoundGroup.WOOD, NatureBlockRegistryME.TAMARISK_SAPLING)
             .addToSet(WoodBlockTypes.LOG_BLOCKS)
             .addToSet(WoodBlockTypes.STRIPPED_LOG_BLOCKS)
             .addToSet(WoodBlockTypes.PLANK_BLOCKS)
@@ -692,7 +737,9 @@ public class WoodBlockSetRegistryME {
                     Function<AbstractBlock.Settings, Block> factory = switch (set.setName) {
                         case "mallorn" -> settings -> new CustomLeavesBlock(0.01F, settings, false);
                         case "holly" -> settings -> new BerryHollyLeavesBlock(0.01F, settings);
-                        // plain clove and nutmeg leaves bud or fruit again over time (see SpiceLeavesBlock)
+                        // plain rowan, juniper, clove and nutmeg leaves berry, bud or fruit again over time (see SpiceLeavesBlock)
+                        case "rowan" -> settings -> new SpiceLeavesBlock(0.01F, settings, false, () -> NatureBlockRegistryME.ROWAN_BERRY_LEAVES, () -> NatureBlockRegistryME.ROWAN_BERRIES.get(), NatureBlockRegistryME.ROWAN_BERRIES_MIN, NatureBlockRegistryME.ROWAN_BERRIES_MAX);
+                        case "juniper" -> settings -> new SpiceLeavesBlock(0.01F, settings, false, () -> NatureBlockRegistryME.JUNIPER_BERRY_LEAVES, () -> NatureBlockRegistryME.JUNIPER_BERRIES.get(), NatureBlockRegistryME.JUNIPER_BERRIES_MIN, NatureBlockRegistryME.JUNIPER_BERRIES_MAX, NatureBlockRegistryME.JUNIPER_REGROW_CHANCE);
                         case "clove" -> settings -> new SpiceLeavesBlock(0.01F, settings, false, () -> NatureBlockRegistryME.CLOVE_BUD_LEAVES, () -> CookingItems.CLOVES, 1, 2);
                         case "nutmeg" -> settings -> new SpiceLeavesBlock(0.01F, settings, false, () -> NatureBlockRegistryME.NUTMEG_FRUIT_LEAVES, () -> CookingItems.NUTMEG, 1, 1);
                         // fruit trees' plain leaves blossom again over time (see FruitLeavesBlock)
@@ -701,6 +748,7 @@ public class WoodBlockSetRegistryME {
                         case "pear" -> settings -> new FruitLeavesBlock(settings, () -> NatureBlockRegistryME.PEAR_BLOSSOM_LEAVES, 100, false, Identifier.of("middle-earth", "pear"), 1, 1);
                         case "plum" -> settings -> new FruitLeavesBlock(settings, () -> NatureBlockRegistryME.PLUM_BLOSSOM_LEAVES, 100, false, Identifier.of("middle-earth", "plum"), 1, 1);
                         case "almond" -> settings -> new FruitLeavesBlock(settings, () -> NatureBlockRegistryME.ALMOND_BLOSSOM_LEAVES, 100, false, Identifier.of("middle-earth", "almonds"), 1, 1);
+                        case "myrtle" -> settings -> new FruitLeavesBlock(settings, () -> NatureBlockRegistryME.MYRTLE_FLOWERING_LEAVES, NatureBlockRegistryME.MYRTLE_FLOWER_CHANCE, false, NatureBlockRegistryME.MYRTLE_BERRIES, NatureBlockRegistryME.MYRTLE_BERRIES_MIN, NatureBlockRegistryME.MYRTLE_BERRIES_MAX);
                         case "fig" -> settings -> new FruitLeavesBlock(settings, () -> NatureBlockRegistryME.FIG_BLOSSOM_LEAVES, 100, false, Identifier.of("middle-earth", "fig"), 1, 1);
                         case "lemon" -> settings -> new FruitLeavesBlock(settings, () -> NatureBlockRegistryME.LEMON_BLOSSOM_LEAVES, 100, false, Identifier.of("middle-earth", "lemon"), 1, 1);
                         case "pomegranate" -> settings -> new FruitLeavesBlock(settings, () -> NatureBlockRegistryME.POMEGRANATE_BLOSSOM_LEAVES, 100, false, Identifier.of("middle-earth", "pomegranate"), 1, 1);
@@ -720,6 +768,7 @@ public class WoodBlockSetRegistryME {
             }
         });
 
+        if (set.sapling != null && set.logBlocks != null) TreeParts.registerSapling(set.logBlocks, set.sapling);
         woodSetsList.add(set);
 
         return set;

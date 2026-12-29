@@ -1,0 +1,10 @@
+{
+  "brew": "middle-earth:apple_brandy",
+  "name": "Bree Apple Brandy",
+  "made_by": "Bree brewers",
+  "job": "middle-earth:brewer",
+  "factions": [
+    "bree"
+  ],
+  "grades": 2
+}

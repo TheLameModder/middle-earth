@@ -1,6 +1,8 @@
 package net.sevenstars.middleearth.event;
 
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.parts.TreeFelling;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.procedural.TreeAgeing;
+import net.sevenstars.middleearth.features.onboarding.OnboardingGate;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -38,8 +40,6 @@ import net.sevenstars.middleearth.resources.datas.races.RaceUtil;
 import net.sevenstars.middleearth.resources.persistent_datas.PlayerData;
 import net.sevenstars.middleearth.features.generation.chunkgen.map.MiddleEarthHeightMap;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.parts.TreeParts;
-import java.util.ArrayList;
-import java.util.List;
 import net.sevenstars.middleearth.features.generation.StartInMiddleEarth;
 import net.sevenstars.middleearth.features.generation.dimension.DimensionRegistryME;
 
@@ -50,6 +50,7 @@ public class EventRegistryME {
 
     public static void register(){
         TreeAgeing.register();
+        OnboardingGate.register();
         // before the spawn chunks generate; set on join, they got seed 0
         ServerWorldEvents.LOAD.register((server, world) -> MiddleEarthHeightMap.setSeed(world.getSeed()));
 
@@ -70,7 +71,7 @@ public class EventRegistryME {
 
             StartInMiddleEarth.onJoin(player);
 
-            PlayerData data = StateSaverAndLoader.getPlayerState(player);
+            PlayerData data = StateSaverAndLoader.findPlayerState(player);
             if(data == null)
                 return;
             if(data != null && data.getRace() != null){
@@ -165,36 +166,9 @@ public class EventRegistryME {
         });
     }
 
-    // Spreads from the cut through every touching log or generated tree piece (corners included, plus the
-    // old 2-block reach upward for sparse trunks), so sideways and drooping branches fall too.
-    // The stump stays: nothing below the cut within 2 blocks of it is taken. Highest blocks break first.
+    // The tree's wood above the stump (see TreeFelling), highest first
     private static void fellTree(World world, PlayerEntity player, BlockPos cut, ItemStack stack, float hardness, int limit) {
-        java.util.Set<BlockPos> seen = new java.util.HashSet<>();
-        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
-        List<BlockPos> found = new ArrayList<>();
-        seen.add(cut);
-        queue.add(cut);
-        BlockPos.Mutable next = new BlockPos.Mutable();
-        while (!queue.isEmpty() && found.size() < limit) {
-            BlockPos pos = queue.poll();
-            for (int y = -1; y <= 1; y++) {
-                int reach = y == 1 ? 2 : 1;
-                for (int x = -reach; x <= reach && found.size() < limit; x++) {
-                    for (int z = -reach; z <= reach && found.size() < limit; z++) {
-                        if (x == 0 && y == 0 && z == 0) continue;
-                        next.set(pos, x, y, z);
-                        if (next.getY() < cut.getY() && Math.abs(next.getX() - cut.getX()) <= 2 && Math.abs(next.getZ() - cut.getZ()) <= 2) continue;
-                        if (seen.contains(next) || !TreeParts.isTreeWood(world.getBlockState(next))) continue;
-                        BlockPos immutable = next.toImmutable();
-                        seen.add(immutable);
-                        queue.add(immutable);
-                        found.add(immutable);
-                    }
-                }
-            }
-        }
-        found.sort((a, b) -> Integer.compare(b.getY(), a.getY()));
-        for (BlockPos pos : found) {
+        for (BlockPos pos : TreeFelling.connected(world, cut, limit, TreeFelling.ANY).blocks()) {
             breakAndDamage(world, player, pos, stack, hardness);
         }
     }

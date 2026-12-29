@@ -1,0 +1,130 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "middle-earth:gabbro_statue",
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "middle-earth:gabbro_statue",
+              "properties": {
+                "half": "lower"
+              }
+            }
+          ],
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "middle-earth:gabbro_statue",
+              "properties": [
+                "condition"
+              ],
+              "conditions": [
+                {
+                  "condition": "minecraft:inverted",
+                  "term": {
+                    "condition": "minecraft:block_state_property",
+                    "block": "middle-earth:gabbro_statue",
+                    "properties": {
+                      "condition": "intact"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "function": "minecraft:copy_state",
+              "block": "middle-earth:gabbro_statue",
+              "properties": [
+                "aged"
+              ],
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "middle-earth:gabbro_statue",
+                  "properties": {
+                    "aged": "true"
+                  }
+                }
+              ]
+            },
+            {
+              "function": "minecraft:copy_state",
+              "block": "middle-earth:gabbro_statue",
+              "properties": [
+                "mossy"
+              ],
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "middle-earth:gabbro_statue",
+                  "properties": {
+                    "mossy": "true"
+                  }
+                }
+              ]
+            },
+            {
+              "function": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "item.middle-earth.gabbro_statue.cracked"
+              },
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "middle-earth:gabbro_statue",
+                  "properties": {
+                    "condition": "cracked"
+                  }
+                }
+              ]
+            },
+            {
+              "function": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "item.middle-earth.gabbro_statue.ruined"
+              },
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "middle-earth:gabbro_statue",
+                  "properties": {
+                    "condition": "ruined"
+                  }
+                }
+              ]
+            },
+            {
+              "function": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "item.middle-earth.gabbro_statue.broken"
+              },
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "middle-earth:gabbro_statue",
+                  "properties": {
+                    "condition": "broken"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

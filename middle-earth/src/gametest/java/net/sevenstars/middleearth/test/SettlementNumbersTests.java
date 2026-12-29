@@ -3,6 +3,7 @@ package net.sevenstars.middleearth.test;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtOps;
@@ -10,6 +11,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.GameMode;
 import net.sevenstars.middleearth.features.world.economy.Coins;
 import net.sevenstars.middleearth.features.world.registry.WorldDataValidator;
 import net.sevenstars.middleearth.features.world.registry.WorldRegistries;
@@ -34,7 +37,7 @@ public class SettlementNumbersTests {
     private static final SettlementRules RULES = SettlementRules.DEFAULT;
     private static final Function<String, JobOutput> OUTPUTS = job -> switch (job) {
         case "hunter" -> new JobOutput(Map.of(MUTTON, 2), 5);
-        case "labourer" -> new JobOutput(Map.of(), 3);
+        case "villager" -> new JobOutput(Map.of(), 3);
         case "smith" -> new JobOutput(Map.of(), 10);
         default -> null;
     };
@@ -50,7 +53,7 @@ public class SettlementNumbersTests {
 
     @GameTest
     public void unloadedDayMakesAndEatsFood(TestContext context) {
-        SettlementRecord record = record(Map.of("hunter", 2, "labourer", 2), 0);
+        SettlementRecord record = record(Map.of("hunter", 2, "villager", 2), 0);
         SettlementEconomy economy = SettlementDays.economyOf(record, RULES);
         economy.change(BREAD, 10);
         economy.pending.clear();
@@ -65,7 +68,7 @@ public class SettlementNumbersTests {
 
     @GameTest
     public void loadedDayLeavesGoodsToTheNpcs(TestContext context) {
-        SettlementRecord record = record(Map.of("hunter", 2, "labourer", 2), 0);
+        SettlementRecord record = record(Map.of("hunter", 2, "villager", 2), 0);
         SettlementEconomy economy = SettlementDays.economyOf(record, RULES);
         economy.change(BREAD, 10);
         SettlementDays.Outcome outcome = SettlementDays.runDay(record, null, RULES, OUTPUTS, true);
@@ -92,7 +95,7 @@ public class SettlementNumbersTests {
 
     @GameTest
     public void strengthTitles(TestContext context) {
-        context.assertEquals(SettlementDays.Title.DEFENCELESS, SettlementDays.title(record(Map.of("labourer", 2), 0), RULES), "nobody");
+        context.assertEquals(SettlementDays.Title.DEFENCELESS, SettlementDays.title(record(Map.of("villager", 2), 0), RULES), "nobody");
         context.assertEquals(SettlementDays.Title.WEAK, SettlementDays.title(record(Map.of("guard", 1), 0), RULES), "one guard at a camp");
         context.assertEquals(11, SettlementDays.strength(record(Map.of("guard", 3, "lord", 1), 0), RULES), "3 guards and the lord");
         context.assertEquals(SettlementDays.Title.STRONG, SettlementDays.title(record(Map.of("guard", 3, "lord", 1), 0), RULES), "camp with 3 guards");
@@ -118,7 +121,7 @@ public class SettlementNumbersTests {
 
     @GameTest
     public void unpaidUpkeepBitesInStages(TestContext context) {
-        SettlementRecord record = record(Map.of("guard", 3, "labourer", 2), 0);
+        SettlementRecord record = record(Map.of("guard", 3, "villager", 2), 0);
         record.setEconomy(SettlementEconomy.start(RULES, 0));
         record.setSteward(UUID.randomUUID());
         SettlementEconomy economy = record.economy();
@@ -163,6 +166,21 @@ public class SettlementNumbersTests {
         economy.effects.add(new SettlementEconomy.Effect("lost_raid", -10, 5));
         var encoded = SettlementRecord.CODEC.encodeStart(NbtOps.INSTANCE, record).getOrThrow();
         context.assertEquals(record, SettlementRecord.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow(), "record after save and load");
+        context.complete();
+    }
+
+    @GameTest
+    public void spectatorsAttendLikeViewers(TestContext context) {
+        Vec3d centre = new Vec3d(0.5, 64.5, 0.5);
+        double edge = 144;
+        PlayerEntity spectator = context.createMockPlayer(GameMode.SPECTATOR);
+        spectator.setPosition(centre.add(40, 0, 0));
+        PlayerEntity far = context.createMockPlayer(GameMode.SURVIVAL);
+        far.setPosition(centre.add(200, 0, 0));
+        context.assertTrue(spectator.isSpectator(), "the mock player is a spectator");
+        context.assertTrue(SettlementDays.attendedBy(List.of(spectator), centre, edge), "a spectator near the town attends it");
+        context.assertTrue(!SettlementDays.attendedBy(List.of(far), centre, edge), "a player beyond the edge doesn't");
+        context.assertTrue(SettlementDays.attendedBy(List.of(far, spectator), centre, edge), "one player near is enough");
         context.complete();
     }
 

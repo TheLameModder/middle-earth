@@ -66,14 +66,14 @@ public class MapBiomeData {
                 new BiomeColorsDTO(BiomeAmbianceME.CLEAR, defaultOceanWater, defaultOceanWaterFog, 6466659, 5740626)));
         addBiome(new BiomeData(BiomeKeyRegistryME.TOL_MORWEN, BiomeDataConfigsME.grassPlains, BiomeDataConfigsME.stoneLayers,
                 new BiomeColorsDTO(BiomeAmbianceME.CLEAR.withFog(0.0f, 0.25f).withParticles(Particles.MIST), defaultOceanWater, defaultOceanWaterFog, 7311990, 6070386)));
-        // TOL FUIN AND HIMLING
+        // TOL FUIN AND HIMRING
         addBiome(new BiomeData(BiomeKeyRegistryME.TOL_FUIN_HIGHLANDS, BiomeDataConfigsME.stoneHills, BiomeDataConfigsME.stoneLayers,
                 new BiomeColorsDTO(BiomeAmbianceME.CLEAR, defaultOceanWater, defaultOceanWaterFog, 6008673, 4625238)));
         addBiome(new BiomeData(BiomeKeyRegistryME.TAUR_NU_FUIN, BiomeDataConfigsME.loamPlains, BiomeDataConfigsME.stoneLayers,
                 new BiomeColorsDTO(BiomeAmbianceME.TAUR_NU_FUIN, 4544130, 338483, 4151612, 3823415)));
-        addBiome(new BiomeData(BiomeKeyRegistryME.HIMLING_SLOPES, BiomeDataConfigsME.grassPlains, BiomeDataConfigsME.stoneLayers,
+        addBiome(new BiomeData(BiomeKeyRegistryME.HIMRING_SLOPES, BiomeDataConfigsME.grassPlains, BiomeDataConfigsME.stoneLayers,
                 new BiomeColorsDTO(BiomeAmbianceME.CLEAR, defaultOceanWater, defaultOceanWaterFog, 7907182, 6266956)));
-        addBiome(new BiomeData(BiomeKeyRegistryME.HIMLING_CROWN, BiomeDataConfigsME.stoneHills, BiomeDataConfigsME.stoneLayers,
+        addBiome(new BiomeData(BiomeKeyRegistryME.HIMRING_CROWN, BiomeDataConfigsME.stoneHills, BiomeDataConfigsME.stoneLayers,
                 new BiomeColorsDTO(BiomeAmbianceME.CLEAR, defaultOceanWater, defaultOceanWaterFog, 0x7E9468, 6266956)));
         // BELFALAS
         addBiome(new BiomeData(BiomeKeyRegistryME.BELFALAS, BiomeDataConfigsME.grassPlains, BiomeDataConfigsME.gondorLayers,

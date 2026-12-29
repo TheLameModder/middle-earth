@@ -60,7 +60,7 @@ public class GemTranslations {
         put("tooltip.middle-earth.gem_info.hold_shift", "Hold Shift for details");
         put("tooltip.middle-earth.gem_info.unknown", "You know nothing of %s yet");
         put("advancement.middle-earth.lapidary.root.title", "Lapidary");
-        put("advancement.middle-earth.lapidary.root.description", "Study raw gems at a Lapidary Table to learn their secrets");
+        put("advancement.middle-earth.lapidary.root.description", "Study raw gems at a Gem Study Bench to learn their secrets");
         put("advancement.middle-earth.lapidary.grade_title", "%s: %s");
         put("advancement.middle-earth.lapidary.grade.rough_notes", "Rough Notes");
         put("advancement.middle-earth.lapidary.grade.careful", "Careful Notes");
@@ -95,6 +95,7 @@ public class GemTranslations {
         put("gem_info.middle-earth.moonstone.depth", "Depth: In tin veins under the soil, almost within reach of daylight.");
         put("gem_info.middle-earth.moonstone.region", "Region: The Elven realms: Lothlórien, the Woodland Realm, Lindon and Eregion");
         put("container.middle-earth.lapidary_table", "Lapidary Table");
+        put("container.middle-earth.gem_study_bench", "Gem Study Bench");
         put("message.middle-earth.lapidary_table.in_use", "%s is using the Lapidary.");
         put("gui.middle-earth.lapidary.study", "Study");
         put("gui.middle-earth.lapidary.study_again", "Study Again");
@@ -105,8 +106,6 @@ public class GemTranslations {
         put("gui.middle-earth.lapidary.runes", "Runes %s/%s");
         put("gui.middle-earth.lapidary.moves", "Moves %s");
         put("gui.middle-earth.lapidary.turn_left", "Turn gem left");
-        put("gui.middle-earth.lapidary.mode.reading", "Refraction Reading");
-        put("gui.middle-earth.lapidary.mode.faceting", "Faceting");
         put("craft_quality.middle-earth.mundane", "Mundane");
         put("craft_quality.middle-earth.fine", "Fine");
         put("craft_quality.middle-earth.exceptional", "Exceptional");
@@ -145,7 +144,7 @@ public class GemTranslations {
         put("gui.middle-earth.lapidary.needs_paper", "Needs paper");
         put("screen.middle-earth.gem_studies", "Gem Studies");
         put("screen.middle-earth.gem_studies.notes", "Notes: %s");
-        put("screen.middle-earth.gem_studies.none", "No notes on this gem yet. Study a raw one at a Lapidary Table and bind the notes into this book.");
+        put("screen.middle-earth.gem_studies.none", "No notes on this gem yet. Study a raw one at a Gem Study Bench and bind the notes into this book.");
         put("screen.middle-earth.gem_studies.no_book", "Hold your Player Book to read its Gem Studies.");
         put("screen.middle-earth.gem_studies.pick", "Choose a gem to read its notes.");
         put("gui.middle-earth.lapidary.help.5", "Each candle drag and each gem step is a move: fewer moves, better grade.");
@@ -160,9 +159,6 @@ public class GemTranslations {
         put("lapidary_tools.middle-earth.relic", "Relic Lapidary Upgrades");
         put("tooltip.middle-earth.eyewear_lenses.refined", "Refined Lenses: faceting 2% easier");
         put("tooltip.middle-earth.eyewear_lenses.exquisite", "Exquisite Lenses: faceting 4% easier");
-        put("message.middle-earth.lapidary_table.basin_full", "The water is full");
-        put("gui.middle-earth.lapidary.faceting.basin", "Water: %s / %s buckets");
-        put("gui.middle-earth.lapidary.faceting.basin.fill", "Use a water bucket on the table to fill it");
         put("message.middle-earth.lapidary_table.cutting", "Not while a gem is being cut");
         put("message.middle-earth.lapidary_table.has_upgrade", "The table already has one as good or better");
         put("tooltip.middle-earth.lapidary_scroll.teaches", "Teaches: %s");
@@ -172,16 +168,14 @@ public class GemTranslations {
         put("screen.middle-earth.gem_studies.arts", "Lapidary Arts");
         put("screen.middle-earth.gem_studies.arts.parts", "Parts:");
         put("screen.middle-earth.gem_studies.arts.missing", "This page is missing. Bind the lost writing on this art into your Player Book to keep its page here.");
-        put("screen.middle-earth.gem_studies.arts.masterwork_lapidary_tools", "Set the lenses, wheel, lamp and pump on a Lapidary Table (sneak and use them on it). Each raises the best cut a little; with all four, Masterwork or better, cuts can reach Masterwork.");
-        put("screen.middle-earth.gem_studies.arts.relic_lapidary_tools", "Each Relic upgrade raises a Masterwork table's best cut a little more; with all four Relic, cuts can reach Relic.");
+        put("screen.middle-earth.gem_studies.arts.masterwork_lapidary_tools", "Set the lenses, wheel and lamp on a Lapidary Table (sneak and use them on it). Each raises the best cut a little; with all three, Masterwork or better, cuts can reach Masterwork.");
+        put("screen.middle-earth.gem_studies.arts.relic_lapidary_tools", "Each Relic upgrade raises a Masterwork table's best cut a little more; with all three Relic, cuts can reach Relic.");
         put("screen.middle-earth.gem_studies.arts.refined_focusing_lenses", "Gem glass in gold. Also fits Glasses or a Dwarven Monocle.");
         put("screen.middle-earth.gem_studies.arts.enhanced_grinding_wheel", "Nurgon bound in khazad steel.");
         put("screen.middle-earth.gem_studies.arts.citrine_bullseye_lamp", "A candle in gold, shining through citrine.");
-        put("screen.middle-earth.gem_studies.arts.standard_pump", "A foot bellows under the table, drawing from a bucket of 5 water buckets: fill it with a water bucket.");
         put("screen.middle-earth.gem_studies.arts.exquisite_focusing_lenses", "Gem glass in mithril. Also fits Glasses or a Dwarven Monocle.");
         put("screen.middle-earth.gem_studies.arts.khazad_grinding_wheel", "Medgon and obsidian bound in mithril.");
         put("screen.middle-earth.gem_studies.arts.mirdain_beam_lamp", "Candlelight gathered through adamant.");
-        put("screen.middle-earth.gem_studies.arts.numenorean_pump", "A Standard Pump refitted in mithril, drawing from a basin of 10 water buckets.");
         put("advancement.middle-earth.lapidary.tools.masterwork", "Bright as Starlight in a Sunless Hall");
         put("advancement.middle-earth.lapidary.tools.masterwork.description", "Read the Lost Master's Study of Gems");
         put("advancement.middle-earth.lapidary.tools.relic", "Of the Gwaith-i-Mirdain");
@@ -189,7 +183,7 @@ public class GemTranslations {
         put("block.middle-earth.citrine_bullseye_lamp", "Citrine Bullseye Lamp");
         put("block.middle-earth.mirdain_beam_lamp", "Mirdain Beam Lamp");
         put("block.middle-earth.beam_light", "Beam Light");
-        Map<String, String> lapidaryNames = Map.of("numenorean_pump", "Númenórean Pump", "masterwork_lapidary_scroll", "Lost Master's Study of Gems", "relic_lapidary_scroll", "Ancient Eregion Gemcraft Folio");
+        Map<String, String> lapidaryNames = Map.of("masterwork_lapidary_scroll", "Lost Master's Study of Gems", "relic_lapidary_scroll", "Ancient Eregion Gemcraft Folio");
         for (Item item : ResourceItemsME.LAPIDARY_ITEMS) {
             String path = Registries.ITEM.getId(item).getPath();
             String name = lapidaryNames.get(path);

@@ -13,7 +13,7 @@ import java.util.Random;
 @Mixin(GrassBlock.class)
 public class GrassBlockMixin {
 
-    @ModifyArg(method = "grow", at = @At(value = "INVOKE", target = "Ljava/util/List;get(I)Ljava/lang/Object;"))
+    @ModifyArg(method = "grow", at = @At(value = "INVOKE", target = "Ljava/util/List;get(I)Ljava/lang/Object;"), require = 1, allow = 1)
     public int grow(int index, @Local(ordinal = 0) List<ConfiguredFeature<?, ?>> flowers) {
         Random random = new Random();
         return random.nextInt(flowers.size());

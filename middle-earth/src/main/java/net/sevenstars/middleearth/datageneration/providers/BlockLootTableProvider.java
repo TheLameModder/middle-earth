@@ -1,5 +1,6 @@
 package net.sevenstars.middleearth.datageneration.providers;
 
+import net.sevenstars.middleearth.block.special.ruintraps.RuinTrapBlocks;
 import net.sevenstars.middleearth.features.building.StoneBlockSetRegistryME;
 
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
@@ -41,6 +42,7 @@ import net.sevenstars.middleearth.datageneration.content.tags.Saplings;
 import net.sevenstars.middleearth.item.DecorativeItemsME;
 import net.sevenstars.middleearth.item.ResourceItemsME;
 import net.sevenstars.middleearth.features.smithing.SmithingBlocks;
+import net.sevenstars.middleearth.features.smithing.ithildin.IthildinDoors;
 import net.sevenstars.middleearth.features.smithing.block.coalforge.CoalForgeBlock;
 import net.sevenstars.middleearth.features.smithing.block.crucible.CrucibleBlock;
 import net.sevenstars.middleearth.features.smithing.block.crucible.CruciblePart;
@@ -50,7 +52,6 @@ import net.sevenstars.middleearth.features.smithing.block.forge.ForgePart;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.loot.function.CopyStateLootFunction;
-import net.sevenstars.middleearth.block.special.lapidarytable.LapidaryTableBlock;
 import net.sevenstars.middleearth.block.special.refinery.RefineryHearthBlock;
 
 public class BlockLootTableProvider extends FabricBlockLootTableProvider {
@@ -115,8 +116,8 @@ public class BlockLootTableProvider extends FabricBlockLootTableProvider {
             }
         }
 
-        for (Block trap : net.sevenstars.middleearth.block.special.ruintraps.RuinTrapBlocks.INERT_DROPS) {
-            addDrop(trap, drops(Registries.BLOCK.get(net.sevenstars.middleearth.block.special.ruintraps.RuinTrapBlocks.INERT_DROP)));
+        for (Block trap : RuinTrapBlocks.INERT_DROPS) {
+            addDrop(trap, drops(Registries.BLOCK.get(RuinTrapBlocks.INERT_DROP)));
         }
 
         // stone gravels drop like vanilla gravel: flint by chance, the block itself with silk touch
@@ -239,7 +240,8 @@ public class BlockLootTableProvider extends FabricBlockLootTableProvider {
                 LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0F)).with(ItemEntry.builder(DecorativeBlockRegistryME.REFINERY_HEARTH)
                         .apply(CopyStateLootFunction.builder(DecorativeBlockRegistryME.REFINERY_HEARTH)
                                 .addProperty(RefineryHearthBlock.THEME))))));
-        addDrop(DecorativeBlockRegistryME.LAPIDARY_TABLE, LootTable.builder().pool(this.addSurvivesExplosionCondition(DecorativeBlockRegistryME.LAPIDARY_TABLE, LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0F)).with(ItemEntry.builder(DecorativeBlockRegistryME.LAPIDARY_TABLE).conditionally(BlockStatePropertyLootCondition.builder(DecorativeBlockRegistryME.LAPIDARY_TABLE).properties(StatePredicate.Builder.create().exactMatch(LapidaryTableBlock.PART, LapidaryTableBlock.Part.TABLE)))))));
+        addDrop(DecorativeBlockRegistryME.LAPIDARY_TABLE);
+        addDrop(DecorativeBlockRegistryME.GEM_STUDY_BENCH);
         largeDoorDrop(DecorativeBlockRegistryME.LARCH_HOBBIT_DOOR);
         largeDoorDrop(DecorativeBlockRegistryME.SPRUCE_HOBBIT_DOOR);
         largeDoorDrop(DecorativeBlockRegistryME.BLUE_HOBBIT_DOOR);
@@ -262,6 +264,8 @@ public class BlockLootTableProvider extends FabricBlockLootTableProvider {
         largeDoorDrop(DecorativeBlockRegistryME.VARNISHED_DWARVEN_DOOR);
         largeDoorDrop(DecorativeBlockRegistryME.RUINED_DWARVEN_DOOR);
         largeDoorDrop(DecorativeBlockRegistryME.HIDDEN_DWARVEN_DOOR);
+        largeDoorDrop(IthildinDoors.DOORS_OF_DURIN);
+        largeDoorDrop(IthildinDoors.HIDDEN_ITHILDIN_DOOR);
         largeDoorDrop(DecorativeBlockRegistryME.GREAT_ELVEN_GATE);
         largeDoorDrop(DecorativeBlockRegistryME.GREAT_ORCISH_GATE);
 

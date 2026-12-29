@@ -1,0 +1,7 @@
+{
+  "input": "minecraft:rabbit",
+  "look": "meat",
+  "air": {
+    "id": "middle-earth:dried_meat"
+  }
+}

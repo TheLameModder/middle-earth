@@ -26,12 +26,20 @@ import java.util.List;
 /**
  * A few lines under the crosshair while it rests on a game: whose turn it is and who holds each side, what a click
  * will do next, counts the board cannot show plainly (men in hand, captured counters, a pit's contents), knucklebones
- * scores, and the result once the game is over. Everything comes from the synced block entity.
+ * scores, and the result once the game is over. Everything comes from the synced block entity. The lines are built
+ * only when the game, the cell under the crosshair or the target changes, and are reused on every other frame.
  */
 @Environment(EnvType.CLIENT)
 public final class BoardGameHud {
     private static final String KEY = "boardgame.middle-earth.";
     private static final int TOP_GAP = 14, LINE = 10;
+    private static final int NO_REVISION = 0;
+
+    // Render thread only. The revision is unique across every board and mat, so it alone says which game the lines show.
+    private static final List<Text> LINES = new ArrayList<>();
+    private static final BlockPos.Mutable ORIGIN = new BlockPos.Mutable();
+    private static int shownRevision = NO_REVISION;
+    private static int shownCell = CellGame.NONE;
 
     private BoardGameHud() {
     }
@@ -42,19 +50,30 @@ public final class BoardGameHud {
         if (!(client.crosshairTarget instanceof BlockHitResult hit)) return;
         BlockPos pos = hit.getBlockPos();
         BlockState state = client.world.getBlockState(pos);
-        List<Text> lines = new ArrayList<>();
         if (state.getBlock() instanceof BoardGameBlock
-            && client.world.getBlockEntity(BoardGameBlock.originPos(state, pos)) instanceof BoardGameBlockEntity board) {
-            boardLines(board, board.cellAt(hit.getPos()), lines);
+            && client.world.getBlockEntity(BoardGameBlock.originOf(state, pos, ORIGIN)) instanceof BoardGameBlockEntity board) {
+            int cell = board.cellAt(hit.getPos());
+            if (board.revision() != shownRevision || cell != shownCell) {
+                LINES.clear();
+                boardLines(board, cell, LINES);
+                shownRevision = board.revision();
+                shownCell = cell;
+            }
         } else if (state.getBlock() instanceof KnucklebonesBlock
             && client.world.getBlockEntity(pos) instanceof KnucklebonesBlockEntity mat) {
-            knucklebonesLines(mat, lines);
+            if (mat.revision() != shownRevision) {
+                LINES.clear();
+                knucklebonesLines(mat, LINES);
+                shownRevision = mat.revision();
+                shownCell = CellGame.NONE;
+            }
         } else {
             return;
         }
         int x = context.getScaledWindowWidth() / 2;
         int y = context.getScaledWindowHeight() / 2 + TOP_GAP;
-        for (Text line : lines) {
+        for (int i = 0; i < LINES.size(); i++) {
+            Text line = LINES.get(i);
             context.drawCenteredTextWithShadow(client.textRenderer, line, x, y, 0xFFFFFFFF);
             y += LINE;
         }

@@ -12,6 +12,7 @@ import me.shedaniel.rei.api.common.util.EntryIngredients;
 import net.minecraft.recipe.RecipeEntry;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.features.artisan.compat.ArtisanTableDisplay;
+import net.sevenstars.middleearth.features.meals.compat.MealDisplays;
 import net.sevenstars.middleearth.features.smithing.compat.AlloyingDisplay;
 import net.sevenstars.middleearth.features.smithing.recipe.AlloyingRecipe;
 import net.sevenstars.middleearth.features.artisan.recipe.ArtisanRecipe;
@@ -55,8 +56,10 @@ public class REICommonPluginME implements REICommonPlugin {
         net.sevenstars.middleearth.features.cooking.compat.CookingDisplays.register(registry, GameInstance.getServer());
         net.sevenstars.middleearth.features.remedies.compat.RemedyDisplays.register(registry, GameInstance.getServer());
         net.sevenstars.middleearth.features.cooking.compat.DryingDisplays.register(registry);
+        net.sevenstars.middleearth.features.curing.compat.CureDisplays.register(registry, GameInstance.getServer());
         net.sevenstars.middleearth.features.drinks.compat.ChurnDisplays.register(registry, GameInstance.getServer());
         net.sevenstars.middleearth.features.drinks.compat.NamedBrewDisplays.register(registry, GameInstance.getServer());
         net.sevenstars.middleearth.features.dishes.compat.NamedStewDisplays.register(registry, GameInstance.getServer());
+        MealDisplays.register(registry, GameInstance.getServer());
     }
 }

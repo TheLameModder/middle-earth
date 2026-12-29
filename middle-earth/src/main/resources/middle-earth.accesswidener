@@ -24,9 +24,22 @@ accessible field net/minecraft/client/particle/Particle lastY D
 accessible field net/minecraft/client/particle/Particle lastZ D
 accessible class net/minecraft/world/chunk/PalettedContainer$Data
 accessible method net/minecraft/world/chunk/PalettedContainer$Data <init> (Lnet/minecraft/world/chunk/PaletteType;Lnet/minecraft/util/collection/PaletteStorage;Lnet/minecraft/world/chunk/Palette;)V
+accessible method net/minecraft/world/chunk/PaletteProvider createTypeFromSize (I)Lnet/minecraft/world/chunk/PaletteType;
 accessible class net/minecraft/world/storage/StorageIoWorker$Result
 accessible method net/minecraft/world/storage/StorageIoWorker$Result copyNbt ()Lnet/minecraft/nbt/NbtCompound;
 accessible method net/minecraft/world/storage/RegionBasedStorage getRegionFile (Lnet/minecraft/util/math/ChunkPos;)Lnet/minecraft/world/storage/RegionFile;
 accessible class net/minecraft/client/render/chunk/RenderedChunk
 accessible class net/minecraft/client/option/GameOptions$Visitor
 accessible class net/minecraft/client/option/GameOptions$OptionVisitor
+accessible field net/minecraft/world/gen/structure/JigsawStructure startPool Lnet/minecraft/registry/entry/RegistryEntry;
+accessible field net/minecraft/world/gen/structure/JigsawStructure startJigsawName Ljava/util/Optional;
+accessible field net/minecraft/world/gen/structure/JigsawStructure size I
+accessible field net/minecraft/world/gen/structure/JigsawStructure startHeight Lnet/minecraft/world/gen/heightprovider/HeightProvider;
+accessible field net/minecraft/world/gen/structure/JigsawStructure useExpansionHack Z
+accessible field net/minecraft/world/gen/structure/JigsawStructure projectStartToHeightmap Ljava/util/Optional;
+accessible field net/minecraft/world/gen/structure/JigsawStructure maxDistanceFromCenter Lnet/minecraft/world/gen/structure/JigsawStructure$MaxDistanceFromCenter;
+accessible field net/minecraft/world/gen/structure/JigsawStructure poolAliasBindings Ljava/util/List;
+accessible field net/minecraft/world/gen/structure/JigsawStructure dimensionPadding Lnet/minecraft/world/gen/structure/DimensionPadding;
+accessible field net/minecraft/world/gen/structure/JigsawStructure liquidSettings Lnet/minecraft/structure/StructureLiquidSettings;
+
+accessible class net/minecraft/server/world/TicketDistanceLevelPropagator

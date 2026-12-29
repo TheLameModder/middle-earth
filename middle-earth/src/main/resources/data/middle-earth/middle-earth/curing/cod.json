@@ -1,0 +1,10 @@
+{
+  "input": "minecraft:cod",
+  "look": "cod",
+  "air": {
+    "id": "middle-earth:dried_cod"
+  },
+  "smoke": {
+    "id": "middle-earth:smoked_cod"
+  }
+}

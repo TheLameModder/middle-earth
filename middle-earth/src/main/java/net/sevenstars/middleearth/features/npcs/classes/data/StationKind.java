@@ -21,6 +21,13 @@ public enum StationKind implements StringIdentifiable {
     HAY("hay", "hay_block"),
     GRINDSTONE("grindstone", "grindstone"),
     TARGET("target", "target"),
+    STONECUTTER("stonecutter", "stonecutter"),
+    WORKBENCH("workbench", "crafting_table"),
+    FLETCHING("fletching", "fletching_table"),
+    // A collier's clamp until the clamp block exists
+    FURNACE("furnace", "furnace"),
+    ARTISAN_TABLE("artisan_table", "artisan_table"),
+    DRYING_RACK("drying_rack", "drying_rack"),
     // Worked where it lies, not at a bench
     FIELD("field", "farmland");
 

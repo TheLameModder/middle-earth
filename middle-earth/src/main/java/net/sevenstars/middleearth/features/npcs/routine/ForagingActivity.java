@@ -76,9 +76,9 @@ class ForagingActivity extends RoutineActivity {
             List<Item> forage = forage(world);
             routine.setCarried(forage.get(random.nextInt(forage.size())));
             routine.startReturn(world);
-        } else if(random.nextInt(FORAGE_SWING_ONE_IN) == 0) {
+        } else if(routine.cue(random, FORAGE_SWING_ONE_IN)) {
             npc.swingHand(Hand.MAIN_HAND);
-        } else if(random.nextInt(FORAGE_ROAM_ONE_IN) == 0 && npc.getNavigation().isIdle() && PathQueue.take(npc)) {
+        } else if(routine.cue(random, FORAGE_ROAM_ONE_IN) && npc.getNavigation().isIdle() && PathQueue.take(npc)) {
             npc.getNavigation().startMovingTo(routine.spot().getX() + random.nextBetween(-FORAGE_ROAM, FORAGE_ROAM), routine.spot().getY(), routine.spot().getZ() + random.nextBetween(-FORAGE_ROAM, FORAGE_ROAM), routine.speed * ROAM_SPEED);
         }
     }

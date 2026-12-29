@@ -1,3 +1,15 @@
 {
-  "model": { "type": "minecraft:model", "model": "middle-earth:item/blind_cave_fish" }
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:has_component",
+    "component": "middle-earth:salted",
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "middle-earth:item/salted/blind_cave_fish"
+    },
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "middle-earth:item/blind_cave_fish"
+    }
+  }
 }

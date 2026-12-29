@@ -30,7 +30,7 @@ final class StuckRescueBehaviour extends Behaviour {
 
     @Override
     boolean canStart(NpcEntity npc) {
-        return TravelBehaviour.isStrolling(npc) && npc.getRandom().nextInt(STROLL_PAUSE) == 0;
+        return TravelBehaviour.isStrolling(npc) && NpcDetail.chance(npc, STROLL_PAUSE);
     }
 
     @Override

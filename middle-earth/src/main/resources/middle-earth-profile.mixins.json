@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.sevenstars.middleearth.mixin.local",
+  "plugin": "net.sevenstars.middleearth.mixin.local.ProfileMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "GenProfileGeneratorMixin",
+    "GenProfilePartsMixin",
+    "GenProfileFeatureMixin",
+    "GenProfileStartsMixin",
+    "GenProfilePlaceMixin",
+    "GenProfileTestServerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

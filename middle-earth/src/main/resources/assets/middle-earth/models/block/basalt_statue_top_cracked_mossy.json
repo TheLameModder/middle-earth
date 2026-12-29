@@ -1,0 +1,7 @@
+{
+  "parent": "middle-earth:block/basalt_statue_top",
+  "textures": {
+    "0": "middle-earth:block/basalt_statue_cracked_mossy",
+    "particle": "middle-earth:block/basalt_statue_cracked_mossy"
+  }
+}

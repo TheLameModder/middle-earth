@@ -48,6 +48,11 @@
           "type": "minecraft:item",
           "name": "middle-earth:raw_ruby",
           "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "middle-earth:dwarven_pottery_shard",
+          "weight": 2
         }
       ]
     }

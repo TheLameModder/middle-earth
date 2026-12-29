@@ -127,15 +127,6 @@ final class RuinKit {
         RuinRemnants.place(world, pos, buried, RuinRemnants.groundTable(site), seed ^ pos.asLong());
     }
 
-    // a heap of the site's leavings lying on the floor, of a kind picked by position
-    void heap(int x, int y, int z, String site) {
-        if (!chunkBox.contains(x, y, z)) return;
-        RuinRemnants.Kind kind = RuinRemnants.heap(site, rand(x, y, z, 53));
-        if (kind == null) return;
-        BlockPos pos = new BlockPos(x, y, z);
-        RuinRemnants.place(world, pos, kind.block(), RuinRemnants.heapTable(site, kind), seed ^ pos.asLong());
-    }
-
     // between min and max of the candidate cells (local x,z pairs), picked by hash of the ruin's seed alone, so every
     // chunk of the ruin agrees on them
     static java.util.Set<Long> pickSpots(java.util.List<int[]> candidates, long ruinSeed, int min, int max) {
@@ -155,11 +146,5 @@ final class RuinKit {
     void footing(int x, int z, int top, int maxDepth, String stone) {
         int ground = ground(x, z);
         for (int y = Math.max(ground + 1, top - maxDepth); y <= top; y++) set(x, y, z, weathered(stone, x, y, z, 0.1, 0.1));
-    }
-
-    static final String[] STATUES = {"noldorin_statue_aged", "noldorin_statue_cracked", "noldorin_statue_mossy", "noldorin_statue_ruined"};
-
-    String statueVariant(int x, int z) {
-        return STATUES[(int) (rand(x, 0, z, 31) * STATUES.length)];
     }
 }

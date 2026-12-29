@@ -75,7 +75,7 @@ public class PriceTests {
 
     @GameTest
     public void supplyRunsFromScarceToGlut(TestContext context) {
-        SettlementRecord record = record(Map.of("labourer", 2));
+        SettlementRecord record = record(Map.of("villager", 2));
         SettlementEconomy economy = SettlementDays.economyOf(record, RULES);
         context.assertEquals(1.3, supply(record, Items.BREAD), "no food at all");
         economy.change(Registries.ITEM.getId(Items.BREAD), 14);
@@ -115,7 +115,7 @@ public class PriceTests {
     public void cheapGoodsSellInLots(TestContext context) {
         ItemValues values = new ItemValues(Map.of(Items.WHEAT, 0.25), Map.of(), Set.of(), Map.of());
         Prices.Inputs inputs = new Prices.Inputs(values, RULES, job -> null, 1.0, 1.0);
-        SettlementRecord record = record(Map.of("labourer", 2));
+        SettlementRecord record = record(Map.of("villager", 2));
         SettlementDays.economyOf(record, RULES).change(Registries.ITEM.getId(Items.WHEAT), 10);
         Prices.Quote buy = Prices.quote(inputs, record, Items.WHEAT, Prices.Side.BUY).orElseThrow();
         Prices.Quote sell = Prices.quote(inputs, record, Items.WHEAT, Prices.Side.SELL).orElseThrow();
@@ -128,7 +128,7 @@ public class PriceTests {
 
     @GameTest
     public void samePlaceNeverProfits(TestContext context) {
-        SettlementRecord record = record(Map.of("labourer", 3));
+        SettlementRecord record = record(Map.of("villager", 3));
         SettlementDays.economyOf(record, RULES).taxRate = 0;
         for (double base = 0.05; base < 500; base *= 1.37) {
             ItemValues values = new ItemValues(Map.of(Items.IRON_INGOT, base), Map.of(), Set.of(), Map.of());
@@ -143,7 +143,7 @@ public class PriceTests {
 
     @GameTest
     public void tradeNudgesCapAndFade(TestContext context) {
-        SettlementRecord record = record(Map.of("labourer", 2));
+        SettlementRecord record = record(Map.of("villager", 2));
         SettlementEconomy economy = SettlementDays.economyOf(record, RULES);
         Identifier iron = Registries.ITEM.getId(Items.IRON_INGOT);
         Prices.recordTrade(record, RULES, Items.IRON_INGOT, 10, Prices.Side.BUY);

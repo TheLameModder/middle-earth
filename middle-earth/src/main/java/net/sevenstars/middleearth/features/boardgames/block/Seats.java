@@ -25,6 +25,7 @@ public class Seats {
     private final String[] names;
     private final int[] awaySeconds;
     private int vacantSeconds;
+    private boolean timersChanged;
 
     public Seats(int count) {
         ids = new UUID[count];
@@ -88,19 +89,29 @@ public class Seats {
      */
     public int tickSecond(ServerWorld world, BlockPos centre) {
         int freed = 0;
+        timersChanged = false;
         for (int s = 0; s < ids.length; s++) {
             if (ids[s] == null) continue;
             ServerPlayerEntity player = world.getServer().getPlayerManager().getPlayer(ids[s]);
             boolean near = player != null && player.getEntityWorld() == world
                 && player.squaredDistanceTo(centre.toCenterPos()) <= AWAY_RANGE * AWAY_RANGE;
-            awaySeconds[s] = near ? 0 : awaySeconds[s] + 1;
-            if (player == null || awaySeconds[s] >= AWAY_SECONDS) {
+            int away = near ? 0 : awaySeconds[s] + 1;
+            timersChanged |= away != awaySeconds[s];
+            awaySeconds[s] = away;
+            if (player == null || away >= AWAY_SECONDS) {
                 free(s);
                 freed |= 1 << s;
             }
         }
-        vacantSeconds = anyHeld() ? 0 : Math.min(vacantSeconds + 1, ABANDONED_SECONDS);
+        int vacant = anyHeld() ? 0 : Math.min(vacantSeconds + 1, ABANDONED_SECONDS);
+        timersChanged |= vacant != vacantSeconds;
+        vacantSeconds = vacant;
         return freed;
+    }
+
+    /** Whether the last {@link #tickSecond} moved an away or vacancy count, which are saved and so need a save. */
+    public boolean timersChanged() {
+        return timersChanged;
     }
 
     public void write(WriteView view) {

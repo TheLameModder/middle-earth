@@ -1,0 +1,20 @@
+{
+  "name": "meal.middle-earth.bombadils_table",
+  "dishes": [
+    {
+      "item": "minecraft:bread"
+    },
+    {
+      "item": "minecraft:honey_bottle"
+    },
+    {
+      "item": "middle-earth:clotted_cream"
+    },
+    {
+      "item": "minecraft:honeycomb"
+    }
+  ],
+  "drinks": [
+    "middle-earth:milk"
+  ]
+}

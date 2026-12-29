@@ -119,6 +119,8 @@ public class TranslationEntries {
             put("message.middle-earth.smithing.too_hot", "Too Hot: Take it with tongs");
             put("message.middle-earth.shire_pony.too_big", "You are too big for this pony");
             put("message.middle-earth.stoutsnout_boar.dwarves_only", "Only a Dwarf can tame or ride a Stoutsnout");
+            put("message.middle-earth.stoutsnout_boar.foraging", "Foraging for truffles");
+            put("message.middle-earth.stoutsnout_boar.staying", "Staying close");
             put("screen.middle-earth.saddlebags.open", "Saddlebags");
             put(of(LangCategory.ADVANCEMENTS, "smithing.smithing_hammer.title"), "Hammer Time");
             put(of(LangCategory.ADVANCEMENTS, "smithing.smithing_hammer.description"), "Create a Smithing Hammer");
@@ -199,6 +201,10 @@ public class TranslationEntries {
             put(of(LangCategory.BLOCK, "potted_black_pine_sapling"), "Potted Black Pine Sapling");
             put(of(LangCategory.BLOCK, "potted_willow_sapling"), "Potted Willow Sapling");
             put(of(LangCategory.BLOCK, "potted_umbrella_thorn_sapling"), "Potted Umbrella Thorn Sapling");
+            put(of(LangCategory.BLOCK, "potted_juniper_sapling"), "Potted Juniper Sapling");
+            put(of(LangCategory.BLOCK, "potted_myrtle_sapling"), "Potted Myrtle Sapling");
+            put(of(LangCategory.BLOCK, "potted_cypress_sapling"), "Potted Cypress Sapling");
+            put(of(LangCategory.BLOCK, "potted_tamarisk_sapling"), "Potted Tamarisk Sapling");
 
             put(of(LangCategory.BLOCK, "potted_green_shrub"), "Potted Green Shrub");
             put(of(LangCategory.BLOCK, "potted_mallos"), "Potted Mallos");
@@ -306,6 +312,8 @@ public class TranslationEntries {
             put(of(LangCategory.BLOCK, "varnished_dwarven_door"), "Varnished Dwarven Door");
             put(of(LangCategory.BLOCK, "ruined_dwarven_door"), "Ruined Dwarven Door");
             put(of(LangCategory.BLOCK, "hidden_dwarven_door"), "Hidden Dwarven Door");
+            put(of(LangCategory.BLOCK, "doors_of_durin"), "Doors of Durin");
+            put(of(LangCategory.BLOCK, "hidden_ithildin_door"), "Hidden Ithildin Door");
 
             put(of(LangCategory.BLOCK, "great_elven_gate"), "Great Elven Gate");
 
@@ -590,6 +598,8 @@ public class TranslationEntries {
             put("generator." + MiddleEarth.MOD_ID + ".middle_earth", "Middle-earth");
             put("gamerule." + MiddleEarth.MOD_ID + ".start_in_middle_earth", "Start in Middle-earth");
             put("gamerule." + MiddleEarth.MOD_ID + ".start_in_middle_earth.description", "Players without a faction choose one when they join and are sent to its spawn in Middle-earth.");
+            put("gamerule." + MiddleEarth.MOD_ID + ".record_command_blocks", "Record command builds");
+            put("gamerule." + MiddleEarth.MOD_ID + ".record_command_blocks.description", "Blocks placed by /setblock, /fill, /clone and /place count as player-built, so settlement workers leave them alone. A player can turn it off for themself with /placedblocks record false.");
 
             put(of(LangCategory.COMMAND, "get.faction.success"), "Your initial faction is %s");
             put(of(LangCategory.COMMAND, "get.faction.no_faction"), "You have no initial faction");
@@ -1185,6 +1195,7 @@ public class TranslationEntries {
             put("tooltip.middle-earth.brew.origin", "From %s");
             put("tooltip.middle-earth.keg.aging", "%s: %s servings, aging");
             put("tooltip.middle-earth.keg.fermenting", "%s: %s servings, fermenting");
+            put("tooltip.middle-earth.keg.ready", "%s: %s servings, ready");
             put("message.middle-earth.keg.aging", "This keg is already aging: draw it all off before adding more");
             put("message.middle-earth.keg.other_brew", "This keg holds another brew");
             put("message.middle-earth.keg.full", "The keg is full");
@@ -1195,6 +1206,8 @@ public class TranslationEntries {
             put("hud.middle-earth.keg.fermenting", "Fermenting %s: %s of %s servings");
             put("hud.middle-earth.keg.aging", "%s: aged %s days, %s servings");
             put("hud.middle-earth.keg.aging_signed", "%s: aged %s days, by %s, %s servings");
+            put("hud.middle-earth.keg.ready", "%s: ready, %s servings");
+            put("hud.middle-earth.keg.ready_signed", "%s: ready, by %s, %s servings");
             put("wheel.middle-earth.keg.title", "Keg");
             put("item.middle-earth.cheese_curd", "Cheese Curd");
             put("item.middle-earth.cheese_curd.of", "%s Curd");
@@ -1210,6 +1223,8 @@ public class TranslationEntries {
             put("hud.middle-earth.keg.cheese_fermenting", "Curing %s: %s of %s wheels");
             put("hud.middle-earth.keg.cheese_aging", "%s: aged %s days, %s wheels");
             put("hud.middle-earth.keg.cheese_aging_signed", "%s: aged %s days, by %s, %s wheels");
+            put("hud.middle-earth.stored_goods.count", "%s \u00d7%s");
+            put("hud.middle-earth.stored_goods.empty", "Empty");
             put("brew.middle-earth.milk", "Milk");
             put("brew.middle-earth.milk.base", "Milk");
             put("brew.middle-earth.farmhouse_cheese", "Farmhouse Cheese");
@@ -1399,8 +1414,8 @@ public class TranslationEntries {
             put("region.middle-earth.tol_fuin.land", "Tol Fuin");
             put("region.middle-earth.tol_morwen", "Tol Morwen");
             put("region.middle-earth.tol_morwen.land", "Tol Morwen");
-            put("region.middle-earth.himling", "Himling");
-            put("region.middle-earth.himling.land", "Himling");
+            put("region.middle-earth.himring", "Himring");
+            put("region.middle-earth.himring.land", "Himring");
             put("tooltip.middle-earth.keg.wood.mulberry", "Mulberry staves");
             put("tooltip.middle-earth.keg.wood.walnut", "Walnut staves");
             put("brew.middle-earth.dorwinion_sparkling_wine", "Dorwinion Sparkling Wine");

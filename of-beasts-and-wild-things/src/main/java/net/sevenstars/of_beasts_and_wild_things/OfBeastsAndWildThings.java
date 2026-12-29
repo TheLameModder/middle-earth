@@ -19,7 +19,8 @@ import net.sevenstars.of_beasts_and_wild_things.world.gen.WorldGenerationWT;
 
 public class OfBeastsAndWildThings implements ModInitializer {
 	public static final String MOD_ID = "wild-things";
-	public static final boolean IS_DEBUG = true;
+	/** Developer logging and debug output, off unless the JVM is started with -Dwild-things.debug=true. */
+	public static final boolean IS_DEBUG = Boolean.getBoolean("wild-things.debug");
 	public static final ModLogger LOGGER = new ModLogger(MOD_ID, IS_DEBUG);
 	@Override
 	public void onInitialize() {

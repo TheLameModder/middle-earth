@@ -70,7 +70,7 @@ final class LapidaryParticles {
         while (it.hasNext()) {
             Particle p = it.next();
             p.age += seconds;
-            if (p.age >= p.life || p.inSlot && p.py + LapidaryScreen.BOARD_Y < FacetingBench.SLOT_Y0 + 3) {
+            if (p.age >= p.life || p.inSlot && p.py + LapidaryScreenBase.BOARD_Y < FacetingBench.SLOT_Y0 + 3) {
                 it.remove();
                 continue;
             }

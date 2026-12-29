@@ -38,6 +38,8 @@ import java.util.List;
  * (each repeat of a held use keeps it turning a moment longer); left unturned it cooks at half speed and chars on its
  * underside, which only shows. An empty-handed click on the roast lifts it off while it is unfinished (its roasting is
  * lost); done, it holds warm while fuelled and the same click carves a portion, crouching carves all that is left.
+ * Setting the roast, seasoning, cranking and carving are public for any cook (a settlement cook as well as a player's
+ * click), with the stack to take from passed in.
  */
 public class RoastingSpitBlockEntity extends BlockEntity {
     // a held use repeats every 4 ticks, so a turn lasts a little longer than that to stay smooth
@@ -123,50 +125,26 @@ public class RoastingSpitBlockEntity extends BlockEntity {
             }
             return ActionResult.SUCCESS;
         }
-        if (Seasoning.isHerb(main) && !roast.isEmpty()) {
-            if (done() || !seasoning.isEmpty()) {
-                if (!client) player.sendMessage(Text.translatable(LANG + (done() ? "seasoned_late" : "seasoned")), true);
+        if (Seasoning.isSeasoning(main) && !roast.isEmpty()) {
+            String refusal = seasonRefusal();
+            if (refusal != null) {
+                if (!client) player.sendMessage(Text.translatable(LANG + refusal), true);
                 return ActionResult.PASS;
             }
-            if (!client) {
-                seasoning = main.copyWithCount(1);
-                if (!player.isCreative()) main.decrement(1);
-                sound(SoundEvents.BLOCK_AZALEA_LEAVES_PLACE, 1.1F);
-                changed();
-            }
+            if (!client) season(player.isCreative() ? main.copy() : main);
             return ActionResult.SUCCESS;
         }
-        SpitRoast entry = SpitRoast.of(world, main);
-        if (entry != null) {
+        if (SpitRoast.of(world, main) != null) {
             if (!roast.isEmpty()) {
                 if (!client) player.sendMessage(Text.translatable(LANG + "taken"), true);
                 return ActionResult.PASS;
             }
-            if (!client) {
-                roast = main.copyWithCount(1);
-                if (!player.isCreative()) main.decrement(1);
-                cooked = 0;
-                idle = 0;
-                turned = 0;
-                model = entry.model();
-                total = entry.portions();
-                sound(SoundEvents.ITEM_ARMOR_EQUIP_LEATHER.value(), 0.8F);
-                changed();
-            }
+            if (!client) setRoast(world, player.isCreative() ? main.copy() : main);
             return ActionResult.SUCCESS;
         }
         // the crank turns whatever is in hand, roast or not; only fuel, herbs and roasts above are used instead
         if (handle && !player.isSneaking()) {
-            boolean starting = !cranked();
-            // both sides keep the turn, so the client spins at once and the server's updates only confirm it
-            crankedUntil = world.getTime() + CRANK_TICKS;
-            if (!client) {
-                // a held use repeats every few ticks: the creak plays as the turning starts and once a second after
-                if (starting || world.getTime() % 20 < 4) sound(SoundEvents.BLOCK_GRINDSTONE_USE, 1.4F);
-                // others watching see it keep turning
-                changed();
-            }
-            return starting ? ActionResult.SUCCESS : ActionResult.CONSUME;
+            return crank(world) ? ActionResult.SUCCESS : ActionResult.CONSUME;
         }
         if (!main.isEmpty() || roast.isEmpty()) return ActionResult.PASS;
         if (done()) {
@@ -174,20 +152,79 @@ public class RoastingSpitBlockEntity extends BlockEntity {
             if (world.getTime() - lastCarve < CARVE_TICKS) return ActionResult.CONSUME;
             lastCarve = world.getTime();
             if (client) return ActionResult.SUCCESS;
-            int carved = player.isSneaking() ? portions : 1;
-            for (int i = 0; i < carved; i++) player.getInventory().offerOrDrop(portion.copy());
-            portions -= carved;
-            if (portions <= 0) clear();
-            sound(SoundEvents.ENTITY_ITEM_PICKUP, 1.0F);
-        } else {
-            if (client) return ActionResult.SUCCESS;
-            player.getInventory().offerOrDrop(roast.copy());
-            if (!seasoning.isEmpty()) player.getInventory().offerOrDrop(seasoning);
-            clear();
-            sound(SoundEvents.ENTITY_ITEM_PICKUP, 0.8F);
+            for (ItemStack cut : carve(player.isSneaking() ? portions : 1)) player.getInventory().offerOrDrop(cut);
+            return ActionResult.SUCCESS;
         }
+        if (client) return ActionResult.SUCCESS;
+        player.getInventory().offerOrDrop(roast.copy());
+        if (!seasoning.isEmpty()) player.getInventory().offerOrDrop(seasoning);
+        clear();
+        sound(SoundEvents.ENTITY_ITEM_PICKUP, 0.8F);
         changed();
         return ActionResult.SUCCESS;
+    }
+
+    /** Why a herb can't be rubbed on the roast now (a message key's last part), or null when it can. */
+    public @Nullable String seasonRefusal() {
+        return done() ? "seasoned_late" : !seasoning.isEmpty() ? "seasoned" : null;
+    }
+
+    /** Rubs one herb from the stack on the raw roast, seasoning its portions; false when it can't take one. Server side. */
+    public boolean season(ItemStack herbs) {
+        if (roast.isEmpty() || seasonRefusal() != null || !Seasoning.isSeasoning(herbs)) return false;
+        seasoning = herbs.split(1);
+        sound(SoundEvents.BLOCK_AZALEA_LEAVES_PLACE, 1.1F);
+        changed();
+        return true;
+    }
+
+    /** Puts one raw roast from the stack on the spit; false when the spit is taken or it is no roast. Server side. */
+    public boolean setRoast(World world, ItemStack raw) {
+        SpitRoast entry = SpitRoast.of(world, raw);
+        if (entry == null || !roast.isEmpty()) return false;
+        roast = raw.split(1);
+        cooked = 0;
+        idle = 0;
+        turned = 0;
+        model = entry.model();
+        total = entry.portions();
+        sound(SoundEvents.ITEM_ARMOR_EQUIP_LEATHER.value(), 0.8F);
+        changed();
+        return true;
+    }
+
+    /**
+     * Keeps the crank turning {@link #CRANK_TICKS} longer; true when it starts turning. Both sides keep the turn, so a
+     * player's client spins at once and the server's updates only confirm it.
+     */
+    public boolean crank(World world) {
+        boolean starting = !cranked();
+        crankedUntil = world.getTime() + CRANK_TICKS;
+        if (!world.isClient()) {
+            // a held use repeats every few ticks: the creak plays as the turning starts and once a second after
+            if (starting || world.getTime() % 20 < 4) sound(SoundEvents.BLOCK_GRINDSTONE_USE, 1.4F);
+            // others watching see it keep turning
+            changed();
+        }
+        return starting;
+    }
+
+    /** Carves up to {@code wanted} portions off the finished roast for the carver to put away. Server side. */
+    public List<ItemStack> carve(int wanted) {
+        int carved = Math.min(wanted, portions);
+        if (!done() || carved <= 0) return List.of();
+        List<ItemStack> cut = new ArrayList<>(carved);
+        for (int i = 0; i < carved; i++) cut.add(portion.copy());
+        portions -= carved;
+        if (portions <= 0) clear();
+        sound(SoundEvents.ENTITY_ITEM_PICKUP, 1.0F);
+        changed();
+        return cut;
+    }
+
+    /** Portions still on the finished roast. */
+    public int portionsLeft() {
+        return portions;
     }
 
     private void clear() {

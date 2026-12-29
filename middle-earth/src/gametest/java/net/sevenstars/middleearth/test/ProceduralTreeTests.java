@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.HorizontalFacingBlock;
 import net.minecraft.block.LeavesBlock;
 import net.minecraft.block.SaplingBlock;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -11,28 +12,47 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameMode;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.gen.feature.ConfiguredFeature;
+import net.minecraft.world.gen.feature.Feature;
+import net.minecraft.world.gen.feature.RandomPatchFeatureConfig;
+import net.minecraft.world.gen.feature.FeaturePlacementContext;
+import net.minecraft.world.gen.placementmodifier.PlacementModifier;
 import net.minecraft.world.gen.feature.TreeFeatureConfig;
 import net.minecraft.world.gen.feature.TreeConfiguredFeatures;
 import net.minecraft.world.World;
+import net.minecraft.world.biome.Biome;
+import net.minecraft.world.gen.feature.PlacedFeature;
+import net.sevenstars.middleearth.features.generation.biomes.BiomeKeyRegistryME;
 import net.sevenstars.middleearth.features.generation.dimension.DimensionRegistryME;
+import net.sevenstars.middleearth.block.registration.DecorativeBlockRegistryME;
+import net.sevenstars.middleearth.block.registration.NatureBlockRegistryME;
+import net.sevenstars.middleearth.block.special.TapperBlock;
 import net.sevenstars.middleearth.features.building.WoodBlockSetRegistryME;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.OpenSpruces;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.RegionalTrees;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.TreeConfiguredFeatureRegistryME;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.parts.BranchBlock;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.parts.TreeParts;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.FruitTrees;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.procedural.Growth;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.procedural.TreeAgeing;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.procedural.TreePlan;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.trunks.BroadleafTrunkPlacer;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.trunks.ProceduralTreePlacer;
 
 import java.util.ArrayDeque;
@@ -40,11 +60,33 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Procedural trees: every converted species grows whole, holds its leaves, repeats by seed and drops logs; saplings lean young; bonemeal ages sapling trees. */
 public class ProceduralTreeTests {
+    private static final int SAPLING_TRIES = 400;
+    // 1 in 50 a tick: 2000 ticks leaves no real chance of a wild flower staying unripe
+    private static final int RIPEN_TICKS = 2000;
+    private static final long RIPEN_SEED = 7L;
     private static final int REACH = 26, HEIGHT = 90;
+    // seeds planned per sapling tree, and the ground pad a young tree is grown on
+    private static final int FOOT_SEEDS = 6, PAD_REACH = 6, PAD_HEIGHT = 40;
+    // trees planned per feature for the fell counts, and an age past every species' oldest (planning clamps it to ageMax)
+    private static final int FELL_SEEDS = 40;
+    private static final float FULL_AGE = 1000f;
+    private static final Logger LOG = LoggerFactory.getLogger("middle-earth-tree-tests");
+    // the approved cypress size, and how many seeds the size test grows
+    private static final int CYPRESS_TALL_MIN = 8, CYPRESS_TALL_MAX = 14, CYPRESS_SPREAD = 1, CYPRESS_SAMPLES = 12;
+    // the cypress placed features are named by strength, uncommon_cypress and rare_cypress
+    private static final String CYPRESS_PLACED_SUFFIX = "_cypress";
+    // the approved tamarisk size: 4-8 blocks to the top leaf, the crown spreading 2-5 blocks out from the foot
+    private static final int TAMARISK_TALL_MIN = 4, TAMARISK_TALL_MAX = 8, TAMARISK_SPREAD_MIN = 2, TAMARISK_SPREAD_MAX = 5, TAMARISK_SAMPLES = 12;
+    private static final int OPEN_SPRUCE_TALL_MIN = 4, OPEN_SPRUCE_TALL_MAX = 15, OPEN_SPRUCE_SAMPLES = 12, OPEN_SPRUCE_GROUP_MAX = 4, OPEN_SPRUCE_GROUP_FULL = 3, OPEN_SPRUCE_GROUP_HALF = 4;
+    private static final String TAMARISK_PLACED_SUFFIX = "_tamarisk";
 
     @GameTest
     public void oldConifersKeepLeavesToTheTop(TestContext context) {
@@ -82,7 +124,7 @@ public class ProceduralTreeTests {
                 TreeConfiguredFeatureRegistryME.OAK_TREE_VINES_KEY, TreeConfiguredFeatureRegistryME.OAK_SMALL_TREE_VINES_KEY, TreeConfiguredFeatureRegistryME.BEECH_TREE_KEY,
                 TreeConfiguredFeatureRegistryME.CHESTNUT_TREE_KEY, TreeConfiguredFeatureRegistryME.DARK_OAK_TREE_KEY, TreeConfiguredFeatureRegistryME.HOLLY_TREE_KEY,
                 TreeConfiguredFeatureRegistryME.BLACK_LEBETHRON_TREE_KEY, TreeConfiguredFeatureRegistryME.BIRCH_TREE_KEY, TreeConfiguredFeatureRegistryME.ASPEN_TREE_KEY,
-                TreeConfiguredFeatureRegistryME.SPRUCE_TREE_KEY, TreeConfiguredFeatureRegistryME.WHITE_SPRUCE_TREE_KEY, TreeConfiguredFeatureRegistryME.FIR_TREE_KEY,
+                TreeConfiguredFeatureRegistryME.SPRUCE_TREE_KEY, OpenSpruces.OPEN_SPRUCE_TREE_KEY, TreeConfiguredFeatureRegistryME.WHITE_SPRUCE_TREE_KEY, TreeConfiguredFeatureRegistryME.FIR_TREE_KEY,
                 TreeConfiguredFeatureRegistryME.LARCH_TREE_KEY, TreeConfiguredFeatureRegistryME.PINE_TREE_KEY, TreeConfiguredFeatureRegistryME.BLACK_PINE_TREE_KEY,
                 TreeConfiguredFeatureRegistryME.DRY_PINE_TREE_KEY, TreeConfiguredFeatureRegistryME.WILLOW_TREE_KEY,
                 TreeConfiguredFeatureRegistryME.MALLORN_TREE_KEY, TreeConfiguredFeatureRegistryME.SMALL_MALLORN_TREE_KEY, TreeConfiguredFeatureRegistryME.MEGA_MALLORN_TREE_KEY,
@@ -90,7 +132,9 @@ public class ProceduralTreeTests {
                 TreeConfiguredFeatureRegistryME.MEGA_OAK_TREE_KEY, TreeConfiguredFeatureRegistryME.MEGA_DARK_OAK_TREE_KEY, TreeConfiguredFeatureRegistryME.MEGA_BIRCH_TREE_KEY,
                 TreeConfiguredFeatureRegistryME.ASH_TREE_KEY, TreeConfiguredFeatureRegistryME.LINDEN_TREE_KEY, TreeConfiguredFeatureRegistryME.ROWAN_TREE_KEY,
                 TreeConfiguredFeatureRegistryME.MEGA_BEECH_TREE_KEY, TreeConfiguredFeatureRegistryME.MEGA_CHESTNUT_TREE_KEY, TreeConfiguredFeatureRegistryME.MEGA_FIR_TREE_KEY,
-                TreeConfiguredFeatureRegistryME.DELDUWATH_PINE_TREE_KEY, TreeConfiguredFeatureRegistryME.THON_VELEG_TREE_KEY, TreeConfiguredFeatureRegistryME.MEGA_THON_VELEG_TREE_KEY);
+                TreeConfiguredFeatureRegistryME.DELDUWATH_PINE_TREE_KEY, TreeConfiguredFeatureRegistryME.THON_VELEG_TREE_KEY, TreeConfiguredFeatureRegistryME.MEGA_THON_VELEG_TREE_KEY,
+                RegionalTrees.JUNIPER_SHRUB_KEY, RegionalTrees.JUNIPER_TREE_KEY, RegionalTrees.OLD_JUNIPER_TREE_KEY, RegionalTrees.MYRTLE_BUSH_KEY,
+                RegionalTrees.CYPRESS_TREE_KEY, RegionalTrees.TAMARISK_TREE_KEY);
         for (int i = 0; i < keys.size() * 2; i++) {
             BlockPos origin = new BlockPos(30_000 + i * 64, 100, 30_000);
             Map<BlockPos, BlockState> tree = grow(context, world, keys.get(i % keys.size()), origin, 1234L + i);
@@ -338,6 +382,78 @@ public class ProceduralTreeTests {
         context.complete();
     }
 
+    // A sapling's young tree is planned standing on ground, so a thin bough or branch at its foot reaches down into it
+    @GameTest(maxTicks = 400)
+    public void saplingTreesReachTheGround(TestContext context) {
+        ServerWorld world = context.getWorld();
+        var registry = world.getRegistryManager().getOrThrow(RegistryKeys.CONFIGURED_FEATURE);
+        List<String> problems = new java.util.ArrayList<>();
+        Set<String> thin = new TreeSet<>();
+        int grown = 0, index = 0;
+        for (var entry : registry.getEntrySet()) {
+            ConfiguredFeature<?, ?> feature = entry.getValue();
+            if (!entry.getKey().getValue().getNamespace().equals("middle-earth") || !TreeAgeing.isProcedural(feature)) continue;
+            String name = entry.getKey().getValue().getPath();
+            if (!plannedFeetReachGround(name, (TreeFeatureConfig) feature.config(), problems)) continue;
+            thin.add(name);
+            BlockPos origin = new BlockPos(38_000 + (index++) * 32, 100, 38_000);
+            pad(world, origin);
+            Growth.setGrowingSapling(true);
+            boolean grew;
+            try {
+                grew = TreeAgeing.growSapling(world, feature, Random.create(name.hashCode()), origin);
+            } finally {
+                Growth.setGrowingSapling(false);
+            }
+            if (!grew) continue;
+            grown++;
+            BlockState foot = world.getBlockState(origin);
+            if (!TreeParts.isTreeWood(foot)) problems.add(name + ": grew, but no trunk on the sapling's block (" + foot + ")");
+            else if (foot.getBlock() instanceof BranchBlock && !foot.get(BranchBlock.DOWN)) problems.add(name + ": grown " + foot.getBlock() + " stops short of the ground");
+            if (!world.getBlockState(origin.down()).blocksMovement()) problems.add(name + ": no ground under the grown trunk");
+        }
+        context.assertTrue(!thin.isEmpty(), "some sapling tree has a bough or branch at its foot, so the ground join is tested");
+        // saplings can refuse to grow in gametests (see the parked test above); the planned feet stay the hard gate
+        if (grown == 0) LOG.info("No thin-footed sapling tree grew on its pad, so only the planned feet were checked: {}", thin);
+        context.assertTrue(problems.isEmpty(), "sapling trees whose foot misses the ground: " + problems);
+        context.complete();
+    }
+
+    // Plans a sapling's young tree over a few seeds; true if any has a bough or branch at its foot. Feet that don't reach down go in problems
+    private static boolean plannedFeetReachGround(String name, TreeFeatureConfig config, List<String> problems) {
+        BlockPos base = new BlockPos(0, 100, 0);
+        boolean thin = false;
+        for (long seed = 1; seed <= FOOT_SEEDS; seed++) {
+            TreePlan plan;
+            Growth.setGrowingSapling(true);
+            try {
+                plan = TreePlan.of(config, base, seed, null);
+            } finally {
+                Growth.setGrowingSapling(false);
+            }
+            BlockState foot = plan.wood.get(base);
+            if (foot == null) {
+                if (!plan.wood.isEmpty()) problems.add(name + " seed " + seed + ": no trunk on the sapling's block");
+                continue;
+            }
+            if (!(foot.getBlock() instanceof BranchBlock)) continue;
+            thin = true;
+            if (!foot.get(BranchBlock.DOWN)) problems.add(name + " seed " + seed + ": planned " + foot.getBlock() + " stops short of the ground");
+        }
+        return thin;
+    }
+
+    // Dirt under origin with grass on top, air above: room for a young tree
+    private static void pad(ServerWorld world, BlockPos origin) {
+        for (int cx = -1; cx <= 1; cx++) {
+            for (int cz = -1; cz <= 1; cz++) world.getChunk((origin.getX() >> 4) + cx, (origin.getZ() >> 4) + cz);
+        }
+        for (BlockPos pos : BlockPos.iterate(origin.add(-PAD_REACH, -2, -PAD_REACH), origin.add(PAD_REACH, PAD_HEIGHT, PAD_REACH))) {
+            world.setBlockState(pos, pos.getY() < origin.getY() ? Blocks.DIRT.getDefaultState() : Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
+        }
+        world.setBlockState(origin.down(), Blocks.GRASS_BLOCK.getDefaultState(), Block.NOTIFY_LISTENERS);
+    }
+
     // Why a sapling's own tree would not grow here: its feature, the plan's size, and the first trunk cell in the way
     private static String whyNotGrown(ServerWorld world, String sapling, BlockPos origin) {
         var registry = world.getRegistryManager().getOrThrow(RegistryKeys.CONFIGURED_FEATURE);
@@ -386,6 +502,362 @@ public class ProceduralTreeTests {
             context.assertEquals(7, LeavesBlock.getOptionalDistanceFromLog(fence.getDefaultState()).orElse(7), "placed piece does not");
             context.assertTrue(!fence.getDefaultState().get(TreeParts.TREE_PART), "placed by default without the flag");
         }
+        context.complete();
+    }
+
+    // berried leaves are ordinary leaves: tagged as leaves and dropping their tree's sapling (5% a break, so 400 breaks)
+    @GameTest
+    public void rowanBerryLeavesAreLeavesAndDropTheSapling(TestContext context) {
+        assertBerryLeavesDropSapling(context, NatureBlockRegistryME.ROWAN_BERRY_LEAVES, NatureBlockRegistryME.ROWAN_SAPLING, new BlockPos(32_000, 100, 32_000));
+    }
+
+    @GameTest
+    public void juniperBerryLeavesAreLeavesAndDropTheSapling(TestContext context) {
+        assertBerryLeavesDropSapling(context, NatureBlockRegistryME.JUNIPER_BERRY_LEAVES, NatureBlockRegistryME.JUNIPER_SAPLING, new BlockPos(32_064, 100, 32_000));
+    }
+
+    // picking berried leaves by hand turns them back into the tree's plain leaves, keeping their leaf state
+    @GameTest
+    public void pickingRowanBerriesLeavesPlainLeaves(TestContext context) {
+        assertPickingLeavesPlain(context, NatureBlockRegistryME.ROWAN_BERRY_LEAVES, WoodBlockSetRegistryME.ROWAN_SET.leaves);
+    }
+
+    @GameTest
+    public void myrtleBerryLeavesAreLeavesAndDropTheSapling(TestContext context) {
+        assertBerryLeavesDropSapling(context, NatureBlockRegistryME.MYRTLE_BERRY_LEAVES, NatureBlockRegistryME.MYRTLE_SAPLING, new BlockPos(32_128, 100, 32_000));
+    }
+
+    @GameTest
+    public void pickingJuniperBerriesLeavesPlainLeaves(TestContext context) {
+        assertPickingLeavesPlain(context, NatureBlockRegistryME.JUNIPER_BERRY_LEAVES, WoodBlockSetRegistryME.JUNIPER_SET.leaves);
+    }
+
+    // the berries picked from myrtle are a registered item, so picking never comes up empty
+    @GameTest
+    public void pickingMyrtleBerriesLeavesPlainLeaves(TestContext context) {
+        context.assertTrue(Registries.ITEM.containsId(NatureBlockRegistryME.MYRTLE_BERRIES), NatureBlockRegistryME.MYRTLE_BERRIES + " is a registered item");
+        assertPickingLeavesPlain(context, NatureBlockRegistryME.MYRTLE_BERRY_LEAVES, WoodBlockSetRegistryME.MYRTLE_SET.leaves);
+    }
+
+    // wild myrtle flowers set berries over random ticks; flowering leaves a player placed never do
+    @GameTest
+    public void myrtleFlowersRipenOnlyInTheWild(TestContext context) {
+        BlockState wild = NatureBlockRegistryME.MYRTLE_FLOWERING_LEAVES.getDefaultState().with(LeavesBlock.DISTANCE, 1);
+        context.assertTrue(ticksUntilChange(context, new BlockPos(1, 2, 1), wild) < RIPEN_TICKS, "wild flowering myrtle sets berries within " + RIPEN_TICKS + " random ticks");
+        context.assertTrue(context.getBlockState(new BlockPos(1, 2, 1)).isOf(NatureBlockRegistryME.MYRTLE_BERRY_LEAVES), "wild flowers turn to berried leaves");
+        BlockState placed = wild.with(LeavesBlock.PERSISTENT, true);
+        context.assertEquals(RIPEN_TICKS, ticksUntilChange(context, new BlockPos(3, 2, 1), placed), "placed flowering myrtle never changes");
+        context.complete();
+    }
+
+    // the cypress is a narrow spire: 8-14 blocks tall, never more than one block out from its trunk
+    @GameTest
+    public void cypressIsANarrowSpire(TestContext context) {
+        ServerWorld world = context.getWorld();
+        StringBuilder wrong = new StringBuilder();
+        for (int i = 0; i < CYPRESS_SAMPLES; i++) {
+            BlockPos origin = new BlockPos(35_000 + i * 64, 100, 30_000);
+            int top = 0, spread = 0;
+            for (BlockPos pos : grow(context, world, RegionalTrees.CYPRESS_TREE_KEY, origin, 4321L + i).keySet()) {
+                BlockPos d = pos.subtract(origin);
+                top = Math.max(top, d.getY() + 1);
+                spread = Math.max(spread, Math.max(Math.abs(d.getX()), Math.abs(d.getZ())));
+            }
+            if (top < CYPRESS_TALL_MIN || top > CYPRESS_TALL_MAX || spread > CYPRESS_SPREAD) {
+                wrong.append("tree ").append(i).append(" tall ").append(top).append(" spread ").append(spread).append("; ");
+            }
+        }
+        context.assertTrue(wrong.isEmpty(), "cypress outside " + CYPRESS_TALL_MIN + "-" + CYPRESS_TALL_MAX + " tall or " + CYPRESS_SPREAD + " out: " + wrong);
+        context.complete();
+    }
+
+    @GameTest
+    public void cypressSaplingGrowsACypress(TestContext context) {
+        ServerWorld world = context.getWorld();
+        BlockPos origin = new BlockPos(36_000, 100, 36_000);
+        clear(world, origin);
+        BlockState sapling = NatureBlockRegistryME.CYPRESS_SAPLING.getDefaultState().with(SaplingBlock.STAGE, 1);
+        world.setBlockState(origin, sapling, Block.NOTIFY_LISTENERS);
+        ((SaplingBlock) NatureBlockRegistryME.CYPRESS_SAPLING).generate(world, origin, sapling, Random.create(3L));
+        BlockState foot = world.getBlockState(origin);
+        context.assertTrue(foot.isOf(WoodBlockSetRegistryME.CYPRESS_SET.logBlocks.bough()) && TreeParts.isTreePart(foot),
+                "a grown cypress sapling stands on a generated cypress bough: " + foot);
+        context.complete();
+    }
+
+    // the cypress trunk is rods, not logs: with every leaf's distance wiped and worked out again from the trunk, none decays
+    @GameTest
+    public void cypressLeavesHoldOnARodTrunk(TestContext context) {
+        ServerWorld world = context.getWorld();
+        BlockPos origin = new BlockPos(37_000, 100, 37_000);
+        Map<BlockPos, BlockState> tree = grow(context, world, RegionalTrees.CYPRESS_TREE_KEY, origin, 99L);
+        List<BlockPos> leaves = tree.entrySet().stream().filter(e -> e.getValue().getBlock() instanceof LeavesBlock).map(Map.Entry::getKey).toList();
+        context.assertTrue(tree.values().stream().noneMatch(s -> s.isIn(BlockTags.LOGS)), "the cypress trunk has no logs");
+        for (BlockPos pos : leaves) world.setBlockState(pos, world.getBlockState(pos).with(LeavesBlock.DISTANCE, LeavesBlock.MAX_DISTANCE), Block.FORCE_STATE | Block.NOTIFY_LISTENERS);
+        Random random = Random.create(RIPEN_SEED);
+        for (int pass = 0; pass < LeavesBlock.MAX_DISTANCE; pass++) {
+            for (BlockPos pos : leaves) world.getBlockState(pos).scheduledTick(world, pos, random);
+        }
+        for (BlockPos pos : leaves) {
+            world.getBlockState(pos).randomTick(world, pos, random);
+            context.assertTrue(world.getBlockState(pos).getBlock() instanceof LeavesBlock, "cypress leaf at " + pos.subtract(origin) + " holds on");
+        }
+        context.complete();
+    }
+
+    // a tapper draws from a bough a tree grew as from its log, and never from a placed bough or a thin branch
+    @GameTest
+    public void tapperDrawsResinFromGrownBoughs(TestContext context) {
+        Block bough = WoodBlockSetRegistryME.CYPRESS_SET.logBlocks.bough();
+        BlockState grown = bough.getDefaultState().with(TreeParts.TREE_PART, true);
+        context.assertTrue(TapperBlock.tappedLog(grown) == WoodBlockSetRegistryME.CYPRESS_SET.logBlocks.log(), "a grown bough taps as its log");
+        context.assertTrue(TapperBlock.tappedLog(bough.getDefaultState()) == null, "a placed bough is not tapped");
+        context.assertTrue(TapperBlock.tappedLog(WoodBlockSetRegistryME.CYPRESS_SET.logBlocks.branch().getDefaultState().with(TreeParts.TREE_PART, true)) == null,
+                "a grown branch is too thin to tap");
+
+        BlockPos rel = new BlockPos(1, 2, 1);
+        BlockPos abs = context.getAbsolutePos(rel);
+        BlockState tapper = DecorativeBlockRegistryME.TAPPER.getDefaultState().with(HorizontalFacingBlock.FACING, Direction.NORTH)
+                .with(TapperBlock.TAP_LEVEL, TapperBlock.FULL_TAP_LEVEL);
+        context.setBlockState(rel.south(), grown);
+        context.setBlockState(rel, tapper);
+        context.assertTrue(tapper.canPlaceAt(context.getWorld(), abs), "a tapper stands on a grown bough");
+        PlayerEntity player = context.createMockPlayer(GameMode.SURVIVAL);
+        tapper.onUseWithItem(ItemStack.EMPTY, context.getWorld(), player, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(abs), Direction.UP, abs, false));
+        context.assertTrue(player.getInventory().count(Items.RESIN_CLUMP) == 1, "a full tapper on a grown bough gives a resin clump");
+
+        context.setBlockState(rel.south(), bough.getDefaultState());
+        context.assertTrue(!tapper.canPlaceAt(context.getWorld(), abs), "a tapper can't stand on a placed bough");
+        context.complete();
+    }
+
+    @GameTest
+    public void cypressLeavesDropTheSapling(TestContext context) {
+        assertBerryLeavesDropSapling(context, WoodBlockSetRegistryME.CYPRESS_SET.leaves, NatureBlockRegistryME.CYPRESS_SAPLING, new BlockPos(32_192, 100, 32_000));
+    }
+
+    // cypress is placed across the warm south, Dorwinion's slopes included, and never in the north or in Mordor
+    @GameTest
+    public void cypressGrowsOnlyInTheWarmSouth(TestContext context) {
+        var biomes = context.getWorld().getRegistryManager().getOrThrow(RegistryKeys.BIOME);
+        for (RegistryKey<Biome> biome : List.of(BiomeKeyRegistryME.LEBENNIN, BiomeKeyRegistryME.DORWINION_HILLS)) {
+            context.assertTrue(places(biomes.getOrThrow(biome).value(), CYPRESS_PLACED_SUFFIX), biome.getValue() + " places cypress");
+        }
+        for (RegistryKey<Biome> biome : List.of(BiomeKeyRegistryME.SHIRE, BiomeKeyRegistryME.MORDOR)) {
+            context.assertTrue(!places(biomes.getOrThrow(biome).value(), CYPRESS_PLACED_SUFFIX), biome.getValue() + " places no cypress");
+        }
+        context.complete();
+    }
+
+    // the tamarisk is a small spreading tree: 4-8 blocks to its top leaf, its crown 2-5 blocks out from the foot
+    @GameTest
+    public void tamariskIsASmallSpreadingTree(TestContext context) {
+        ServerWorld world = context.getWorld();
+        StringBuilder wrong = new StringBuilder();
+        for (int i = 0; i < TAMARISK_SAMPLES; i++) {
+            BlockPos origin = new BlockPos(44_000 + i * 64, 100, 44_000);
+            int top = 0, spread = 0;
+            for (BlockPos pos : grow(context, world, RegionalTrees.TAMARISK_TREE_KEY, origin, 2468L + i).keySet()) {
+                BlockPos d = pos.subtract(origin);
+                top = Math.max(top, d.getY() + 1);
+                spread = Math.max(spread, Math.max(Math.abs(d.getX()), Math.abs(d.getZ())));
+            }
+            if (top < TAMARISK_TALL_MIN || top > TAMARISK_TALL_MAX || spread < TAMARISK_SPREAD_MIN || spread > TAMARISK_SPREAD_MAX) {
+                wrong.append("tree ").append(i).append(" tall ").append(top).append(" spread ").append(spread).append("; ");
+            }
+        }
+        context.assertTrue(wrong.isEmpty(), "tamarisk outside " + TAMARISK_TALL_MIN + "-" + TAMARISK_TALL_MAX + " tall or "
+                + TAMARISK_SPREAD_MIN + "-" + TAMARISK_SPREAD_MAX + " out: " + wrong);
+        context.complete();
+    }
+
+    // the tamarisk sapling roots in sand, where an ordinary sapling can't, and grows a tamarisk there
+    @GameTest
+    public void tamariskSaplingGrowsOnSand(TestContext context) {
+        ServerWorld world = context.getWorld();
+        BlockPos origin = new BlockPos(45_000, 100, 45_000);
+        clear(world, origin);
+        world.setBlockState(origin.down(), Blocks.SAND.getDefaultState(), Block.NOTIFY_LISTENERS);
+        BlockState sapling = NatureBlockRegistryME.TAMARISK_SAPLING.getDefaultState().with(SaplingBlock.STAGE, 1);
+        context.assertTrue(sapling.canPlaceAt(world, origin), "a tamarisk sapling roots in sand");
+        context.assertTrue(!NatureBlockRegistryME.CYPRESS_SAPLING.getDefaultState().canPlaceAt(world, origin), "an ordinary sapling doesn't root in sand");
+        world.setBlockState(origin, sapling, Block.NOTIFY_LISTENERS);
+        ((SaplingBlock) NatureBlockRegistryME.TAMARISK_SAPLING).generate(world, origin, sapling, Random.create(5L));
+        Block foot = world.getBlockState(origin).getBlock();
+        Block log = WoodBlockSetRegistryME.TAMARISK_SET.logBlocks.log();
+        context.assertTrue(foot == log || TreeParts.logForPart(foot) == log, "a tamarisk grew from the sapling on sand: " + foot);
+        context.complete();
+    }
+
+    @GameTest
+    public void tamariskLeavesDropTheSapling(TestContext context) {
+        assertBerryLeavesDropSapling(context, WoodBlockSetRegistryME.TAMARISK_SET.leaves, NatureBlockRegistryME.TAMARISK_SAPLING, new BlockPos(32_256, 100, 32_000));
+    }
+
+    // tamarisk is placed at desert water, in the Khand groves and thinly on the salt flats, and never in the north or in Mordor
+    @GameTest
+    public void tamariskGrowsAtDesertWater(TestContext context) {
+        var biomes = context.getWorld().getRegistryManager().getOrThrow(RegistryKeys.BIOME);
+        for (RegistryKey<Biome> biome : List.of(BiomeKeyRegistryME.HARAD_OASIS, BiomeKeyRegistryME.KHAND_GROVES, BiomeKeyRegistryME.KHAND_SALT_FLATS)) {
+            context.assertTrue(places(biomes.getOrThrow(biome).value(), TAMARISK_PLACED_SUFFIX), biome.getValue() + " places tamarisk");
+        }
+        for (RegistryKey<Biome> biome : List.of(BiomeKeyRegistryME.SHIRE, BiomeKeyRegistryME.MORDOR)) {
+            context.assertTrue(!places(biomes.getOrThrow(biome).value(), TAMARISK_PLACED_SUFFIX), biome.getValue() + " places no tamarisk");
+        }
+        context.complete();
+    }
+
+
+    // open-ground spruces stay small; the forest spruce grows on past them
+    @GameTest
+    public void openSprucesStaySmall(TestContext context) {
+        ServerWorld world = context.getWorld();
+        StringBuilder wrong = new StringBuilder();
+        for (int i = 0; i < OPEN_SPRUCE_SAMPLES; i++) {
+            int top = topOf(grow(context, world, OpenSpruces.OPEN_SPRUCE_TREE_KEY, new BlockPos(47_000 + i * 64, 100, 47_000), 1357L + i), 100);
+            if (top < OPEN_SPRUCE_TALL_MIN || top > OPEN_SPRUCE_TALL_MAX) wrong.append("tree ").append(i).append(" tall ").append(top).append("; ");
+        }
+        Growth.forceAge(1f);
+        int forest;
+        try {
+            forest = topOf(grow(context, world, TreeConfiguredFeatureRegistryME.SPRUCE_TREE_KEY, new BlockPos(47_000, 100, 47_640), 1357L), 100);
+        } finally {
+            Growth.forceAge(null);
+        }
+        context.assertTrue(wrong.isEmpty(), "open spruce outside " + OPEN_SPRUCE_TALL_MIN + "-" + OPEN_SPRUCE_TALL_MAX + " tall: " + wrong);
+        context.assertTrue(forest > OPEN_SPRUCE_TALL_MAX, "an old forest spruce outgrows the open spruces, but stands " + forest);
+        context.complete();
+    }
+
+    // a group is a few trees close together, never two trunks side by side. Many groups are a lone tree: a tree's
+    // branches keep the next one from rooting right beside it, and that sparser look is the accepted one, so the
+    // groups only need to average one and a half trees with some of three or more
+    @GameTest
+    public void openSprucesGrowInSmallGroups(TestContext context) {
+        ServerWorld world = context.getWorld();
+        ConfiguredFeature<?, ?> group = world.getRegistryManager().getOrThrow(RegistryKeys.CONFIGURED_FEATURE).getOrThrow(OpenSpruces.OPEN_SPRUCE_GROUP_KEY).value();
+        int trees = 0, largest = 0;
+        StringBuilder wrong = new StringBuilder(), counts = new StringBuilder();
+        for (int i = 0; i < OPEN_SPRUCE_SAMPLES; i++) {
+            BlockPos origin = new BlockPos(48_000 + i * 64, 100, 48_000);
+            clear(world, origin);
+            for (BlockPos pos : BlockPos.iterate(origin.add(-OPEN_SPRUCE_GROUP_HALF, -1, -OPEN_SPRUCE_GROUP_HALF), origin.add(OPEN_SPRUCE_GROUP_HALF, -1, OPEN_SPRUCE_GROUP_HALF))) {
+                world.setBlockState(pos, Blocks.GRASS_BLOCK.getDefaultState(), Block.NOTIFY_LISTENERS);
+            }
+            group.generate(world, world.getChunkManager().getChunkGenerator(), Random.create(2468L + i), origin);
+            int count = trunkClumps(world, origin);
+            trees += count;
+            largest = Math.max(largest, count);
+            counts.append(count).append(' ');
+            if (count > OPEN_SPRUCE_GROUP_MAX) wrong.append("group ").append(i).append(" has ").append(count).append("; ");
+        }
+        context.assertTrue(wrong.isEmpty(), "open spruce groups over " + OPEN_SPRUCE_GROUP_MAX + " trees: " + wrong);
+        context.assertTrue(trees * 2 >= OPEN_SPRUCE_SAMPLES * 3 && largest >= OPEN_SPRUCE_GROUP_FULL, "open spruce groups average one and a half or more trees with one of "
+                + OPEN_SPRUCE_GROUP_FULL + " or more, got " + trees + " in " + OPEN_SPRUCE_SAMPLES + " (per group: " + counts.toString().trim() + ")");
+        // worldgen keeps procedural trees off above-ground structure pieces (ForestAge.insideStructure), so Dale city's spruces stay off its buildings
+        TreeFeatureConfig tree = (TreeFeatureConfig) world.getRegistryManager().getOrThrow(RegistryKeys.CONFIGURED_FEATURE).getOrThrow(OpenSpruces.OPEN_SPRUCE_TREE_KEY).value().config();
+        context.assertTrue(tree.trunkPlacer instanceof ProceduralTreePlacer placer && !placer.placedByStructure(), "open spruces are kept off structure pieces like every worldgen procedural tree");
+        context.complete();
+    }
+
+    @GameTest
+    public void openSprucesReplaceLoneSprucesAboutErebor(TestContext context) {
+        var biomes = context.getWorld().getRegistryManager().getOrThrow(RegistryKeys.BIOME);
+        for (RegistryKey<Biome> biome : List.of(BiomeKeyRegistryME.LONELY_MOUNTAIN_FOOTHILLS, BiomeKeyRegistryME.LONELY_MOUNTAIN_BASE,
+                BiomeKeyRegistryME.LONELY_MOUNTAIN_TAIGA, BiomeKeyRegistryME.DALE, BiomeKeyRegistryME.DALE_CITY, BiomeKeyRegistryME.DALE_RIVERSIDE)) {
+            Biome value = biomes.getOrThrow(biome).value();
+            context.assertTrue(places(value, "_open_spruce_group"), biome.getValue() + " places open spruce groups");
+            for (String lone : List.of("scarce_spruce_tree", "very_rare_spruce_tree", "extremely_rare_spruce_tree")) {
+                context.assertTrue(!placesExactly(value, lone), biome.getValue() + " no longer places " + lone);
+            }
+        }
+        context.assertTrue(placesExactly(biomes.getOrThrow(BiomeKeyRegistryME.DALE_FOREST).value(), "common_spruce_tree"), "Dale forest keeps its forest spruces");
+        context.complete();
+    }
+
+    private static int topOf(Map<BlockPos, BlockState> tree, int groundY) {
+        int top = 0;
+        for (BlockPos pos : tree.keySet()) top = Math.max(top, pos.getY() - groundY + 1);
+        return top;
+    }
+
+    // separate clumps of logs standing on the ground inside the group's square: one per tree or bush
+    private static int trunkClumps(ServerWorld world, BlockPos origin) {
+        Set<BlockPos> logs = new HashSet<>();
+        for (BlockPos pos : BlockPos.iterate(origin.add(-OPEN_SPRUCE_GROUP_HALF, 0, -OPEN_SPRUCE_GROUP_HALF), origin.add(OPEN_SPRUCE_GROUP_HALF, 0, OPEN_SPRUCE_GROUP_HALF))) {
+            if (world.getBlockState(pos).isIn(BlockTags.LOGS)) logs.add(pos.toImmutable());
+        }
+        int clumps = 0;
+        Set<BlockPos> seen = new HashSet<>();
+        for (BlockPos start : logs) {
+            if (!seen.add(start)) continue;
+            clumps++;
+            ArrayDeque<BlockPos> queue = new ArrayDeque<>(List.of(start));
+            while (!queue.isEmpty()) {
+                BlockPos pos = queue.poll();
+                for (Direction side : Direction.Type.HORIZONTAL) {
+                    BlockPos next = pos.offset(side);
+                    if (logs.contains(next) && seen.add(next)) queue.add(next);
+                }
+            }
+        }
+        return clumps;
+    }
+
+    private static boolean placesExactly(Biome biome, String placedPath) {
+        for (RegistryEntryList<PlacedFeature> step : biome.getGenerationSettings().getFeatures()) {
+            for (RegistryEntry<PlacedFeature> feature : step) {
+                if (feature.getKey().map(key -> key.getValue().getPath().equals(placedPath)).orElse(false)) return true;
+            }
+        }
+        return false;
+    }
+
+
+    private static boolean places(Biome biome, String placedSuffix) {
+        for (RegistryEntryList<PlacedFeature> step : biome.getGenerationSettings().getFeatures()) {
+            for (RegistryEntry<PlacedFeature> feature : step) {
+                if (feature.getKey().map(key -> key.getValue().getPath().endsWith(placedSuffix)).orElse(false)) return true;
+            }
+        }
+        return false;
+    }
+
+    // random-ticks the leaves at rel until their block changes; returns the ticks taken, or RIPEN_TICKS if it never does
+    private static int ticksUntilChange(TestContext context, BlockPos rel, BlockState state) {
+        context.setBlockState(rel, state);
+        BlockPos abs = context.getAbsolutePos(rel);
+        ServerWorld world = context.getWorld();
+        Random random = Random.create(RIPEN_SEED);
+        for (int i = 0; i < RIPEN_TICKS; i++) {
+            world.getBlockState(abs).randomTick(world, abs, random);
+            if (!world.getBlockState(abs).isOf(state.getBlock())) return i;
+        }
+        return RIPEN_TICKS;
+    }
+
+    private static void assertBerryLeavesDropSapling(TestContext context, Block berryLeaves, Block sapling, BlockPos pos) {
+        ServerWorld world = context.getWorld();
+        world.getChunk(pos);
+        BlockState berries = berryLeaves.getDefaultState();
+        context.assertTrue(berries.isIn(BlockTags.LEAVES), berryLeaves + " is in #minecraft:leaves");
+        boolean dropped = false;
+        for (int i = 0; i < SAPLING_TRIES && !dropped; i++) {
+            for (ItemStack drop : Block.getDroppedStacks(berries, world, pos, null)) dropped |= drop.isOf(sapling.asItem());
+        }
+        context.assertTrue(dropped, berryLeaves + " drops " + sapling);
+        context.complete();
+    }
+
+    private static void assertPickingLeavesPlain(TestContext context, Block berryLeaves, Block plainLeaves) {
+        BlockPos rel = new BlockPos(1, 2, 1);
+        context.setBlockState(rel, berryLeaves.getDefaultState().with(LeavesBlock.PERSISTENT, true));
+        BlockPos abs = context.getAbsolutePos(rel);
+        PlayerEntity player = context.createMockPlayer(GameMode.SURVIVAL);
+        context.getBlockState(rel).onUse(context.getWorld(), player, new BlockHitResult(Vec3d.ofCenter(abs), Direction.UP, abs, false));
+        BlockState after = context.getBlockState(rel);
+        context.assertTrue(after.isOf(plainLeaves), "picked " + berryLeaves + " go back to " + plainLeaves + ": " + after);
+        context.assertTrue(after.get(LeavesBlock.PERSISTENT), "picking keeps the leaf state");
         context.complete();
     }
 
@@ -499,6 +971,54 @@ public class ProceduralTreeTests {
             if (!state.isAir()) tree.put(pos.toImmutable(), state);
         }
         return tree;
+    }
+
+    // gated: wood blocks per tree for each log, at full age and at wild ages, for the woodcutters' per-species fell caps
+    @GameTest(maxTicks = 20)
+    public void fellCounts(TestContext context) throws java.io.IOException {
+        if (!Boolean.getBoolean("middleearth.fellCounts")) {
+            context.complete();
+            return;
+        }
+        ServerWorld world = context.getWorld();
+        var registry = world.getRegistryManager().getOrThrow(RegistryKeys.CONFIGURED_FEATURE);
+        Map<String, List<Integer>> full = new java.util.TreeMap<>(), wild = new java.util.TreeMap<>();
+        Map<String, Set<String>> features = new HashMap<>();
+        BlockPos base = new BlockPos(0, 100, 0);
+        for (var entry : registry.getEntrySet()) {
+            if (!entry.getKey().getValue().getNamespace().equals("middle-earth") || !(entry.getValue().config() instanceof TreeFeatureConfig config)) continue;
+            String name = entry.getKey().getValue().getPath();
+            for (long seed = 1; seed <= FELL_SEEDS; seed++) {
+                count(TreePlan.of(config, base, seed, FULL_AGE), full, features, name);
+                count(TreePlan.of(config, base, seed, null), wild, features, name);
+            }
+        }
+        List<String> out = new java.util.ArrayList<>();
+        out.add("log,features,trees,full_max,full_p95,full_mean,wild_max,wild_p95");
+        for (String log : full.keySet()) {
+            List<Integer> f = full.get(log), w = new java.util.ArrayList<>(wild.getOrDefault(log, List.of(0)));
+            f.sort(null);
+            w.sort(null);
+            out.add(String.format(java.util.Locale.ROOT, "%s,%s,%d,%d,%d,%.0f,%d,%d", log, String.join(" ", new java.util.TreeSet<>(features.get(log))), f.size(),
+                    f.get(f.size() - 1), f.get((int) (f.size() * 0.95)), f.stream().mapToInt(Integer::intValue).average().orElse(0), w.get(w.size() - 1), w.get((int) (w.size() * 0.95))));
+        }
+        java.nio.file.Files.write(java.nio.file.Path.of("fell_counts.csv"), out);
+        LOG.info("Fell counts (measured): {} logs to fell_counts.csv", out.size() - 1);
+        context.complete();
+    }
+
+    // one planned tree's wood above its base, filed under its commonest log
+    private static void count(TreePlan plan, Map<String, List<Integer>> into, Map<String, Set<String>> features, String feature) {
+        if (plan.wood.isEmpty()) return;
+        Map<Block, Integer> logs = new HashMap<>();
+        for (BlockState state : plan.wood.values()) {
+            Block log = state.isIn(BlockTags.LOGS) ? state.getBlock() : TreeParts.logForPart(state.getBlock());
+            if (log != null) logs.merge(log, 1, Integer::sum);
+        }
+        if (logs.isEmpty()) return;
+        String log = Registries.BLOCK.getId(java.util.Collections.max(logs.entrySet(), Map.Entry.comparingByValue()).getKey()).toString();
+        into.computeIfAbsent(log, k -> new java.util.ArrayList<>()).add(plan.wood.size());
+        features.computeIfAbsent(log, k -> new HashSet<>()).add(feature);
     }
 
     private static Map<BlockPos, BlockState> relative(Map<BlockPos, BlockState> tree, BlockPos origin) {

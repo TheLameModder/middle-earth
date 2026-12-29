@@ -1,8 +1,0 @@
-{
-  "type": "minecraft:stonecutting",
-  "ingredient": "middle-earth:basalt_statue",
-  "result": {
-    "count": 1,
-    "id": "middle-earth:broken_basalt_statue"
-  }
-}

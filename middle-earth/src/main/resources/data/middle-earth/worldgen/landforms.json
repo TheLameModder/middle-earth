@@ -257,7 +257,7 @@
             ]
         },
         {
-            "name": "himling_flanks",
+            "name": "himring_flanks",
             "shape": "slopes",
             "salt": 22,
             "scale": 220,
@@ -267,7 +267,7 @@
             "warp": 0.35,
             "top": 20,
             "biomes": [
-                "himling_slopes"
+                "himring_slopes"
             ]
         },
         {
@@ -280,7 +280,7 @@
             "warp": 0.3,
             "top": 8,
             "biomes": [
-                "himling_crown"
+                "himring_crown"
             ]
         }
     ]

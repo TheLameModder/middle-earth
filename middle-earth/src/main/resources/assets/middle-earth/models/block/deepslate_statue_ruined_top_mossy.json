@@ -1,0 +1,7 @@
+{
+  "parent": "middle-earth:block/deepslate_statue_ruined_top",
+  "textures": {
+    "0": "middle-earth:block/deepslate_statue_ruined_mossy",
+    "particle": "middle-earth:block/deepslate_statue_ruined_mossy"
+  }
+}

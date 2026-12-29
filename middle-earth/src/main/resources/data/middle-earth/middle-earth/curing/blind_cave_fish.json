@@ -1,0 +1,10 @@
+{
+  "input": "middle-earth:blind_cave_fish",
+  "look": "cave_fish",
+  "air": {
+    "id": "middle-earth:dried_blind_cave_fish"
+  },
+  "smoke": {
+    "id": "middle-earth:smoked_blind_cave_fish"
+  }
+}

@@ -27,6 +27,7 @@ public class ClientFeatures {
             new net.sevenstars.middleearth.features.entjars.EntJarsClient(),
             new net.sevenstars.middleearth.features.drinks.DrinksClient(),
             new net.sevenstars.middleearth.features.instruments.client.InstrumentsClient(),
-            new net.sevenstars.middleearth.features.boardgames.client.BoardGamesClient()
+            new net.sevenstars.middleearth.features.boardgames.client.BoardGamesClient(),
+            new net.sevenstars.middleearth.features.ruinworks.client.RuinWorksClient()
     );
 }

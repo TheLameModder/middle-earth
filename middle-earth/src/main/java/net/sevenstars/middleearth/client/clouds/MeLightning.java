@@ -45,6 +45,9 @@ public final class MeLightning {
     private static boolean soft;
     private static float doomX = Float.NaN, doomZ;
     private static int skyVersion = -1;
+    // the sky flash this last set and when, so a short one never cuts a longer one short (vanilla keeps its count private)
+    private static int skyFlashTicks;
+    private static long skyFlashAt;
 
     private MeLightning() {
     }
@@ -205,9 +208,18 @@ public final class MeLightning {
         if (FLASHES.size() >= 12) return;
         int pulses = 1 + RNG.nextInt(kind == 1 ? 4 : 3);
         FLASHES.add(new Flash(x, y, z, ground, kind, RNG.nextFloat(), reach, seconds, 0.12 + 0.1 * pulses + RNG.nextDouble() * 0.15, pulses));
-        // a strike to the ground near by lights the whole sky for a moment
+        // a strike to the ground near by lights the whole sky for a moment; under a shader pack, a near flash in the cloud too
         double dx = x - camera.x, dz = z - camera.z;
-        if (kind == 1 && !soft && dx * dx + dz * dz < 1500.0 * 1500.0) world.setLightningTicksLeft(2);
+        boolean hidden = MinecraftClient.getInstance().options.getHideLightningFlashes().getValue();
+        int sky = IrisWeather.skyFlash(kind, dx, dz, hidden, soft, seconds);
+        long now = world.getTime();
+        // a clock that stepped back (another world, a restart) leaves nothing of ours to keep
+        long left = now >= skyFlashAt ? skyFlashTicks - (now - skyFlashAt) : 0;
+        if (sky > 0 && sky > left) {
+            world.setLightningTicksLeft(sky);
+            skyFlashTicks = sky;
+            skyFlashAt = now;
+        }
         double hy = (kind == 1 ? (y + ground) * 0.5 : y) - camera.y;
         thunder(seconds, dx, hy, dz, kind == 0 ? 0.6f : kind == 3 ? 0.5f : 1f);
     }
@@ -261,6 +273,9 @@ public final class MeLightning {
         FLASHES.clear();
         THUNDER.clear();
         lastSeconds = -1;
+        IrisWeather.clear();
+        skyFlashTicks = 0;
+        skyFlashAt = 0;
     }
 
     private static float smooth(float e0, float e1, float x) {

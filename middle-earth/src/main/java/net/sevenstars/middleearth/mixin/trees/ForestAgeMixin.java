@@ -17,9 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class ForestAgeMixin {
     @Inject(method = "generate(Lnet/minecraft/world/gen/feature/util/FeatureContext;)Z", at = @At("HEAD"), cancellable = true)
     private void middleearth$readForest(FeatureContext<TreeFeatureConfig> context, CallbackInfoReturnable<Boolean> cir) {
-        // structures built after trees would otherwise leave trunks and crowns poking through their walls
-        if (context.getWorld() instanceof ChunkRegion && context.getConfig().trunkPlacer instanceof ProceduralTreePlacer placer && !placer.placedByStructure()
-                && ForestAge.insideStructure(context.getWorld(), context.getOrigin())) {
+        // structures built after trees would otherwise leave trunks and crowns poking through their walls; that goes for
+        // every worldgen tree and bush, not only the procedural ones, except a tree the structure plants itself
+        boolean structureTree = context.getConfig().trunkPlacer instanceof ProceduralTreePlacer placer && placer.placedByStructure();
+        boolean blocked = context.getWorld() instanceof ChunkRegion && !structureTree && ForestAge.insideStructure(context.getWorld(), context.getOrigin());
+        if (blocked) {
             cir.setReturnValue(false);
             return;
         }

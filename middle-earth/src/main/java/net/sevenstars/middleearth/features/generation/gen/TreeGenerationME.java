@@ -3,6 +3,7 @@ package net.sevenstars.middleearth.features.generation.gen;
 import net.sevenstars.middleearth.utils.RegistryUtils;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.foliages.OvalFoliagePlacer;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.foliages.PalmFoliagePlacer;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.foliages.SpireFoliagePlacer;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.foliages.ClusterFoliagePlacer;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.trunks.*;
 import net.minecraft.registry.Registries;
@@ -14,7 +15,10 @@ import net.sevenstars.middleearth.features.generation.worldfeatures.tree.ForestF
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.ForestFloors;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.CinnamonBark;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.UnderstoryFeature;
+import net.minecraft.world.gen.placementmodifier.PlacementModifierType;
 import net.minecraft.world.gen.trunk.TrunkPlacerType;
+import net.sevenstars.middleearth.MiddleEarth;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.GroundUnderCrownPlacementModifier;
 import net.minecraft.world.gen.treedecorator.TreeDecoratorType;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.decorators.BlossomAccentsTreeDecorator;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.decorators.HangingLanternsTreeDecorator;
@@ -31,6 +35,9 @@ public class TreeGenerationME {
     public static final TrunkPlacerType<LargeTrunkPlacer> LARGE_TRUNK_PLACER = RegistryUtils.register(
             trunkRegistry, "large_trunk", new TrunkPlacerType<>(LargeTrunkPlacer.CODEC)
     );
+    public static final TrunkPlacerType<RodTrunkPlacer> ROD_TRUNK_PLACER = RegistryUtils.register(
+            trunkRegistry, "rod_trunk", new TrunkPlacerType<>(RodTrunkPlacer.CODEC)
+    );
     public static final TrunkPlacerType<CanopyTrunkPlacer> CANOPY_TRUNK_PLACER = RegistryUtils.register(
             trunkRegistry, "canopy_trunk", new TrunkPlacerType<>(CanopyTrunkPlacer.CODEC)
     );
@@ -44,6 +51,9 @@ public class TreeGenerationME {
     public static final net.minecraft.world.gen.placementmodifier.PlacementModifierType<net.sevenstars.middleearth.features.generation.worldfeatures.tree.HardinessPlacementModifier> HARDINESS =
         net.minecraft.registry.Registry.register(net.minecraft.registry.Registries.PLACEMENT_MODIFIER_TYPE, net.sevenstars.middleearth.MiddleEarth.id("hardiness"),
             net.sevenstars.middleearth.features.generation.worldfeatures.tree.HardinessPlacementModifier.TYPE);
+
+    public static final PlacementModifierType<GroundUnderCrownPlacementModifier> GROUND_UNDER_CROWN = Registry.register(
+            Registries.PLACEMENT_MODIFIER_TYPE, MiddleEarth.id("ground_under_crown"), GroundUnderCrownPlacementModifier.TYPE);
 
     public static final TrunkPlacerType<BroadleafTrunkPlacer> BROADLEAF_TRUNK_PLACER = RegistryUtils.register(
             trunkRegistry, "broadleaf_trunk", new TrunkPlacerType<>(BroadleafTrunkPlacer.CODEC)
@@ -92,6 +102,9 @@ public class TreeGenerationME {
     );
     public static final FoliagePlacerType<PalmFoliagePlacer> PALM_FOLIAGE = RegistryUtils.register(
             foliageRegistry, "palm_foliage", new FoliagePlacerType<>(PalmFoliagePlacer.CODEC)
+    );
+    public static final FoliagePlacerType<SpireFoliagePlacer> SPIRE_FOLIAGE = RegistryUtils.register(
+            foliageRegistry, "spire_foliage", new FoliagePlacerType<>(SpireFoliagePlacer.CODEC)
     );
 
     // forest understory (young growth) and forest floor, both run after a forest's big trees

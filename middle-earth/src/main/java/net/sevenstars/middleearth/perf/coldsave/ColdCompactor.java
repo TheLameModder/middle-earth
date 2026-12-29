@@ -9,7 +9,6 @@ import net.minecraft.nbt.NbtList;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.util.math.ChunkPos;
@@ -22,6 +21,7 @@ import net.minecraft.world.storage.StorageIoWorker;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.features.generation.dimension.DimensionRegistryME;
 import net.sevenstars.middleearth.mixin.coldsave.RegionBasedStorageAccessor;
+import net.sevenstars.middleearth.perf.DirectZlib;
 import net.sevenstars.middleearth.mixin.coldsave.StorageIoWorkerAccessor;
 import net.sevenstars.middleearth.perf.PerfSettings;
 
@@ -48,11 +48,9 @@ import java.util.stream.Stream;
  * Packs the Middle-earth dimension's cold regions while the server is idle, with no change to any block:
  *  - a region nobody has saved into for a while (coldAfterHours) and that no player is near (coldKeepRegions) is a
  *    candidate;
- *  - its chunks lose their light (the game relights a chunk saved without it as it loads) and their heightmaps (rebuilt
- *    from the blocks on load), and are compressed with LZMA2 into one pack with no sector padding (see ColdPack);
- *  - an unfinished chunk is dropped only if it holds nothing a later generator couldn't stand in for: no blocks yet and
- *    no structure start, with no chunk that has blocks within the widest write reach of any generation step (see
- *    droppable). Regenerated, it comes out as any never-saved chunk would, even after an update changes the terrain;
+ *  - its chunks lose only their light (the game relights a chunk saved without it as it loads) and are compressed with
+ *    LZMA2 into one pack with no sector padding (see ColdPack). Everything else, unfinished chunks included, is kept as
+ *    saved, so a packed chunk reloads exactly as it was;
  *  - the .mca is deleted only once its pack is safely on disk, and only if nothing touched the region meanwhile.
  *
  * Opt-in through config/middle-earth/performance.properties (coldSaves=true). The overworld is never packed, and
@@ -72,19 +70,11 @@ public final class ColdCompactor {
     // read once from the generation steps, which mods may widen: the first status whose step writes blocks, and the
     // widest reach of any step's writes into neighbouring chunks
     private static final class Steps {
-        static final ChunkStatus FIRST_WRITING;
         static final int REACH;
 
         static {
-            ChunkStatus first = null;
             int reach = 1;
-            for (ChunkStatus s : ChunkStatus.createOrderedList()) {
-                int r = ChunkGenerationSteps.GENERATION.get(s).blockStateWriteRadius();
-                if (r >= 0 && first == null) first = s;
-                reach = Math.max(reach, r);
-            }
-            // no writing step found: treat every chunk as written, so nothing is dropped
-            FIRST_WRITING = first != null ? first : ChunkStatus.EMPTY;
+            for (ChunkStatus s : ChunkStatus.createOrderedList()) reach = Math.max(reach, ChunkGenerationSteps.GENERATION.get(s).blockStateWriteRadius());
             REACH = reach;
         }
     }
@@ -106,7 +96,7 @@ public final class ColdCompactor {
     private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet skipped = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 
     // what this server run has done, for /middle_earth coldsaves status
-    static volatile int regionsPacked, chunksPacked, chunksDropped, aborts;
+    static volatile int regionsPacked, chunksPacked, aborts;
     static volatile long bytesBefore, bytesAfter;
     static volatile String last = "nothing yet";
 
@@ -118,6 +108,7 @@ public final class ColdCompactor {
             ServerLifecycleEvents.SERVER_STARTED.register(ColdCompactor::warnUnreadable);
             return;
         }
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> ColdSaves.clearWarnings());
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             ServerWorld world = world(server);
             if (world != null) cleanLeftovers(regionDir(world));
@@ -289,7 +280,7 @@ public final class ColdCompactor {
         return done;
     }
 
-    private record Built(Path temp, int packed, int dropped, long before, long after) {
+    private record Built(Path temp, int packed, long before, long after) {
     }
 
     private static Built build(ColdSaves.Job job) throws IOException {
@@ -304,28 +295,12 @@ public final class ColdCompactor {
             return null;
         }
         ColdPack old = ColdSaves.packFor(dir, rx, rz);
-        // how far each chunk got, and whether it holds a structure start: needed before any unfinished chunk can be dropped
-        ChunkStatus[] stage = new ChunkStatus[ColdPack.SLOTS];
-        boolean[] starts = new boolean[ColdPack.SLOTS];
-        NbtCompound[] chunks = new NbtCompound[ColdPack.SLOTS];
-        for (int s = 0; s < ColdPack.SLOTS; s++) {
-            if (job.aborted) return null;
-            if (raw[s] != null) {
-                chunks[s] = NbtIo.readCompound(new DataInputStream(new ByteArrayInputStream(raw[s])));
-                raw[s] = null;
-                stage[s] = status(chunks[s]);
-                starts[s] = hasStructureStart(chunks[s]);
-            } else if (old != null && old.has(s)) {
-                // packed earlier: counted as finished, so its neighbours are never dropped on its account
-                stage[s] = ChunkStatus.FULL;
-            }
-        }
         byte[][] entries = new byte[ColdPack.SLOTS][];
-        int packed = 0, dropped = 0;
+        int packed = 0;
         long after = 0;
         for (int s = 0; s < ColdPack.SLOTS; s++) {
             if (job.aborted) return null;
-            if (chunks[s] == null) {
+            if (raw[s] == null) {
                 if (old != null && old.has(s)) {
                     entries[s] = old.readEntry(s);
                     if (entries[s] != null) {
@@ -335,12 +310,8 @@ public final class ColdCompactor {
                 }
                 continue;
             }
-            NbtCompound nbt = chunks[s];
-            chunks[s] = null;
-            if (droppable(s, stage, starts)) {
-                dropped++;
-                continue;
-            }
+            NbtCompound nbt = NbtIo.readCompound(new DataInputStream(new ByteArrayInputStream(raw[s])));
+            raw[s] = null;
             strip(nbt);
             ByteArrayOutputStream bytes = new ByteArrayOutputStream(32768);
             try (DataOutputStream out = new DataOutputStream(bytes)) {
@@ -359,21 +330,7 @@ public final class ColdCompactor {
             after = 0;
             temp = null;
         }
-        return new Built(temp, packed, dropped, before, after);
-    }
-
-    // a status this game doesn't know counts as finished, so nothing near it is dropped
-    private static ChunkStatus status(NbtCompound nbt) {
-        Identifier id = Identifier.tryParse(nbt.getString("Status", ""));
-        return id != null && Registries.CHUNK_STATUS.containsId(id) ? Registries.CHUNK_STATUS.get(id) : ChunkStatus.FULL;
-    }
-
-    private static boolean hasStructureStart(NbtCompound nbt) {
-        NbtCompound starts = nbt.getCompoundOrEmpty("structures").getCompoundOrEmpty("starts");
-        for (String key : starts.getKeys()) {
-            if (!"INVALID".equals(starts.getCompoundOrEmpty(key).getString("id", ""))) return true;
-        }
-        return false;
+        return new Built(temp, packed, before, after);
     }
 
     /** The widest reach of any generation step's writes into neighbouring chunks (at least 1). */
@@ -381,34 +338,8 @@ public final class ColdCompactor {
         return Steps.REACH;
     }
 
-    /** The first generation status whose step writes blocks. */
-    public static ChunkStatus firstWritingStatus() {
-        return Steps.FIRST_WRITING;
-    }
-
-    /**
-     * Whether a region's chunk can be left out of its pack: it holds no blocks yet and no structure start, and no chunk
-     * within the widest write reach holds blocks, so nothing anywhere depends on what it holds and regenerating it is
-     * the same as generating it for the first time. Chunks in another region can't be seen from here, so a chunk
-     * within that reach of the region's edge always stays. stage[s] is how far slot s got (null for no chunk);
-     * starts[s] whether it holds a structure start.
-     */
-    public static boolean droppable(int slot, ChunkStatus[] stage, boolean[] starts) {
-        ChunkStatus first = Steps.FIRST_WRITING;
-        int r = Steps.REACH;
-        if (stage[slot] == null || starts[slot] || !stage[slot].isEarlierThan(first)) return false;
-        int x = slot & 31, z = slot >> 5;
-        if (x < r || z < r || x > 31 - r || z > 31 - r) return false;
-        for (int dz = -r; dz <= r; dz++) {
-            for (int dx = -r; dx <= r; dx++) {
-                ChunkStatus near = stage[(x + dx) + (z + dz) * 32];
-                if (near != null && !near.isEarlierThan(first)) return false;
-            }
-        }
-        return true;
-    }
-
-    // light is rebuilt as the chunk loads (it is saved as not lit) and heightmaps are rebuilt from the blocks
+    // light is rebuilt as the chunk loads (it is saved as not lit); heightmaps stay, since a part-generated chunk's
+    // world-generation heightmaps feed its neighbours' later steps
     private static void strip(NbtCompound nbt) {
         NbtList sections = nbt.getListOrEmpty("sections");
         for (int i = 0; i < sections.size(); i++) {
@@ -419,7 +350,6 @@ public final class ColdCompactor {
             }
         }
         nbt.putBoolean("isLightOn", false);
-        nbt.remove("Heightmaps");
     }
 
     /** Each chunk's uncompressed NBT bytes from a region file, or null if the region can't be packed. */
@@ -450,6 +380,11 @@ public final class ColdCompactor {
                 if ((flags & 0x80) != 0) return null;
                 ChunkCompressionFormat format = ChunkCompressionFormat.get(flags);
                 if (format == null || length - 1 > data.remaining() || length <= 1) return null;
+                if (format == ChunkCompressionFormat.DEFLATE) {
+                    // inflated outside the collector's JNI lock (see DirectZlib)
+                    out[s] = DirectZlib.inflate(data.array(), data.arrayOffset() + data.position(), length - 1);
+                    continue;
+                }
                 try (InputStream in = format.wrap(new ByteArrayInputStream(data.array(), data.position(), length - 1))) {
                     out[s] = in.readAllBytes();
                 }
@@ -480,11 +415,9 @@ public final class ColdCompactor {
             syncDir(job.dir);
             regionsPacked++;
             chunksPacked += built.packed;
-            chunksDropped += built.dropped;
             bytesBefore += built.before;
             bytesAfter += built.after;
-            String message = "region " + rx + ", " + rz + ": " + built.packed + " chunks packed, " + built.dropped + " unfinished dropped, "
-                    + kb(built.before) + " -> " + kb(built.after);
+            String message = "region " + rx + ", " + rz + ": " + built.packed + " chunks packed, " + kb(built.before) + " -> " + kb(built.after);
             MiddleEarth.LOGGER.logInfoMsg("Cold chunks: " + message);
             return message;
         } catch (Exception e) {
@@ -521,8 +454,8 @@ public final class ColdCompactor {
         return java.util.List.of(
                 "Cold saves: " + (ENABLED ? "packing on (cold after " + COLD_AFTER_MS / 3_600_000L + " h, kept within " + KEEP_REGIONS + " regions of players)" : "packing off; packed regions still read"),
                 "Packs: " + packs.length + " regions, " + kb(onDisk) + " on disk",
-                "This run: " + regionsPacked + " regions, " + chunksPacked + " chunks packed, " + chunksDropped + " unfinished dropped, "
-                        + kb(bytesBefore) + " -> " + kb(bytesAfter) + ", " + aborts + " called off",
+                "This run: " + regionsPacked + " regions, " + chunksPacked + " chunks packed, " + kb(bytesBefore) + " -> " + kb(bytesAfter) + ", " + aborts + " called off",
+                "Damaged region-file chunks loaded from an older packed copy: " + ColdSaves.olderCopiesServed(),
                 "Last: " + last,
                 TOOLS_WARNING);
     }
@@ -543,6 +476,15 @@ public final class ColdCompactor {
             chain = chain.thenCompose(sum -> io.<Integer>middleearth$coldRun(() -> sum + expand(io, storage, dir, rx, rz)));
         }
         return chain.thenApply(n -> n + " cold chunks written back to region files");
+    }
+
+    /** Writes one region's packed chunks back into its region file. */
+    public static CompletableFuture<Integer> expandRegion(ServerWorld world, int rx, int rz) {
+        if (!ColdSaveCompat.active()) return CompletableFuture.completedFuture(0);
+        StorageIoWorkerAccessor io = (StorageIoWorkerAccessor) worker(world);
+        RegionBasedStorageAccessor storage = (RegionBasedStorageAccessor) (Object) io.middleearth$coldStorage();
+        Path dir = storage.middleearth$coldDirectory();
+        return io.middleearth$coldRun(() -> expand(io, storage, dir, rx, rz));
     }
 
     private static int expand(StorageIoWorkerAccessor io, RegionBasedStorageAccessor storage, Path dir, int rx, int rz) {

@@ -56,12 +56,14 @@ public class DataGeneration implements DataGeneratorEntrypoint {
         HelpingGenerator.generateFiles();
 
         var pack = fabricDataGenerator.createPack();
+        // the recipe providers record their unlocks; the index is written after them
+        RecipeUnlockIndex unlocks = new RecipeUnlockIndex();
         // Atlases
         AtlasesME.addProviders(pack);
         // Custom Dynamic Registries
         DynamicRegistriesME.addProviders(pack);
         // Others
-        pack.addProvider(InscriptionRecipeProvider::new);
+        pack.addProvider((output, registries) -> new InscriptionRecipeProvider(output, registries, unlocks));
         pack.addProvider(BlockTagProvider::new);
         pack.addProvider(BlockLootTableProvider::new);
         pack.addProvider(ItemTagProvider::new);
@@ -69,11 +71,12 @@ public class DataGeneration implements DataGeneratorEntrypoint {
         pack.addProvider(RingWordTagProvider::new);
         pack.addProvider(BlockModelProvider::new);
         pack.addProvider(ItemModelProvider::new);
-        pack.addProvider(RecipeProvider::new);
-        pack.addProvider(LapidaryRecipeProvider::new);
-        pack.addProvider(ArtisanTableHandheldRecipeProvider::new);
-        pack.addProvider(ArtisanTableArmorRecipeProvider::new);
-        pack.addProvider(ArtisanTableGenericArmorRecipeProvider::new);
+        pack.addProvider((output, registries) -> new RecipeProvider(output, registries, unlocks));
+        pack.addProvider((output, registries) -> new LapidaryRecipeProvider(output, registries, unlocks));
+        pack.addProvider((output, registries) -> new ArtisanTableHandheldRecipeProvider(output, registries, unlocks));
+        pack.addProvider((output, registries) -> new ArtisanTableArmorRecipeProvider(output, registries, unlocks));
+        pack.addProvider((output, registries) -> new ArtisanTableGenericArmorRecipeProvider(output, registries, unlocks));
+        pack.addProvider(unlocks::provider);
         pack.addProvider(DataWorldGenerator::new);
         pack.addProvider(LanguageProvider::new);
         pack.addProvider(EnchantmentProvider::new);

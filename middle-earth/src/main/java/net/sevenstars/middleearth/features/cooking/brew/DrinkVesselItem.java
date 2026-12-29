@@ -16,6 +16,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.world.World;
 import net.sevenstars.middleearth.MiddleEarth;
+import net.sevenstars.middleearth.common.food.TableEvents;
 import net.sevenstars.middleearth.config.GameplayConfigME;
 import net.sevenstars.middleearth.item.DataComponentTypesME;
 
@@ -44,7 +45,7 @@ public class DrinkVesselItem extends Item {
         BrewContents.stamp(full, world, drink);
         Brew brew = Brew.get(world, drink.brew()).orElse(null);
         full.set(DataComponentTypes.CONSUMABLE, ConsumableComponents.drink().consumeSeconds(1.6F).build());
-        float fuller = brew != null && BrewContents.strength(world, drink, brew) > 0 ? 0.2F * BrewContents.grade(drink.age()) : 0F;
+        float fuller = brew != null && BrewContents.strength(world, drink, brew) > 0 ? 0.2F * BrewContents.grade(drink, brew) : 0F;
         full.set(DataComponentTypes.FOOD, new FoodComponent(brew == null ? 1 : brew.nutrition(), (brew == null ? 0.2F : brew.saturation()) + fuller, true));
         full.set(DataComponentTypes.USE_REMAINDER, new UseRemainderComponent(new ItemStack(empty.getItem())));
         full.set(DataComponentTypes.MAX_STACK_SIZE, 1);
@@ -74,7 +75,7 @@ public class DrinkVesselItem extends Item {
             int grade = BrewContents.effectGrade(world, drink, brew);
             List<StatusEffectInstance> effects = new java.util.ArrayList<>(brew.effects().stream().map(effect -> BrewContents.aged(effect, grade, brew)).toList());
             if (BrewContents.strength(world, drink, brew) > 0) {
-                effects.add(merry(BrewContents.strength(world, drink, brew) - 1 + BrewContents.grade(drink.age())));
+                effects.add(merry(BrewContents.strength(world, drink, brew) - 1 + BrewContents.grade(drink, brew)));
             }
             if (!brew.clears().isEmpty()) consumable.consumeEffect(new net.minecraft.item.consume.RemoveEffectsConsumeEffect(
                 net.minecraft.registry.entry.RegistryEntryList.of(brew.clears())));
@@ -82,7 +83,7 @@ public class DrinkVesselItem extends Item {
             if (Dorwinion.isVintage(drink)) consumable.consumeEffect(Dorwinion.HeadyConsumeEffect.INSTANCE);
         }
         full.set(DataComponentTypes.CONSUMABLE, consumable.build());
-        float fuller = brew != null && BrewContents.strength(world, drink, brew) > 0 ? 0.2F * BrewContents.grade(drink.age()) : 0F;
+        float fuller = brew != null && BrewContents.strength(world, drink, brew) > 0 ? 0.2F * BrewContents.grade(drink, brew) : 0F;
         full.set(DataComponentTypes.FOOD, new FoodComponent(brew == null ? 1 : brew.nutrition(), (brew == null ? 0.2F : brew.saturation()) + fuller, true));
         return full;
     }
@@ -133,7 +134,7 @@ public class DrinkVesselItem extends Item {
         if (lookup == null) return false;
         return lookup.getOptional(net.sevenstars.middleearth.registries.DynamicRegistriesME.BREW)
             .flatMap(brews -> brews.getOptional(net.minecraft.registry.RegistryKey.of(net.sevenstars.middleearth.registries.DynamicRegistriesME.BREW, drink.brew())))
-            .map(entry -> entry.value().strength() > 0 || entry.value().aging() > 0).orElse(false);
+            .map(entry -> entry.value().ages() && (entry.value().strength() > 0 || entry.value().aging() > 0)).orElse(false);
     }
 
     @Override
@@ -142,23 +143,24 @@ public class DrinkVesselItem extends Item {
         if (drink != null && world instanceof ServerWorld) {
             Brew.get(world, drink.brew()).ifPresent(brew -> {
                 brew.clears().forEach(user::removeStatusEffect);
-                // harm lands before the drink's own effects, so its Resistance can't soften it
+                // harm lands before the drink's own effects, so its Hearty can't soften it
                 float harm = Math.min(brew.harm(), user.getHealth() - 1);
                 if (harm > 0) user.damage((ServerWorld) world, world.getDamageSources().magic(), harm);
                 int grade = BrewContents.effectGrade(world, drink, brew);
                 brew.effects().forEach(effect -> user.addStatusEffect(BrewContents.aged(effect, grade, brew)));
-                cheer(user, BrewContents.strength(world, drink, brew), drink.age());
+                cheer(user, BrewContents.strength(world, drink, brew), BrewContents.grade(drink, brew));
                 if (Dorwinion.isVintage(drink)) Dorwinion.drank(user);
                 if (Dorwinion.sparkling(drink)) user.addStatusEffect(new StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.SPEED, 600));
             });
+            TableEvents.DRANK.invoker().drank(user, drink.brew());
         }
         return super.finishUsing(stack, world, user);
     }
 
     // a fine brew adds a level, a fully aged one a second; each drink while merry adds one more
-    private static void cheer(LivingEntity user, int strength, int age) {
+    private static void cheer(LivingEntity user, int strength, int grade) {
         if (strength <= 0) return;
-        int level = strength - 1 + BrewContents.grade(age);
+        int level = strength - 1 + grade;
         StatusEffectInstance merry = user.getStatusEffect(BrewEffects.MERRY);
         if (merry != null) level = Math.max(level, merry.getAmplifier() + 1);
         user.addStatusEffect(merry(level));

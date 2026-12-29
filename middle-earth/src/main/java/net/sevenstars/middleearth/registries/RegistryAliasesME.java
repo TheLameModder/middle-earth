@@ -2,9 +2,12 @@ package net.sevenstars.middleearth.registries;
 
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
+import net.minecraft.util.Identifier;
+import net.sevenstars.middleearth.MiddleEarth;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public class RegistryAliasesME {
     public record Alias(Registry registry, String name) {}
@@ -28,6 +31,14 @@ public class RegistryAliasesME {
             // The lapidary lamps became the focused lamps.
             add(new ManualAlias(Registries.ITEM, "refraction_lamp", "citrine_bullseye_lamp"));
             add(new ManualAlias(Registries.ITEM, "edhel_beam_lamp", "mirdain_beam_lamp"));
+            // The heaps of leavings on old ruin floors were dropped; a placed heap becomes a buried dig spot, and a
+            // carried one its disturbed ground.
+            add(new ManualAlias(Registries.BLOCK, "rubble_pile", "buried_gravel"));
+            add(new ManualAlias(Registries.ITEM, "rubble_pile", "disturbed_gravel"));
+            for (String heap : List.of("bone_wreckage", "rotted_crate_pile", "broken_urn_pile")) {
+                add(new ManualAlias(Registries.BLOCK, heap, "buried_dirt"));
+                add(new ManualAlias(Registries.ITEM, heap, "disturbed_dirt"));
+            }
             // The sunken Noldor and Second Age Lindon gear gave way to the Fëanorean and Eregion relic sets; old
             // pieces become the broken pieces that replace them.
             add(new ManualAlias(Registries.ITEM, "sunk_noldor_helmet", "broken_feanorian_helmet"));
@@ -39,9 +50,6 @@ public class RegistryAliasesME {
             add(new ManualAlias(Registries.ITEM, "second_age_lindon_leggings", "broken_eregion_leggings"));
             add(new ManualAlias(Registries.ITEM, "second_age_lindon_boots", "broken_eregion_boots"));
             add(new ManualAlias(Registries.ITEM, "second_age_lindon_cape", "broken_eregion_cloak"));
-            // The water pumps became the placeable pumps.
-            add(new ManualAlias(Registries.ITEM, "water_pump", "standard_pump"));
-            add(new ManualAlias(Registries.ITEM, "numenorean_water_pump", "numenorean_pump"));
             // The old gem ores are no longer items; stacks of them become their gem.
             add(new ManualAlias(Registries.ITEM, "nurgon_emerald_ore", "raw_beryl"));
             add(new ManualAlias(Registries.ITEM, "nurgon_ruby_ore", "raw_ruby"));
@@ -52,6 +60,52 @@ public class RegistryAliasesME {
             add(new ManualAlias(Registries.ITEM, "medgon_sapphire_ore", "raw_sapphire"));
         }
     };
+
+    /** A dropped block whose placed blocks and stacks become another, which may be vanilla's. */
+    public record RemovedAlias(String oldName, Identifier newId) {}
+
+    private static final List<String> VANILLA_GROUNDS = List.of("stone", "deepslate", "calcite", "diorite", "smooth_basalt");
+
+    // the flecked stones, as fleck then ground rock: each becomes the rock it lay in
+    private static final String[] FLECKED = {
+            "arenite", "ashenstone", "arenite", "deepslate", "sandstone", "arenite", "arenite", "slate", "arenite", "stone",
+            "travertine", "arenite", "ashenstone", "calcite", "ashenstone", "deepslate", "ashenstone", "diorite",
+            "granite", "ashenstone", "limestone", "ashenstone", "sandstone", "ashenstone", "ashenstone", "slate",
+            "smooth_basalt", "ashenstone", "ashenstone", "stone", "travertine", "ashenstone", "khagalaban", "blue_tuff",
+            "blue_tuff", "stone", "hematite", "burzulaban", "burzulaban", "stone", "chalk", "calcite", "calcite", "deepslate",
+            "calcite", "diorite", "galonn", "calcite", "granite", "calcite", "calcite", "slate", "calcite", "stone",
+            "limestone", "chalk", "chalk", "slate", "chalk", "stone", "ironstone", "deepslate", "nurgon", "deepslate",
+            "deepslate", "slate", "smooth_basalt", "deepslate", "deepslate", "stone", "granite", "diorite", "diorite", "stone",
+            "gabbro", "slate", "gabbro", "stone", "galonn", "khagalaban", "limestone", "galonn", "galonn", "slate",
+            "galonn", "stone", "granite", "slate", "granite", "smooth_basalt", "granite", "stone", "hematite", "stone",
+            "ironstone", "slate", "ironstone", "stone", "limestone", "khagalaban", "khagalaban", "stone", "limestone", "slate",
+            "limestone", "stone", "travertine", "limestone", "medgon", "nurgon", "sandstone", "slate", "sandstone", "stone",
+            "smooth_basalt", "slate", "slate", "stone", "smooth_basalt", "stone", "travertine", "stone"};
+
+    /** Dropped blocks, for both the block and its item. */
+    public static final List<RemovedAlias> removedBlocks = new ArrayList<>() {
+        {
+            for (int i = 0; i < FLECKED.length; i += 2) {
+                String ground = FLECKED[i + 1];
+                add(new RemovedAlias(FLECKED[i] + "_flecked_" + ground,
+                        VANILLA_GROUNDS.contains(ground) ? Identifier.ofVanilla(ground) : MiddleEarth.id(ground)));
+            }
+            for (String rock : List.of("jadeite", "khagalaban")) {
+                add(new RemovedAlias(rock + "_gravel", Identifier.ofVanilla("gravel")));
+                add(new RemovedAlias(rock + "_gravel_layer", MiddleEarth.id("gravel_layer")));
+            }
+            // the Shire field mushroom was folded into the white mushroom, which now grows in the open too
+            add(new RemovedAlias("field_mushroom", MiddleEarth.id("white_mushroom")));
+        }
+    };
+
+    /**
+     * Renamed biomes, old name to new. Biomes are loaded per world rather than at start-up, so these are added to the
+     * biome registry each time one is set up; saved chunks keep their biomes under the new names.
+     */
+    public static final Map<String, String> renamedBiomes = Map.of(
+            "himling_slopes", "himring_slopes",
+            "himling_crown", "himring_crown");
 
     public static List<ManualAlias> manualAliases = new ArrayList<>(){
         {

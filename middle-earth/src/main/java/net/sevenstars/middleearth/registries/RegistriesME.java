@@ -8,13 +8,16 @@ import net.sevenstars.middleearth.features.cooking.CookingItems;
 
 import net.sevenstars.middleearth.mixin.ShovelItemAccessor;
 import net.fabricmc.fabric.api.item.v1.ComponentTooltipAppenderRegistry;
+import net.fabricmc.fabric.api.event.registry.DynamicRegistrySetupCallback;
 import net.fabricmc.fabric.api.registry.*;
 import net.minecraft.block.BedBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.enums.BedPart;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.world.biome.Biome;
 import net.minecraft.world.poi.PointOfInterestType;
 import net.minecraft.world.poi.PointOfInterestTypes;
 import net.minecraft.block.Blocks;
@@ -51,8 +54,12 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 public class RegistriesME {
+    // each renamed biome's current id, mapped back to the id older saves still hold
+    private static final Map<Identifier, Identifier> OLD_BIOME_IDS = RegistryAliasesME.renamedBiomes.entrySet().stream()
+            .collect(Collectors.toUnmodifiableMap(entry -> MiddleEarth.id(entry.getValue()), entry -> MiddleEarth.id(entry.getKey())));
 
     public static final HashMap<String, String> specialAliases = new HashMap<>();
 
@@ -107,6 +114,18 @@ public class RegistriesME {
         }
         // The rest of a dropped brewer's table is cleared, leaving only the keg in its place
         Registries.BLOCK.addAlias(MiddleEarth.id("alcohol_table_part"), Identifier.ofVanilla("air"));
+        for (RegistryAliasesME.RemovedAlias alias : RegistryAliasesME.removedBlocks) {
+            for (String namespace : List.of(MiddleEarth.MOD_ID, MiddleEarth.OLD_MOD_ID)) {
+                Registries.BLOCK.addAlias(Identifier.of(namespace, alias.oldName()), alias.newId());
+                Registries.ITEM.addAlias(Identifier.of(namespace, alias.oldName()), alias.newId());
+            }
+        }
+        // biomes load from data after this callback runs, so each alias is added as its target biome arrives
+        DynamicRegistrySetupCallback.EVENT.register(view -> view.getOptional(RegistryKeys.BIOME).ifPresent(biomes ->
+                view.<Biome>registerEntryAdded(RegistryKeys.BIOME, (rawId, id, biome) -> {
+                    Identifier oldId = OLD_BIOME_IDS.get(id);
+                    if (oldId != null) biomes.addAlias(oldId, id);
+                })));
     }
 
     private static void addAlias(Registry<?> registry, String oldName, String newName, List<String> log) {
@@ -188,6 +207,10 @@ public class RegistriesME {
         FlammableBlockRegistry.getDefaultInstance().add(NatureBlockRegistryME.LEBETHRON_LEAVES, 30, 60);
         FlammableBlockRegistry.getDefaultInstance().add(NatureBlockRegistryME.UMBRELLA_THORN_LEAVES, 30, 60);
         FlammableBlockRegistry.getDefaultInstance().add(NatureBlockRegistryME.BERRY_HOLLY_LEAVES, 30, 60);
+        FlammableBlockRegistry.getDefaultInstance().add(NatureBlockRegistryME.ROWAN_BERRY_LEAVES, 30, 60);
+        FlammableBlockRegistry.getDefaultInstance().add(NatureBlockRegistryME.JUNIPER_BERRY_LEAVES, 30, 60);
+        FlammableBlockRegistry.getDefaultInstance().add(NatureBlockRegistryME.MYRTLE_FLOWERING_LEAVES, 30, 60);
+        FlammableBlockRegistry.getDefaultInstance().add(NatureBlockRegistryME.MYRTLE_BERRY_LEAVES, 30, 60);
         FlammableBlockRegistry.getDefaultInstance().add(NatureBlockRegistryME.CLOVE_BUD_LEAVES, 30, 60);
         FlammableBlockRegistry.getDefaultInstance().add(NatureBlockRegistryME.NUTMEG_FRUIT_LEAVES, 30, 60);
         FlammableBlockRegistry.getDefaultInstance().add(NatureBlockRegistryME.OLIVE_BLOSSOM_LEAVES, 30, 60);
@@ -683,6 +706,10 @@ public class RegistriesME {
         registry.add(NatureBlockRegistryME.ASPEN_SAPLING, 0.3F);
         registry.add(NatureBlockRegistryME.BEECH_SAPLING, 0.3F);
         registry.add(NatureBlockRegistryME.ROWAN_SAPLING, 0.3F);
+        registry.add(NatureBlockRegistryME.JUNIPER_SAPLING, 0.3F);
+        registry.add(NatureBlockRegistryME.MYRTLE_SAPLING, 0.3F);
+        registry.add(NatureBlockRegistryME.CYPRESS_SAPLING, 0.3F);
+        registry.add(NatureBlockRegistryME.TAMARISK_SAPLING, 0.3F);
         registry.add(NatureBlockRegistryME.DELDUWATH_PINE_SAPLING, 0.3F);
         registry.add(NatureBlockRegistryME.THON_VELEG_SAPLING, 0.3F);
         registry.add(NatureBlockRegistryME.LINDEN_SAPLING, 0.3F);
@@ -696,6 +723,10 @@ public class RegistriesME {
         registry.add(NatureBlockRegistryME.UMBRELLA_THORN_LEAVES, 0.3F);
         registry.add(NatureBlockRegistryME.UMBRELLA_THORN_SAPLING, 0.3F);
         registry.add(NatureBlockRegistryME.BERRY_HOLLY_LEAVES, 0.4F);
+        registry.add(NatureBlockRegistryME.ROWAN_BERRY_LEAVES, 0.3F);
+        registry.add(NatureBlockRegistryME.JUNIPER_BERRY_LEAVES, 0.3F);
+        registry.add(NatureBlockRegistryME.MYRTLE_FLOWERING_LEAVES, 0.4F);
+        registry.add(NatureBlockRegistryME.MYRTLE_BERRY_LEAVES, 0.4F);
         registry.add(NatureBlockRegistryME.CLOVE_BUD_LEAVES, 0.4F);
         registry.add(NatureBlockRegistryME.NUTMEG_FRUIT_LEAVES, 0.4F);
         registry.add(NatureBlockRegistryME.OLIVE_BLOSSOM_LEAVES, 0.4F);

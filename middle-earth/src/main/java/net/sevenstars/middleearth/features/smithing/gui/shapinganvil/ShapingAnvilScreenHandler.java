@@ -26,6 +26,8 @@ import net.sevenstars.middleearth.features.smithing.network.ShapingAnvilRecipePa
 import net.sevenstars.middleearth.features.smithing.recipe.AnvilShapingRecipe;
 import net.sevenstars.middleearth.features.smithing.block.shapingAnvil.ShapingAnvilBlockEntity;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 
 public class ShapingAnvilScreenHandler extends ScreenHandler {
@@ -121,6 +123,11 @@ public class ShapingAnvilScreenHandler extends ScreenHandler {
         return pos;
     }
 
+    /** The anvil this screen works on; null on the client, where the screen holds only a copy of its slot. */
+    public @Nullable ShapingAnvilBlockEntity anvil() {
+        return inventory instanceof ShapingAnvilBlockEntity anvil ? anvil : null;
+    }
+
     public void updateScreen(){
         this.updateStack(this.inventory);
     }
@@ -159,8 +166,7 @@ public class ShapingAnvilScreenHandler extends ScreenHandler {
     }
     public void setSelectedRecipe(int index) {
         selectedIndex.set(index);
-        AnvilIndexPacket anvilIndexPacket = new AnvilIndexPacket(index, getPos().getX(), getPos().getY(), getPos().getZ());
-        ClientPlayNetworking.send(anvilIndexPacket);
+        ClientPlayNetworking.send(new AnvilIndexPacket(index));
     }
 
     public boolean onButtonClick(PlayerEntity player, int id) {

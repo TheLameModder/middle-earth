@@ -10,6 +10,7 @@ import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.option.SimpleOption;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
+import net.sevenstars.middleearth.perf.memory.MemoryGovernor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,6 +58,7 @@ public final class MeOptions {
     public static final Lever AMBIENT_PARTICLES = lever("ambient_particles", "effects", 0, 0, 1, 2, 2, 0, MeOptions::lowMedHigh);
     public static final Lever COLOUR_BLEND = lever("colour_blend", "effects", 1, 1, 2, 2, 3, 0, i -> key("colour_blend." + i)).noScale();
     public static final Lever RIVER_FLOW = lever("river_flow", "effects", 1, 1, 2, 2, 2, 0, i -> key("river_flow." + i)).noScale();
+    public static final Lever WATER = lever("water", "effects", 1, 1, 2, 3, 3, 0, i -> key("water." + i));
     public static final Lever LEAF_NEAR_RING = lever("leaf_near", "trees", 1, 1, 2, 2, 3, 0, i -> Text.literal(String.valueOf(LEAF_NEAR[i])));
     public static final Lever LEAF_FAR_RING = lever("leaf_far", "trees", 0, 1, 2, 2, 4, 0, i -> Text.literal(String.valueOf(LEAF_FAR[i])));
     public static final Lever LEAF_SPEED = lever("leaf_speed", "trees", 0, 0, 1, 2, 2, 0, i -> key("leaf_speed." + i)).max(LEAF_REBUILDS.length - 1).noScale();
@@ -126,7 +128,7 @@ public final class MeOptions {
             (text, auto) -> auto ? key("auto") : key("manual"), true, auto -> net.sevenstars.middleearth.perf.cpu.CoreBudget.clientAuto = auto);
     // Adaptive lets the Java heap shrink back to what the game uses while it is calm; Fixed keeps the launcher's settings
     public static final SimpleOption<Boolean> MEMORY_ADAPTIVE = SimpleOption.ofBoolean("me_settings.memory_adaptive", SimpleOption.constantTooltip(key("memory_adaptive.tip")),
-            (text, adaptive) -> adaptive ? key("adaptive") : key("fixed"), true, adaptive -> net.sevenstars.middleearth.perf.memory.MemoryGovernor.adaptive = adaptive);
+            (text, adaptive) -> adaptive ? key("adaptive") : key("fixed"), true, adaptive -> MemoryGovernor.adaptive = adaptive);
     public static final SimpleOption<Boolean> COLOURED_LIGHT = SimpleOption.ofBoolean("me_settings.coloured_light", SimpleOption.constantTooltip(key("coloured_light.tip")), true,
             on -> net.sevenstars.middleearth.client.light.MeLightPath.recheck());
 
@@ -162,7 +164,7 @@ public final class MeOptions {
         visitor.accept("me_thread_auto", THREAD_AUTO);
         net.sevenstars.middleearth.perf.cpu.CoreBudget.clientAuto = THREAD_AUTO.getValue();
         visitor.accept("me_memory_adaptive", MEMORY_ADAPTIVE);
-        net.sevenstars.middleearth.perf.memory.MemoryGovernor.adaptive = MEMORY_ADAPTIVE.getValue();
+        MemoryGovernor.adaptive = MEMORY_ADAPTIVE.getValue();
         visitor.accept("me_vram_budget", VRAM_BUDGET);
         visitor.accept("me_entity_culling", ENTITY_CULLING);
         visitor.accept("me_npc_sprites", NPC_SPRITES);
@@ -199,7 +201,7 @@ public final class MeOptions {
         return vanillaVisuals() ? 0 : FAR_DISTANCES[FAR_DISTANCE.effective()];
     }
 
-    /** 0 low, 1 medium, 2 high: mesh step and ring count. */
+    /** 0 low, 1 medium, 2 high: how many rings past the block columns stay stepped (LodTiles.farDetail). */
     public static int farViewDetail() {
         return FAR_DETAIL.effective();
     }
@@ -264,6 +266,16 @@ public final class MeOptions {
 
     public static int riverFlow() {
         return RIVER_FLOW.option.getValue();
+    }
+
+    /** The Water setting as stored: 0 off (vanilla water), 1 low, 2 medium, 3 high. Decides whether meshing writes water payloads. */
+    public static int waterSetting() {
+        return WATER.option.getValue();
+    }
+
+    /** The water look drawn this frame: the setting less the frame governor's cut, 0 under vanilla visuals. */
+    public static int waterQuality() {
+        return vanillaVisuals() ? 0 : WATER.effective();
     }
 
     /** River flow as the water draws it: still under vanilla visuals, while the falls' spray and sound follow riverFlow(). */

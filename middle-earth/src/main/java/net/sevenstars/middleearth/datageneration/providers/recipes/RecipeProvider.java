@@ -4,8 +4,10 @@ import net.sevenstars.middleearth.features.building.GenericBlockSetRegistryME;
 import net.sevenstars.middleearth.features.building.StoneBlockSetRegistryME;
 import net.sevenstars.middleearth.features.building.WoodBlockSetRegistryME;
 
+import net.sevenstars.middleearth.features.crystals.LuminousBlocks;
 import net.sevenstars.middleearth.features.farming.FarmingItems;
 
+import net.sevenstars.middleearth.features.smithing.ithildin.IthildinDoors;
 import net.sevenstars.middleearth.features.storage.StorageBlocks;
 import net.sevenstars.middleearth.features.storage.StorageItems;
 
@@ -20,6 +22,7 @@ import net.sevenstars.middleearth.features.smithing.datagen.HotMetalsModel;
 
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricRecipeProvider;
+import net.minecraft.data.DataWriter;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.component.DataComponentTypes;
@@ -67,13 +70,27 @@ public class RecipeProvider extends FabricRecipeProvider {
 
     private static final int INGOT_LIQUID_VALUE = 144;
 
-    public RecipeProvider(FabricDataOutput output, CompletableFuture<RegistryWrapper.WrapperLookup> registriesFuture) {
+    private final RecipeUnlockIndex unlocks;
+
+    public RecipeProvider(FabricDataOutput output, CompletableFuture<RegistryWrapper.WrapperLookup> registriesFuture, RecipeUnlockIndex unlocks) {
         super(output, registriesFuture);
+        this.unlocks = unlocks;
+        unlocks.track();
+    }
+
+    @Override
+    public CompletableFuture<?> run(DataWriter writer) {
+        return unlocks.finishing(super.run(writer));
+    }
+
+    // the exporter a subclass's generator writes through, so its unlock advancements go into the index too
+    protected RecipeExporter unlockTracked(RecipeExporter exporter) {
+        return unlocks.wrap(exporter);
     }
 
     @Override
     protected RecipeGenerator getRecipeGenerator(RegistryWrapper.WrapperLookup wrapperLookup, RecipeExporter recipeExporter) {
-        return new RecipeGenerator(wrapperLookup, recipeExporter) {
+        return new RecipeGenerator(wrapperLookup, unlocks.wrap(recipeExporter)) {
 
             final RegistryWrapper.Impl<Item> itemLookup = registries.getOrThrow(RegistryKeys.ITEM);
 
@@ -1257,13 +1274,13 @@ public class RecipeProvider extends FabricRecipeProvider {
                                 conditionsFromItem(ResourceItemsME.MITHRIL_INGOT))
                         .offerTo(exporter, String.valueOf(Identifier.of(MiddleEarth.MOD_ID, "thikil_mahalul" + "_from_alloying_tags")));
 
-                // Ithildin: mithril, edhel steel and silver with a raw moonstone, which goes into the melt without adding
-                // metal; one nugget mould's worth (9 dust), only in a Dwarven or Elven Foundry or Refinery
+                // Ithildin: mithril and edhel steel with a raw moonstone and a luminous shard, which go into the melt
+                // without adding metal; one nugget mould's worth (9 dust), only in a Dwarven or Elven Foundry or Refinery
                 AlloyRecipeJsonBuilder.createAlloyRecipe(itemLookup, RecipeCategory.MISC, "ithildin", INGOT_LIQUID_VALUE, 5)
                         .input(ResourceItemsME.MITHRIL_INGOT)
                         .input(ResourceItemsME.EDHEL_STEEL_INGOT)
-                        .input(ResourceItemsME.SILVER_INGOT)
                         .input(ResourceItemsME.RAW_MOONSTONE)
+                        .input(LuminousBlocks.LUMINOUS_SHARD)
                         .peoples(net.sevenstars.middleearth.features.smithing.block.SmithingStyle.DWARVEN,
                                 net.sevenstars.middleearth.features.smithing.block.SmithingStyle.ELVEN)
                         .criterion(hasItem(ResourceItemsME.MITHRIL_INGOT),
@@ -2375,6 +2392,16 @@ public class RecipeProvider extends FabricRecipeProvider {
                         .input('S', Items.STONE)
                         .criterion(hasItem(StoneBlockSetRegistryME.DOLOMITE_SET.smoothBlocks.base()),
                                 conditionsFromItem(StoneBlockSetRegistryME.DOLOMITE_SET.smoothBlocks.base()))
+                        .offerTo(exporter);
+
+                // The Doors of Durin have no recipe; this is the door players can make
+                ShapedRecipeJsonBuilder.create(itemLookup, RecipeCategory.BUILDING_BLOCKS, IthildinDoors.HIDDEN_ITHILDIN_DOOR, 1)
+                        .pattern("SIS")
+                        .pattern("ISI")
+                        .pattern("SIS")
+                        .input('S', StoneBlockSetRegistryME.IZHERABAN_SET.baseBlocks.base())
+                        .input('I', ResourceItemsME.ITHILDIN_DUST)
+                        .criterion(hasItem(ResourceItemsME.ITHILDIN_DUST), conditionsFromItem(ResourceItemsME.ITHILDIN_DUST))
                         .offerTo(exporter);
 
                 ShapedRecipeJsonBuilder.create(itemLookup, RecipeCategory.BUILDING_BLOCKS, DecorativeBlockRegistryME.GREAT_ELVEN_GATE, 1)

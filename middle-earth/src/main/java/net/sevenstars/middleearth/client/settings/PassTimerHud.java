@@ -9,6 +9,8 @@ import net.minecraft.client.gui.hud.debug.DebugHudLines;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.WorldChunk;
+import net.sevenstars.middleearth.client.render.FrameStats;
+import net.sevenstars.middleearth.features.water.client.WaterMeshStats;
 import net.sevenstars.middleearth.mixin.perf.settings.DebugHudEntriesInvoker;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,6 +24,7 @@ public final class PassTimerHud implements DebugHudEntry {
     public void render(DebugHudLines lines, @Nullable World world, @Nullable WorldChunk clientChunk, @Nullable WorldChunk chunk) {
         PassTimer.lines(lines::addLine);
         GpuMemory.lines(lines::addLine);
+        lines.addLine(FrameStats.line());
         if (net.sevenstars.middleearth.client.render.SectionDraws.active())
             lines.addLine("ME terrain draws: " + net.sevenstars.middleearth.client.render.SectionDraws.callsLastFrame() + " calls for " + net.sevenstars.middleearth.client.render.SectionDraws.sectionsLastFrame() + " section layers");
         String meshing = net.sevenstars.middleearth.client.render.FastMesherStats.line();
@@ -34,6 +37,8 @@ public final class PassTimerHud implements DebugHudEntry {
         if (occlusion != null) lines.addLine(occlusion);
         String leafDepth = net.sevenstars.middleearth.client.render.LeafDepth.line();
         if (leafDepth != null) lines.addLine(leafDepth);
+        String water = WaterMeshStats.line();
+        if (water != null) lines.addLine(water);
         String rebuilds = net.sevenstars.middleearth.client.render.RebuildBudget.line();
         if (rebuilds != null) lines.addLine(rebuilds);
         if (!net.sevenstars.middleearth.client.render.SectionDraws.drawOrder()) lines.addLine("ME draw order: off");
@@ -48,6 +53,7 @@ public final class PassTimerHud implements DebugHudEntry {
 
     /** Registers the entry once and matches its F3 visibility to the setting. */
     public static void sync() {
+        WaterMeshStats.enable(MeOptions.GPU_TIMINGS.getValue());
         MinecraftClient client = MinecraftClient.getInstance();
         if (client == null || client.debugHudEntryList == null) return;
         if (!registered) {

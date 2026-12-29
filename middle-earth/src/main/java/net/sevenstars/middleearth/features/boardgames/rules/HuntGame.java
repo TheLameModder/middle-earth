@@ -156,7 +156,7 @@ public class HuntGame extends RookGridGame {
 
     @Override
     public void load(int[] data) {
-        if (data == null || data.length < 5 + board.length || data[0] != VERSION) {
+        if (data == null || data.length < 5 + board.length || data[0] != VERSION || !valid(data)) {
             reset();
             return;
         }
@@ -164,8 +164,15 @@ public class HuntGame extends RookGridGame {
         winner = data[2];
         selected = data[3];
         System.arraycopy(data, 4, board, 0, board.length);
-        int count = Math.min(data[4 + board.length], data.length - 5 - board.length);
+        int count = data[4 + board.length];
         history.clear();
         for (int i = 0; i < count; i++) history.add(data[5 + board.length + i]);
+    }
+
+    /** Piece codes, outcome, selection and a history count that matches the entries saved after it. */
+    private boolean valid(int[] data) {
+        return SavedValues.outcome(data[2]) && SavedValues.cellOrNone(data[3], board.length)
+            && SavedValues.allWithin(data, 4, board.length, 0, KING)
+            && data[4 + board.length] == data.length - 5 - board.length;
     }
 }

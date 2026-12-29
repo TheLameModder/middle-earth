@@ -1,9 +1,7 @@
 package net.sevenstars.middleearth.block.registration;
 
-import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import net.sevenstars.middleearth.features.building.StoneBlockSetRegistryME;
@@ -15,115 +13,57 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Flecked stones, one for each pair of rocks that meet in the world (a chert-style mix: the first rock's flecks in
- * the second), and the marbles. Geology asks {@link #between} where two rocks touch.
+ * The real rocks that lie where two others meet: chert in the beds of limestone and chalk. Geology asks
+ * {@link #between} for the band between two rocks; rocks with no such stone meet with a clean edge.
  */
 public final class StoneTransitionsME {
-    public record Transition(String fleck, String ground, Block block) {}
+    /** Where rocks {@code a} and {@code b} meet, a band of {@code rock}. */
+    public record Contact(String a, String b, String rock) {}
 
-    public static final List<Transition> ALL = new ArrayList<>();
+    private static final String CHERT = "chert";
+
+    public static final List<Contact> CONTACTS = List.of(
+            new Contact("limestone", "ashenstone", CHERT),
+            new Contact("limestone", "chalk", CHERT),
+            new Contact("limestone", "galonn", CHERT),
+            new Contact("limestone", "khagalaban", CHERT),
+            new Contact("limestone", "slate", CHERT),
+            new Contact("limestone", "stone", CHERT),
+            new Contact("travertine", "limestone", CHERT),
+            new Contact("chalk", "calcite", CHERT),
+            new Contact("chalk", "slate", CHERT),
+            new Contact("chalk", "stone", CHERT));
+
     private static volatile Map<Block, Map<Block, BlockState>> byRocks;
-
-    private static final String[] PAIRS = {
-            "arenite", "ashenstone",
-            "arenite", "deepslate",
-            "sandstone", "arenite",
-            "arenite", "slate",
-            "arenite", "stone",
-            "travertine", "arenite",
-            "ashenstone", "calcite",
-            "ashenstone", "deepslate",
-            "ashenstone", "diorite",
-            "granite", "ashenstone",
-            "limestone", "ashenstone",
-            "sandstone", "ashenstone",
-            "ashenstone", "slate",
-            "smooth_basalt", "ashenstone",
-            "ashenstone", "stone",
-            "travertine", "ashenstone",
-            "khagalaban", "blue_tuff",
-            "blue_tuff", "stone",
-            "hematite", "burzulaban",
-            "burzulaban", "stone",
-            "chalk", "calcite",
-            "calcite", "deepslate",
-            "calcite", "diorite",
-            "galonn", "calcite",
-            "granite", "calcite",
-            "calcite", "slate",
-            "calcite", "stone",
-            "limestone", "chalk",
-            "chalk", "slate",
-            "chalk", "stone",
-            "ironstone", "deepslate",
-            "nurgon", "deepslate",
-            "deepslate", "slate",
-            "smooth_basalt", "deepslate",
-            "deepslate", "stone",
-            "granite", "diorite",
-            "diorite", "stone",
-            "gabbro", "slate",
-            "gabbro", "stone",
-            "galonn", "khagalaban",
-            "limestone", "galonn",
-            "galonn", "slate",
-            "galonn", "stone",
-            "granite", "slate",
-            "granite", "smooth_basalt",
-            "granite", "stone",
-            "hematite", "stone",
-            "ironstone", "slate",
-            "ironstone", "stone",
-            "limestone", "khagalaban",
-            "khagalaban", "stone",
-            "limestone", "slate",
-            "limestone", "stone",
-            "travertine", "limestone",
-            "medgon", "nurgon",
-            "sandstone", "slate",
-            "sandstone", "stone",
-            "smooth_basalt", "slate",
-            "slate", "stone",
-            "smooth_basalt", "stone",
-            "travertine", "stone"
-
-    };
-
-    public static final Block BLUE_MARBLE = marble("blue_marble");
-    public static final Block GREEN_MARBLE = marble("green_marble");
-    public static final Block RED_MARBLE = marble("red_marble");
-
-    static {
-        for (int i = 0; i < PAIRS.length; i += 2) {
-            String a = PAIRS[i], b = PAIRS[i + 1];
-            Block block = BlockRegistryME.registerStoneBlock(a + "_flecked_" + b, Block::new,
-                    AbstractBlock.Settings.copy(Blocks.STONE), true);
-            ALL.add(new Transition(a, b, block));
-        }
-    }
-
-    private static Block marble(String name) {
-        return BlockRegistryME.registerStoneBlock(name, Block::new, AbstractBlock.Settings.copy(Blocks.STONE), true);
-    }
 
     /** The transition stone between two rocks, or null when they have none. */
     public static BlockState between(Block a, Block b) {
         Map<Block, Map<Block, BlockState>> map = byRocks;
         if (map == null) {
-            Map<Block, Map<Block, BlockState>> built = new HashMap<>();
-            for (Transition t : ALL) {
-                for (Block ra : rocks(t.fleck())) {
-                    for (Block rb : rocks(t.ground())) {
-                        built.computeIfAbsent(ra, k -> new HashMap<>()).put(rb, t.block().getDefaultState());
-                        built.computeIfAbsent(rb, k -> new HashMap<>()).put(ra, t.block().getDefaultState());
-                    }
-                }
-            }
-            map = built;
+            map = build();
             byRocks = map;
         }
         Map<Block, BlockState> row = map.get(a);
         return row == null ? null : row.get(b);
+    }
+
+    // built once from the registries; immutable, so worldgen threads can share it once published
+    private static Map<Block, Map<Block, BlockState>> build() {
+        Map<Block, Map<Block, BlockState>> built = new HashMap<>();
+        for (Contact c : CONTACTS) {
+            List<Block> band = rocks(c.rock());
+            if (band.isEmpty()) continue;
+            BlockState state = band.getFirst().getDefaultState();
+            for (Block ra : rocks(c.a())) {
+                for (Block rb : rocks(c.b())) {
+                    built.computeIfAbsent(ra, k -> new HashMap<>()).put(rb, state);
+                    built.computeIfAbsent(rb, k -> new HashMap<>()).put(ra, state);
+                }
+            }
+        }
+        Map<Block, Map<Block, BlockState>> frozen = new HashMap<>();
+        built.forEach((rock, row) -> frozen.put(rock, Map.copyOf(row)));
+        return Map.copyOf(frozen);
     }
 
     // a rock name stands for the vanilla block of that name and the base of the stone set of that name

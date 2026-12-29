@@ -66,8 +66,10 @@ final class BehaviourSelector {
         behaviours[started].start(npc);
     }
 
+    // Something else may start at once instead of on the next think
     private void stop(int stopped, NpcEntity npc) {
         running[stopped] = false;
         behaviours[stopped].stop(npc);
+        npc.requestThink();
     }
 }

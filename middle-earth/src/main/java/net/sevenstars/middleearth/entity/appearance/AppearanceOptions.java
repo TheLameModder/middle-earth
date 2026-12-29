@@ -182,7 +182,7 @@ public final class AppearanceOptions {
             }
         }
         if (appearance.height() > 0) {
-            float[] range = heightRange(race, category);
+            float[] range = playerHeightRange(race, category);
             return range != null && appearance.height() >= range[0] - 1.0E-4F && appearance.height() <= range[1] + 1.0E-4F;
         }
         return true;
@@ -264,6 +264,22 @@ public final class AppearanceOptions {
             range = scaleOf(race.getCategoryAttributePool(category == EntityCategories.MALE ? EntityCategories.FEMALE : EntityCategories.MALE));
         }
         return range != null && range[1] > range[0] ? range : null;
+    }
+
+    /**
+     * A player's height range: the NPC range, widened so a woman can be as tall as the tallest men and a man as short
+     * as the shortest women. NPCs and randomised looks keep the NPC range.
+     */
+    @Nullable
+    public static float[] playerHeightRange(Race race, EntityCategories category) {
+        float[] own = heightRange(race, category);
+        float[] male = scaleOf(race.getCategoryAttributePool(EntityCategories.MALE));
+        float[] female = scaleOf(race.getCategoryAttributePool(EntityCategories.FEMALE));
+        if (own == null || male == null || female == null) {
+            return own;
+        }
+        return category == EntityCategories.FEMALE ? new float[]{own[0], Math.max(own[1], male[1])}
+            : new float[]{Math.min(own[0], female[0]), own[1]};
     }
 
     @Nullable

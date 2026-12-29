@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "middle-earth:broken_dwarven_vase",
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "middle-earth:broken_dwarven_vase",
+              "properties": [
+                "shards"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

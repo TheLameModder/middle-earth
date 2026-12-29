@@ -41,8 +41,6 @@ public class CommandInformation {
 
         ServerPlayerEntity source = context.getSource().getPlayer();
 
-        PlayerData data = StateSaverAndLoader.getPlayerState(source);
-
         Race race =  PlayerDataService.getPlayerRace(source, source.getEntityWorld());
         if(race != null)
             source.sendMessage(Text.literal("Race : ").append(Text.translatable(race.getTranslatableKey())));
@@ -66,8 +64,6 @@ public class CommandInformation {
     private static int getTargetInfo(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
         ServerPlayerEntity targettedPlayer = EntityArgumentType.getPlayer(context, PLAYER);
 
-        PlayerData data = StateSaverAndLoader.getPlayerState(targettedPlayer);
-
         Race race =  PlayerDataService.getPlayerRace(targettedPlayer, targettedPlayer.getEntityWorld());
         if(race != null)
             context.getSource().sendMessage(Text.literal("Race : ").append(Text.translatable(race.getTranslatableKey())));
@@ -83,8 +79,8 @@ public class CommandInformation {
         try{
             ServerPlayerEntity targettedPlayer = EntityArgumentType.getPlayer(context, PLAYER);
 
-            PlayerData data = StateSaverAndLoader.getPlayerState(targettedPlayer);
-            targettedPlayer.sendMessage(Text.of(data.toString()));
+            PlayerData data = StateSaverAndLoader.findPlayerState(targettedPlayer);
+            targettedPlayer.sendMessage(Text.of(String.valueOf(data)));
 
             return 1;
         } catch (Exception e){

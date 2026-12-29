@@ -25,9 +25,9 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.sevenstars.middleearth.features.smithing.SmithingBlocks;
 import net.sevenstars.middleearth.features.smithing.block.forge.ForgeStation;
 import net.sevenstars.middleearth.features.smithing.block.shapingAnvil.AbstractShapingAnvilBlock;
-import net.sevenstars.middleearth.features.smithing.block.shapingAnvil.ShapingAnvilBlockEntity;
 import net.sevenstars.middleearth.features.smithing.datagen.HotMetalsModel;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.item.DataComponentTypesME;
@@ -111,22 +111,24 @@ public class RefineryTongsItem extends Item {
         return stack.getItem() instanceof RefineryTongsItem;
     }
 
-    /** One use's wear; tongs that break let go of their piece where the smith stands. */
-    public static void wear(PlayerEntity player, ItemStack tongs) {
-        World world = player.getEntityWorld();
+    /**
+     * One use's wear, for any smith holding the tongs; tongs that break let go of their piece where the smith stands.
+     * Tongs used from a player's inventory rather than a hand wear too, except in creative.
+     */
+    public static void wear(LivingEntity smith, ItemStack tongs) {
+        World world = smith.getEntityWorld();
         if (world.isClient()) {
             return;
         }
         ItemStack piece = held(tongs);
-        if (player.getMainHandStack() == tongs || player.getOffHandStack() == tongs) {
-            tongs.damage(1, player, player.getMainHandStack() == tongs ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
-        } else if (!player.isCreative() && world instanceof ServerWorld server
-            && player instanceof ServerPlayerEntity serverPlayer) {
-            tongs.damage(1, server, serverPlayer, item -> { });
+        if (smith.getMainHandStack() == tongs || smith.getOffHandStack() == tongs) {
+            tongs.damage(1, smith, smith.getMainHandStack() == tongs ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+        } else if (world instanceof ServerWorld server && smith instanceof ServerPlayerEntity player && !player.isCreative()) {
+            tongs.damage(1, server, player, item -> { });
         }
         if (tongs.isEmpty() && !piece.isEmpty()) {
-            SetDownPieceEntity.setDown(world, new Vec3d(player.getX(), player.getY() + 0.1, player.getZ()),
-                Vec3d.ZERO, piece, player.getYaw());
+            SetDownPieceEntity.setDown(world, new Vec3d(smith.getX(), smith.getY() + 0.1, smith.getZ()),
+                Vec3d.ZERO, piece, smith.getYaw());
         }
     }
 
@@ -370,36 +372,13 @@ public class RefineryTongsItem extends Item {
         return !isTongs(player.getMainHandStack()) && isTongs(player.getOffHandStack());
     }
 
+    // anvils, crucibles and forges never get here (their own clicks take every use); this quenches in a vessel
     private static boolean use(World world, BlockPos pos, ItemStack tongs, PlayerEntity player) {
-        BlockState state = world.getBlockState(pos);
-        ItemStack piece = held(tongs);
-        if (state.getBlock() instanceof AbstractShapingAnvilBlock && world.getBlockEntity(pos) instanceof ShapingAnvilBlockEntity anvil) {
-            return anvil(world, pos, anvil, tongs, piece);
-        }
-        if ((state.isOf(Blocks.WATER_CAULDRON) || state.isOf(net.sevenstars.middleearth.features.smithing.SmithingBlocks.OIL_CAULDRON)
-            || QuenchingBarrelBlock.filled(state)) && isHot(piece)) {
-            if (world instanceof ServerWorld server) {
-                quench(server, pos, state, tongs, piece, player);
-            }
-            return true;
-        }
-        return false;
-    }
-
-    private static boolean anvil(World world, BlockPos pos, ShapingAnvilBlockEntity anvil, ItemStack tongs, ItemStack piece) {
-        ItemStack onAnvil = anvil.getStack(0);
-        if (piece.isEmpty() ? !isHot(onAnvil) || !canGrip(tongs, onAnvil) : !onAnvil.isEmpty()) {
+        if (!quenchesIn(world.getBlockState(pos)) || !isHot(held(tongs))) {
             return false;
         }
-        if (!world.isClient()) {
-            if (piece.isEmpty()) {
-                hold(tongs, anvil.removeStack(0));
-            } else {
-                anvil.setStack(0, piece);
-                tongs.remove(DataComponentTypes.CONTAINER);
-            }
-            anvil.update();
-            world.playSound(null, pos, SoundEvents.BLOCK_CHAIN_PLACE, SoundCategory.BLOCKS, 0.6F, 1.3F);
+        if (world instanceof ServerWorld server) {
+            player.getInventory().offerOrDrop(quench(server, pos, tongs));
         }
         return true;
     }
@@ -409,20 +388,35 @@ public class RefineryTongsItem extends Item {
             || HotMetalsModel.nuggets.contains(stack.getItem()) || RingItem.canHeat(stack);
     }
 
-    /**
-     * The piece cools at once and goes into the smith's inventory. A fully shaped hard part comes out finished. Water
-     * loses a level, oil never runs out; the hotter the piece, the bigger the hiss, steam, smoke and (in oil) flame.
-     */
-    private static void quench(ServerWorld world, BlockPos pos, BlockState state, ItemStack tongs, ItemStack piece, PlayerEntity player) {
-        boolean barrel = state.getBlock() instanceof QuenchingBarrelBlock;
-        boolean oil = state.isOf(net.sevenstars.middleearth.features.smithing.SmithingBlocks.OIL_CAULDRON) || QuenchingBarrelBlock.oil(state);
-        quench(world, new Vec3d(pos.getX() + 0.5, pos.getY() + 0.95, pos.getZ() + 0.5), tongs, piece, player, oil);
-        if (barrel) QuenchingBarrelBlock.drainWater(world, pos, state);
-        else if (!oil) LeveledCauldronBlock.decrementFluidLevel(state, world, pos);
+    /** A vessel to quench in: a water or oil cauldron, or a quenching barrel with water or oil in it. */
+    public static boolean quenchesIn(BlockState state) {
+        return state.isOf(Blocks.WATER_CAULDRON) || state.isOf(SmithingBlocks.OIL_CAULDRON) || QuenchingBarrelBlock.filled(state);
     }
 
-    /** Quenches the piece in the tongs at a spot: a vessel's surface, or the piece itself when oil is poured over it. */
-    public static void quench(ServerWorld world, Vec3d at, ItemStack tongs, ItemStack piece, PlayerEntity player, boolean oil) {
+    /**
+     * Quenches the hot piece held in the tongs in the vessel at {@code pos}, for any smith: the cold piece comes back for
+     * the caller to put away, EMPTY when nothing hot is held or there is no vessel. Water loses a level, oil never runs out.
+     */
+    public static ItemStack quench(ServerWorld world, BlockPos pos, ItemStack tongs) {
+        BlockState state = world.getBlockState(pos);
+        ItemStack piece = held(tongs);
+        if (!quenchesIn(state) || !isHot(piece)) {
+            return ItemStack.EMPTY;
+        }
+        boolean barrel = state.getBlock() instanceof QuenchingBarrelBlock;
+        boolean oil = state.isOf(SmithingBlocks.OIL_CAULDRON) || QuenchingBarrelBlock.oil(state);
+        ItemStack cooled = quench(world, new Vec3d(pos.getX() + 0.5, pos.getY() + 0.95, pos.getZ() + 0.5), tongs, piece, oil);
+        if (barrel) QuenchingBarrelBlock.drainWater(world, pos, state);
+        else if (!oil) LeveledCauldronBlock.decrementFluidLevel(state, world, pos);
+        return cooled;
+    }
+
+    /**
+     * Quenches the piece in the tongs at a spot (a vessel's surface, or the piece itself when oil is poured over it) and
+     * returns it cold for the caller to put away; a fully shaped hard part comes out finished. The hotter the piece, the
+     * bigger the hiss, steam, smoke and (in oil) flame.
+     */
+    public static ItemStack quench(ServerWorld world, Vec3d at, ItemStack tongs, ItemStack piece, boolean oil) {
         int heat = temperature(piece);
         BlockPos pos = BlockPos.ofFloored(at);
         var progress = piece.get(DataComponentTypesME.SHAPING_PROGRESS);
@@ -431,7 +425,6 @@ public class RefineryTongsItem extends Item {
         }
         piece.remove(DataComponentTypesME.TEMPERATURE_DATA);
         tongs.remove(DataComponentTypes.CONTAINER);
-        player.getInventory().offerOrDrop(piece);
         float strength = Math.min(1F, heat / 120F);
         double x = at.x, y = at.y, z = at.z;
         world.playSound(null, pos, SoundEvents.BLOCK_LAVA_EXTINGUISH, SoundCategory.BLOCKS, 0.4F + 0.8F * strength, 1.3F - 0.5F * strength);
@@ -444,5 +437,6 @@ public class RefineryTongsItem extends Item {
                 world.playSound(null, pos, SoundEvents.ITEM_FIRECHARGE_USE, SoundCategory.BLOCKS, 0.3F + 0.5F * strength, 1.4F);
             }
         }
+        return piece;
     }
 }

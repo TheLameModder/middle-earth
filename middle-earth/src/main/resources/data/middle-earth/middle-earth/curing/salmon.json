@@ -1,0 +1,10 @@
+{
+  "input": "minecraft:salmon",
+  "look": "salmon",
+  "air": {
+    "id": "middle-earth:dried_salmon"
+  },
+  "smoke": {
+    "id": "middle-earth:smoked_salmon"
+  }
+}

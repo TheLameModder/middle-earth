@@ -1,0 +1,7 @@
+{
+  "input": "middle-earth:raw_crab_claw",
+  "look": "crab_claw",
+  "air": {
+    "id": "middle-earth:dried_crab_claw"
+  }
+}

@@ -366,6 +366,8 @@ public class ItemTagProvider extends FabricTagProvider.ItemTagProvider {
             valueLookupBuilder(wooden_pressure_plates).add(block.asItem());
         });
 
+        WoodenVariants.tables.forEach(block -> valueLookupBuilder(ItemTagsME.WOODEN_TABLES).add(block.asItem()));
+
         Buttons.woodButtons.forEach(block -> {
             valueLookupBuilder(wooden_buttons).add(block.asItem());
         });

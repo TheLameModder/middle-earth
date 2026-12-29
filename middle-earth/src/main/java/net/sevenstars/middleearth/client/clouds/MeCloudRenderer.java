@@ -1,6 +1,10 @@
 package net.sevenstars.middleearth.client.clouds;
 
 import net.sevenstars.middleearth.common.weather.WeatherFronts;
+import net.sevenstars.middleearth.common.weather.sky.LayerWinds;
+import net.sevenstars.middleearth.common.weather.sky.SkyDrift;
+import net.sevenstars.middleearth.client.settings.PassTimer;
+import net.sevenstars.middleearth.client.sky.SunPath;
 
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.pipeline.BlendFunction;
@@ -27,6 +31,8 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.sevenstars.middleearth.MiddleEarth;
+import net.sevenstars.middleearth.client.settings.MeOptions;
+import net.sevenstars.middleearth.features.generation.dimension.DimensionRegistryME;
 import org.joml.Matrix4f;
 
 import java.util.OptionalDouble;
@@ -41,11 +47,16 @@ import java.util.OptionalInt;
 @Environment(EnvType.CLIENT)
 public final class MeCloudRenderer {
     public static final boolean ENABLED = Boolean.parseBoolean(System.getProperty("middleearth.meClouds", "true"));
-    private static final int UBO_SIZE = 64 + 7 * 16 + 64 + 16 + 8 * 16 + 9 * 16 + 16 + 16 + 2 * 16;
+    private static final int UBO_SIZE = 64 + 7 * 16 + 64 + 16 + 8 * 16 + 9 * 16 + 16 + 16 + 6 * 16;
     private final float[] flashes = new float[32];
-    private static final double WIND_PERIOD = 50400; // a common multiple of the noise scales in the shader
-    // the noise offset the local wind has carried the clouds by, and the way the wind blows, eased over ~20 s
-    private static double windOffX, windOffZ, windLast = -1;
+    private static final double[] AHEAD = new double[SkyDrift.SIZE];
+    // per layer (low, mid, high): the offset after a coming wrap (x, z) and how far its fade has gone
+    private static final float[] FADE = new float[9];
+    // the noise offset each layer's clouds have drifted by (low: heaps, decks, caps and mist; mid: the altocumulus
+    // deck; high: cirrus), from world time alone, and the way the low wind blows here, eased over ~20 s
+    private static double windOffX, windOffZ, midOffX, midOffZ, highOffX, highOffZ, windLast = -1;
+    private static final double[] DRIFT = new double[SkyDrift.SIZE];
+    private static final float[] LAYERS = new float[LayerWinds.SIZE];
     // no front and no change of the fair-weather cover turns the whole sky faster than this: a front coming into the
     // eight drawn or leaving them fades over it, as the cover does when the camera moves on; a teleport starts afresh
     private static final float EASE_SECONDS = 30;
@@ -53,6 +64,10 @@ public final class MeCloudRenderer {
     private static float shownFair = -1;
     private static double easeX = Double.NaN, easeZ = Double.NaN;
     private static float windDownX = 0.94f, windDownZ = 0.34f;
+    // this frame's sky rain and thunder and the seconds since the last wind step, from stepWind
+    private static float stepRain, stepThunder;
+    private static double stepDt;
+    private static boolean hookDrawn;
 
     public static final RenderPipeline PIPELINE = RenderPipeline.builder()
             .withLocation(Identifier.of(MiddleEarth.MOD_ID, "pipeline/me_clouds"))
@@ -71,6 +86,7 @@ public final class MeCloudRenderer {
             .withSampler("WeatherSmoothSampler")
             .withSampler("TintSmoothSampler")
             .withSampler("BaseSmoothSampler")
+            .withSampler("FloorSampler")
             .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
             .withDepthWrite(false)
             .withCull(false)
@@ -121,6 +137,8 @@ public final class MeCloudRenderer {
             .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
             .build();
     private static final int RESOLVE_UBO_SIZE = 64 * 2 + 16 * 2;
+    // the three passes timed apart, inside the whole "me clouds" span
+    private static final String MARCH_TIMER = "clouds march", RESOLVE_TIMER = "clouds resolve", BLUR_TIMER = "clouds blur";
 
     private static final Matrix4f VIEW = new Matrix4f();
     private static final Matrix4f PROJECTION = new Matrix4f();
@@ -148,6 +166,7 @@ public final class MeCloudRenderer {
     private ClientWorld lastWorld;
     private int frame;
     private boolean profilesLoaded;
+    private boolean late;
 
     private MeCloudRenderer() {
     }
@@ -157,12 +176,92 @@ public final class MeCloudRenderer {
         PROJECTION.set(projection);
     }
 
-    /** True when it drew (or will draw once its noise is ready) and vanilla's clouds should stay off. */
+    /** Whether Middle-earth's clouds stand in for vanilla's in this world. */
+    public static boolean drawsIn(ClientWorld world) {
+        return ENABLED && (CloudDebug.offMask & 32) == 0 && !MeOptions.vanillaVisuals()
+                && world != null && DimensionRegistryME.isInMiddleEarth(world);
+    }
+
+    /** From vanilla's clouds call: true when it drew (or will draw once its noise is ready) and vanilla's clouds should stay off. */
     public static boolean render(CloudRenderMode mode, Vec3d camera, long time, float tickProgress) {
+        hookDrawn = true;
         return INSTANCE.draw(mode, camera, time, tickProgress);
     }
 
+    /** From after the world render, while a shader pack skips vanilla's clouds call. */
+    public static void renderLate(CloudRenderMode mode, Vec3d camera, long time, float tickProgress) {
+        // the clouds layer is composited by then: straight onto the frame
+        INSTANCE.late = true;
+        try {
+            INSTANCE.draw(mode, camera, time, tickProgress);
+        } finally {
+            INSTANCE.late = false;
+        }
+    }
+
+    /** Whether vanilla's clouds call reached us since the last ask: read once a frame, after the world render. */
+    public static boolean takeHookDrawn() {
+        boolean drawn = hookDrawn;
+        hookDrawn = false;
+        return drawn;
+    }
+
     private java.util.concurrent.CompletableFuture<Void> profilesLoading;
+
+    private void weatherOnly(ClientWorld world, Vec3d camera, long time, float tickProgress) {
+        double seconds = (time + tickProgress) / 20.0;
+        stepWind(world, camera, seconds, tickProgress);
+        float[] forced = CloudDebug.forced();
+        lightning(world, camera, seconds, forced != null ? forced[0] : stepRain, forced != null ? forced[1] : stepThunder);
+    }
+
+    // wind: each layer's clouds sit where SkyDrift has carried them by this world tick, the same on every client and
+    // the server whatever the camera did, so the rain falls under the storms drawn. The cirrus runs faster than the
+    // heaps and on its own heading. The low wind here (LayerWinds) only lines up the streets
+    private static void stepWind(ClientWorld world, Vec3d camera, double seconds, float tickProgress) {
+        // the vanilla (global, /weather) rain and thunder: the regional fronts come in through the Fronts uniforms
+        // the global weather built up over minutes, not vanilla's 5-second switch that clouded the whole sky at once.
+        // Once a tick: the rain gradient usually ticked it already this frame, but not under every fog (in water)
+        LocalWeather.tick(world);
+        stepRain = LocalWeather.skyRain();
+        stepThunder = LocalWeather.skyThunder();
+        stepDt = windLast < 0 ? 0 : Math.max(0, Math.min(1, seconds - windLast));
+        windLast = seconds;
+        // the clouds move against the noise offset's own drift; wrapped in double before the UBO's floats
+        double tick = world.getTime() + (double) tickProgress;
+        double[] d = SkyDrift.offset(tick, DRIFT);
+        double[] ahead = SkyDrift.offset(tick + DriftWrap.FADE_TICKS, AHEAD);
+        fadeLayer(0, SkyDrift.LOW_X, SkyDrift.LOW_Z, d, ahead);
+        fadeLayer(3, SkyDrift.MID_X, SkyDrift.MID_Z, d, ahead);
+        fadeLayer(6, SkyDrift.HIGH_X, SkyDrift.HIGH_Z, d, ahead);
+        windOffX = DriftWrap.offset(d[SkyDrift.LOW_X]);
+        windOffZ = DriftWrap.offset(d[SkyDrift.LOW_Z]);
+        midOffX = DriftWrap.offset(d[SkyDrift.MID_X]);
+        midOffZ = DriftWrap.offset(d[SkyDrift.MID_Z]);
+        highOffX = DriftWrap.offset(d[SkyDrift.HIGH_X]);
+        highOffZ = DriftWrap.offset(d[SkyDrift.HIGH_Z]);
+        float[] w = LayerWinds.at(camera.x, camera.z, world.getTime(), LAYERS);
+        float airSpeed = (float) Math.hypot(w[LayerWinds.LOW_X], w[LayerWinds.LOW_Z]);
+        if (airSpeed > 1e-4f) {
+            float ease = (float) Math.min(1, stepDt / 20.0);
+            windDownX += (w[LayerWinds.LOW_X] / airSpeed - windDownX) * ease;
+            windDownZ += (w[LayerWinds.LOW_Z] / airSpeed - windDownZ) * ease;
+            float dl = Math.max(1e-6f, (float) Math.hypot(windDownX, windDownZ));
+            windDownX /= dl;
+            windDownZ /= dl;
+        }
+    }
+
+    // a layer whose offset wraps before the fade's end: where each axis lands after it, and how far through the fade
+    private static void fadeLayer(int at, int x, int z, double[] now, double[] ahead) {
+        FADE[at] = (float) DriftWrap.afterWrap(now[x], ahead[x]);
+        FADE[at + 1] = (float) DriftWrap.afterWrap(now[z], ahead[z]);
+        FADE[at + 2] = (float) Math.max(DriftWrap.progress(now[x], ahead[x]), DriftWrap.progress(now[z], ahead[z]));
+    }
+
+    private void lightning(ClientWorld world, Vec3d camera, double seconds, float rain, float thunder) {
+        MeLightning.update(world, camera, seconds, (float) windOffX, (float) windOffZ, Math.max(rain, LocalWeather.rain()), Math.max(thunder, LocalWeather.thunder()), flashes);
+    }
 
     private boolean draw(CloudRenderMode mode, Vec3d camera, long time, float tickProgress) {
         MinecraftClient client = MinecraftClient.getInstance();
@@ -177,6 +276,15 @@ public final class MeCloudRenderer {
             if (!profilesLoading.isDone()) return true;
             profilesLoaded = true;
         }
+        // quality from the video settings: off, fast, fancy, fabulous (valley mist and the finest steps)
+        int quality = net.sevenstars.middleearth.client.settings.MeOptions.clouds();
+        // no clouds (off, or stepped aside for a shader pack): the wind and the lightning still run
+        if (quality == 0) {
+            weatherOnly(world, camera, time, tickProgress);
+            // the frames skipped meanwhile leave the history stale
+            historyValid = false;
+            return true;
+        }
         GpuTextureView noiseView = noise.view();
         if (noiseView == null) return true;
         weather.update(camera.x, camera.z);
@@ -186,9 +294,6 @@ public final class MeCloudRenderer {
         }
         if (ubo == null) ubo = new MappableRingBuffer(() -> "ME cloud UBO", 130, UBO_SIZE);
 
-        // quality from the video settings: off, fast, fancy, fabulous (valley mist and the finest steps)
-        int quality = net.sevenstars.middleearth.client.settings.MeOptions.clouds();
-        if (quality == 0) return true;
         boolean fabulous = quality >= 3;
         boolean fancy = quality >= 2;
         boolean high = net.sevenstars.middleearth.client.settings.MeOptions.highClouds();
@@ -201,7 +306,7 @@ public final class MeCloudRenderer {
 
         double seconds = (time + tickProgress) / 20.0;
         long dayTime = world.getTimeOfDay();
-        float skyAngle = skyAngle(dayTime, tickProgress);
+        float skyAngle = SunPath.skyAngle(dayTime, tickProgress);
         float phi = skyAngle * MathHelper.TAU;
         float sunX = -MathHelper.sin(phi), sunY = MathHelper.cos(phi);
         boolean day = sunY > -0.05f;
@@ -212,30 +317,10 @@ public final class MeCloudRenderer {
         float strength = day ? 0.4f + 1.1f * daylight : 0.18f;
         float ambR = MathHelper.lerp(daylight, 0.04f, 0.50f), ambG = MathHelper.lerp(daylight, 0.05f, 0.60f), ambB = MathHelper.lerp(daylight, 0.09f, 0.80f);
 
-        // wind: the clouds ride the wind at the camera. An ordinary breeze (~0.16 blocks a tick) carries them ~0.8 blocks
-        // a second, x3 over the real rate since a Minecraft day is 20 minutes and real speeds read as frozen; rain and
-        // storms add a little more on top of their own stronger wind
-        // the vanilla (global, /weather) rain and thunder: the regional fronts come in through the Fronts uniforms
-        // the global weather built up over minutes, not vanilla's 5-second switch that clouded the whole sky at once
-        LocalWeather.tick(world);
-        float rainNow = LocalWeather.skyRain(), thunderNow = LocalWeather.skyThunder();
-        double dt = windLast < 0 ? 0 : Math.max(0, Math.min(1, seconds - windLast));
-        windLast = seconds;
-        var airNow = net.sevenstars.middleearth.common.weather.Climate.wind(camera.x, camera.z, time);
-        double carry = dt * 5.0 * (1 + 0.7 * rainNow + 0.3 * thunderNow);
-        // the clouds move against the noise offset's own drift
-        windOffX = (windOffX - airNow.x() * carry) % WIND_PERIOD;
-        windOffZ = (windOffZ - airNow.z() * carry) % WIND_PERIOD;
+        stepWind(world, camera, seconds, tickProgress);
+        float rainNow = stepRain, thunderNow = stepThunder;
+        double dt = stepDt;
         double windX = windOffX, windZ = windOffZ;
-        float airSpeed = airNow.speed();
-        if (airSpeed > 1e-4f) {
-            float ease = (float) Math.min(1, dt / 20.0);
-            windDownX += (airNow.x() / airSpeed - windDownX) * ease;
-            windDownZ += (airNow.z() / airSpeed - windDownZ) * ease;
-            float dl = Math.max(1e-6f, (float) Math.hypot(windDownX, windDownZ));
-            windDownX /= dl;
-            windDownZ /= dl;
-        }
         // where the wind blows toward: steers the streets, the plume, the Reek and the mountain airflow
         float downX = windDownX, downZ = windDownZ;
         airflow.update(weather, downX, downZ);
@@ -282,7 +367,7 @@ public final class MeCloudRenderer {
         float mist = fabulous ? Math.max(morning * mistDay, afterRain * 0.6f) : 0;
         float caps = fancy && high ? MathHelper.clamp(0.55f + 0.6f * (float) Math.sin(seconds / 2200.0) + rain * 0.5f, 0, 1) : 0;
 
-        MeLightning.update(world, camera, seconds, (float) windX, (float) windZ, Math.max(rain, LocalWeather.rain()), Math.max(thunder, LocalWeather.thunder()), flashes);
+        lightning(world, camera, seconds, rain, thunder);
         Matrix4f inverse = new Matrix4f(PROJECTION).mul(VIEW).invert();
         // a quarter of the pixels, in turn; a sharp turn or a cut marches them all for that frame
         float yaw = client.gameRenderer.getCamera().getYaw(), pitch = client.gameRenderer.getCamera().getPitch();
@@ -303,7 +388,7 @@ public final class MeCloudRenderer {
                     .putVec4(mist, caps, fancy ? (net.sevenstars.middleearth.client.settings.MeOptions.cloudShadows() ? 1 : 0.75f) : 0, high ? 1 : 0)
                     .putMat4f(net.sevenstars.middleearth.client.lod.LodRenderer.inverseViewProjection())
                     .putVec4(net.sevenstars.middleearth.client.lod.LodRenderer.depthThisFrame() != null ? 1 : 0, downX, downZ,
-                            (frame++ & 1023) * 0.618034f % 1f);
+                            CloudDebug.jitterFrame(frame++ & 1023) * 0.618034f % 1f);
             for (int f = 0; f < 8; f++) b.putVec4(flashes[f * 4], flashes[f * 4 + 1], flashes[f * 4 + 2], flashes[f * 4 + 3]);
             for (int f = 0; f < 8; f++) {
                 if (f < frontCount) {
@@ -316,7 +401,7 @@ public final class MeCloudRenderer {
                 } else b.putVec4(0, 0, 1, 0);
             }
             b.putVec4(fair, stormMax, forced != null ? 0 : frontCount, airflow.packedOffset(weather));
-            b.putVec4(CloudDebug.solo, CloudDebug.weather, forced != null ? forced[3] : 0, (CloudDebug.offMask & 15) | ((CloudDebug.offMask & 64) != 0 ? 16 : 0));
+            b.putVec4(CloudDebug.solo, CloudDebug.weather, forced != null ? forced[3] : 0, CloudDebug.shaderBits());
             // Orodruin's plume: the mountain from the camera; z packs the lava's top + 1024 * the crater mouth's radius
             // (0: none), w the rim's height + the surge now (0-1)
             double vx = AshFall.doomX() - camera.x, vz = AshFall.doomZ() - camera.z;
@@ -328,6 +413,8 @@ public final class MeCloudRenderer {
             float ox = quarterNow ? ((quarterIndex & 1) - 0.5f) / fw : 0, oy = quarterNow ? ((quarterIndex >> 1) - 0.5f) / fh : 0;
             b.putVec4(sw[0], sw[1], sw[2], ox);
             b.putVec4(sw[3], sw[4], sw[5], oy);
+            b.putVec4((float) midOffX, (float) midOffZ, (float) highOffX, (float) highOffZ);
+            for (int l = 0; l < 3; l++) b.putVec4(FADE[l * 3], FADE[l * 3 + 1], FADE[l * 3 + 2], 0);
         }
 
         Framebuffer main = client.getFramebuffer();
@@ -361,6 +448,7 @@ public final class MeCloudRenderer {
         GpuTextureView marchView = quarterNow ? quarterView : targetView;
         RenderSystem.getDevice().createCommandEncoder().clearColorTexture(marchTex, 0);
         GpuTextureView lodDepth = net.sevenstars.middleearth.client.lod.LodRenderer.depthThisFrame();
+        PassTimer.begin(MARCH_TIMER);
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
                 .createRenderPass(() -> "ME clouds", marchView, OptionalInt.empty(), null, OptionalDouble.empty())) {
             pass.setPipeline(PIPELINE);
@@ -377,7 +465,10 @@ public final class MeCloudRenderer {
             pass.bindTexture("WeatherSmoothSampler", weather.weatherSmoothView(), clamp);
             pass.bindTexture("TintSmoothSampler", weather.tintSmoothView(), clamp);
             pass.bindTexture("BaseSmoothSampler", weather.baseSmoothView(), clamp);
+            pass.bindTexture("FloorSampler", weather.floorView(), nearest);
             pass.draw(0, 3);
+        } finally {
+            PassTimer.end(MARCH_TIMER);
         }
         // blend this frame into the reprojected history
         int cur = frame & 1;
@@ -390,6 +481,7 @@ public final class MeCloudRenderer {
                     .putVec4((float) camera.x, (float) camera.y, (float) camera.z, historyValid ? 1 : 0)
                     .putVec4((float) prevX, (float) prevY, (float) prevZ, quarterNow ? 1 + quarterIndex : 0);
         }
+        PassTimer.begin(RESOLVE_TIMER);
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
                 .createRenderPass(() -> "ME clouds resolve", historyView[cur], OptionalInt.empty(), null, OptionalDouble.empty())) {
             pass.setPipeline(RESOLVE);
@@ -398,6 +490,8 @@ public final class MeCloudRenderer {
             pass.bindTexture("HistorySampler", historyView[cur ^ 1], clamp);
             pass.bindTexture("DepthSampler", main.getDepthAttachmentView(), nearest);
             pass.draw(0, 3);
+        } finally {
+            PassTimer.end(RESOLVE_TIMER);
         }
         resolveUbo.rotate();
         prevViewProj.set(viewProj);
@@ -405,7 +499,8 @@ public final class MeCloudRenderer {
         prevY = camera.y;
         prevZ = camera.z;
         historyValid = true;
-        Framebuffer layer = client.worldRenderer.getCloudsFramebuffer();
+        Framebuffer layer = late ? null : client.worldRenderer.getCloudsFramebuffer();
+        PassTimer.begin(BLUR_TIMER);
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
                 .createRenderPass(() -> "ME clouds blur", layer != null ? layer.getColorAttachmentView() : main.getColorAttachmentView(), OptionalInt.empty(),
                         layer != null ? layer.getDepthAttachmentView() : null, OptionalDouble.empty())) {
@@ -414,6 +509,8 @@ public final class MeCloudRenderer {
             pass.bindTexture("DepthSampler", main.getDepthAttachmentView(), nearest);
             pass.bindTexture("LodDepthSampler", lodDepth != null ? lodDepth : main.getDepthAttachmentView(), nearest);
             pass.draw(0, 3);
+        } finally {
+            PassTimer.end(BLUR_TIMER);
         }
         ubo.rotate();
         return true;
@@ -423,13 +520,6 @@ public final class MeCloudRenderer {
         return RenderSystem.getDevice().createTexture(() -> label, com.mojang.blaze3d.textures.GpuTexture.USAGE_RENDER_ATTACHMENT
                 | com.mojang.blaze3d.textures.GpuTexture.USAGE_TEXTURE_BINDING | com.mojang.blaze3d.textures.GpuTexture.USAGE_COPY_DST,
                 com.mojang.blaze3d.textures.TextureFormat.RGBA8, w, h, 1, 1);
-    }
-
-    // vanilla's sky angle curve
-    private static float skyAngle(long timeOfDay, float tickProgress) {
-        double d = MathHelper.fractionalPart((timeOfDay + tickProgress) / 24000.0 - 0.25);
-        double e = 0.5 - Math.cos(d * Math.PI) / 2.0;
-        return (float) (d * 2.0 + e) / 3.0f;
     }
 
     // 1 from just before dawn to early morning, fading by mid-morning

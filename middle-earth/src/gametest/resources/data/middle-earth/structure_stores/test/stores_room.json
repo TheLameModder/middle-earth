@@ -1,0 +1,6 @@
+{
+  "stores": [
+    {"pos": [0, 0, 3], "kind": "slot"},
+    {"pos": [1, 0, 1], "kind": "workshop", "goods": ["minecraft:iron_ingot"], "station": [2, 0, 2]}
+  ]
+}

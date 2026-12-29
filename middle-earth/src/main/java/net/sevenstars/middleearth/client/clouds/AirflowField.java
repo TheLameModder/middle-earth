@@ -7,6 +7,7 @@ import com.mojang.blaze3d.textures.TextureFormat;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.texture.NativeImage;
+import net.sevenstars.middleearth.common.weather.sky.SkyMath;
 
 /**
  * Air crossing the land around the camera, from linear mountain-wave theory (Smith 1980/2004) and its orographic rain
@@ -19,7 +20,7 @@ import net.minecraft.client.texture.NativeImage;
 @Environment(EnvType.CLIENT)
 public final class AirflowField {
     private static final int SIZE = CloudWeatherMap.SIZE, PAD = 2 * SIZE;
-    private static final float UP = 6.8f, ACROSS = 20f;          // metres per block up and across
+    private static final float UP = (float) SkyMath.METRES_TALL, ACROSS = (float) SkyMath.METRES_ACROSS;
     private static final float U = 12f, N = 0.01f;                // wind m/s, buoyancy frequency 1/s
     private static final float HW = 2500f, TAU = 1000f, CW = 0.004f, RAIN_BG = 1f;
     private static final float SEA = 63f;

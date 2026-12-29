@@ -6,7 +6,16 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "middle-earth:noldorin_vase"
+          "name": "middle-earth:noldorin_vase",
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "middle-earth:noldorin_vase",
+              "properties": [
+                "mended"
+              ]
+            }
+          ]
         }
       ],
       "conditions": [

@@ -138,7 +138,7 @@ public class BroadleafTrunkPlacer extends ProceduralTreePlacer {
             leafLine = low - 1;
         }
         addLowBranch(lowRandom, points, base, height, radius, count);
-        colonize(tree, points, random, radius, crownH, base.y + 3);
+        colonize(tree, points, random, radius, crownH, base.y + growth.crownFloor());
         return new Shape(base, leafLine - 2, centre.y);
     }
 

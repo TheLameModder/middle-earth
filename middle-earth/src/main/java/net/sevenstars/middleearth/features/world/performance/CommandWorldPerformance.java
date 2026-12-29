@@ -49,6 +49,7 @@ public final class CommandWorldPerformance {
         source.sendFeedback(() -> Text.literal("  Active NPCs: %.0f (full detail %.0f, reduced %.0f, held %.0f, asleep %.0f)".formatted(
                 report.activeNpcs(), kinds[0], kinds[1], kinds[2], kinds[3])), false);
         source.sendFeedback(() -> Text.literal("  Path searches refused by the shared queue: %.1f a second".formatted(report.refusedPerSecond())), false);
+        source.sendFeedback(() -> Text.literal("  Path starts let past the cap for long waiters: %.1f a second".formatted(report.overduePerSecond())), false);
         return show(context);
     }
 

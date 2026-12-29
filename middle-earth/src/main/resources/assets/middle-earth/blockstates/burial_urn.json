@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "middle-earth:block/mended_burial_urn"
+    },
+    "facing=east": {
+      "model": "middle-earth:block/mended_burial_urn",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "middle-earth:block/mended_burial_urn",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "middle-earth:block/mended_burial_urn",
+      "y": 270
+    }
+  }
+}

@@ -25,6 +25,9 @@ public class ItemTagsME {
     public static TagKey<Item> BROKEN_RELIC_SHIELDS = TagKey.of(RegistryKeys.ITEM, MiddleEarth.id("broken_relic_shields"));
     public static TagKey<Item> REPAIRS_BURZUM_STEEL_ARMOR = TagKey.of(RegistryKeys.ITEM, MiddleEarth.id("repairs_burzum_steel_armor"));
 
+    /** Any wooden table, as a crafting ingredient. */
+    public static TagKey<Item> WOODEN_TABLES = TagKey.of(RegistryKeys.ITEM, MiddleEarth.id("wooden_tables"));
+
     public static TagKey<Item> BONE_TOOL_MATERIALS = TagKey.of(RegistryKeys.ITEM, MiddleEarth.id("bone_tool_materials"));
     public static TagKey<Item> COPPER_TOOL_MATERIALS = TagKey.of(RegistryKeys.ITEM, MiddleEarth.id("copper_tool_materials"));
     public static TagKey<Item> BRONZE_TOOL_MATERIALS = TagKey.of(RegistryKeys.ITEM, MiddleEarth.id("bronze_tool_materials"));

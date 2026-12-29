@@ -1,6 +1,20 @@
 {
   "replace": false,
   "values": [
+    "middle-earth:smoked_sturgeon",
+    "middle-earth:dried_sturgeon",
+    "middle-earth:smoked_carp",
+    "middle-earth:dried_carp",
+    "middle-earth:smoked_perch",
+    "middle-earth:dried_perch",
+    "middle-earth:smoked_pike",
+    "middle-earth:dried_pike",
+    "middle-earth:smoked_blind_cave_fish",
+    "middle-earth:dried_blind_cave_fish",
+    "middle-earth:smoked_salmon",
+    "middle-earth:dried_salmon",
+    "middle-earth:smoked_cod",
+    "middle-earth:dried_cod",
     "minecraft:cooked_salmon",
     "minecraft:cooked_cod"
   ]

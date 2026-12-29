@@ -46,11 +46,9 @@ import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.entity.beasts.AbstractBeastEntity;
 import net.sevenstars.middleearth.entity.goals.BeastRevengeGoal;
 import net.sevenstars.middleearth.features.npcs.NpcEntity;
-import net.sevenstars.middleearth.features.npcs.classes.NpcClass;
-import net.sevenstars.middleearth.registries.content.races.RaceRegistry;
+import net.sevenstars.middleearth.features.wildlife.MountRiders;
 import net.sevenstars.middleearth.resources.datas.common.DispositionType;
 import net.sevenstars.middleearth.resources.datas.common.RaceType;
-import net.sevenstars.middleearth.utils.PlayerUtil;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -58,41 +56,72 @@ import java.util.List;
 /**
  * The Stoutsnout, a stocky boar bred by the Dwarves of the Iron Hills and Erebor. Only a Dwarf, or a creative player,
  * can tame and ride one. It takes a saddle and saddlebags, and wears cosmetic tusk caps fitted with their material.
+ * Set to forage, a tame one roots for truffles near its owner. Now and then a Great Stoutsnout runs with a wild herd,
+ * or is born to a pair.
  */
 public class StoutsnoutEntity extends AbstractBeastEntity {
     public static final String DWARVES_ONLY = "message." + MiddleEarth.MOD_ID + ".stoutsnout_boar.dwarves_only";
+    public static final String FORAGING = "message." + MiddleEarth.MOD_ID + ".stoutsnout_boar.foraging";
+    public static final String STAYING = "message." + MiddleEarth.MOD_ID + ".stoutsnout_boar.staying";
+    public static final byte SNIFF_STATUS = 80, DIG_STATUS = 81;
+    /** The lengths of the sniff and dig animations. */
+    public static final int SNIFF_TICKS = 80, DIG_TICKS = 35;
     private static final List<RaceType> RIDERS = List.of(RaceType.DWARF);
     private static final TrackedData<Integer> SKIN = DataTracker.registerData(StoutsnoutEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<Integer> TRIM = DataTracker.registerData(StoutsnoutEntity.class, TrackedDataHandlerRegistry.INTEGER);
     public static final int SKINS = 3;
-    private static final float MIN_HEALTH = 30, MAX_HEALTH = 36;
-    private static final double MIN_SPEED = 0.18, MAX_SPEED = 0.22, MIN_JUMP = 0.42, MAX_JUMP = 0.48;
+
+    /** The range a boar's health, speed and jump are drawn from; its young are bred within it. */
+    public record Stats(float minHealth, float maxHealth, double minSpeed, double maxSpeed, double minJump, double maxJump) {
+    }
+
+    private static final Stats STATS = new Stats(30, 36, 0.18, 0.22, 0.42, 0.48);
 
     public final AnimationState sniffAnimationState = new AnimationState();
     public final AnimationState digAnimationState = new AnimationState();
     private int flourishTicks;
+    private boolean foraging;
 
     public StoutsnoutEntity(EntityType<? extends AbstractBeastEntity> type, World world) {
         super(type, world);
     }
 
     public static DefaultAttributeContainer.Builder createStoutsnoutAttributes() {
+        return attributes(STATS, 0.5, 4.0);
+    }
+
+    protected static DefaultAttributeContainer.Builder attributes(Stats stats, double knockbackResistance, double attackDamage) {
         return AnimalEntity.createAnimalAttributes()
-                .add(EntityAttributes.MAX_HEALTH, MIN_HEALTH)
-                .add(EntityAttributes.MOVEMENT_SPEED, MIN_SPEED)
-                .add(EntityAttributes.JUMP_STRENGTH, MIN_JUMP)
-                .add(EntityAttributes.KNOCKBACK_RESISTANCE, 0.5)
-                .add(EntityAttributes.ATTACK_DAMAGE, 4.0)
+                .add(EntityAttributes.MAX_HEALTH, stats.minHealth())
+                .add(EntityAttributes.MOVEMENT_SPEED, stats.minSpeed())
+                .add(EntityAttributes.JUMP_STRENGTH, stats.minJump())
+                .add(EntityAttributes.KNOCKBACK_RESISTANCE, knockbackResistance)
+                .add(EntityAttributes.ATTACK_DAMAGE, attackDamage)
                 .add(EntityAttributes.FOLLOW_RANGE, 24.0)
                 .add(EntityAttributes.STEP_HEIGHT, 1.0)
                 .add(EntityAttributes.SAFE_FALL_DISTANCE, 6.0);
     }
 
+    public Stats stats() {
+        return STATS;
+    }
+
+    /** How much likelier than a Stoutsnout it is to turn up a truffle. */
+    public float truffleFindBonus() {
+        return 1.0F;
+    }
+
+    public float secondTruffleChance() {
+        return 0.0F;
+    }
+
     @Override
     protected void initAttributes(Random random) {
-        getAttributeInstance(EntityAttributes.MAX_HEALTH).setBaseValue(MIN_HEALTH + random.nextInt(4) + random.nextInt(4));
-        getAttributeInstance(EntityAttributes.MOVEMENT_SPEED).setBaseValue(MIN_SPEED + spread(random) * (MAX_SPEED - MIN_SPEED));
-        getAttributeInstance(EntityAttributes.JUMP_STRENGTH).setBaseValue(MIN_JUMP + spread(random) * (MAX_JUMP - MIN_JUMP));
+        Stats stats = stats();
+        int healthSteps = (int) (stats.maxHealth() - stats.minHealth()) / 2 + 1;
+        getAttributeInstance(EntityAttributes.MAX_HEALTH).setBaseValue(stats.minHealth() + random.nextInt(healthSteps) + random.nextInt(healthSteps));
+        getAttributeInstance(EntityAttributes.MOVEMENT_SPEED).setBaseValue(stats.minSpeed() + spread(random) * (stats.maxSpeed() - stats.minSpeed()));
+        getAttributeInstance(EntityAttributes.JUMP_STRENGTH).setBaseValue(stats.minJump() + spread(random) * (stats.maxJump() - stats.minJump()));
     }
 
     private static double spread(Random random) {
@@ -105,9 +134,10 @@ public class StoutsnoutEntity extends AbstractBeastEntity {
         goalSelector.add(2, new MeleeAttackGoal(this, 1.6, false));
         goalSelector.add(3, new AnimalMateGoal(this, 1.0));
         goalSelector.add(4, new TemptGoal(this, 1.1, this::isBreedingItem, false));
-        goalSelector.add(5, new WanderAroundFarGoal(this, 1.0));
-        goalSelector.add(6, new LookAtEntityGoal(this, PlayerEntity.class, 6.0F));
-        goalSelector.add(7, new LookAroundGoal(this));
+        goalSelector.add(5, new TruffleForageGoal(this));
+        goalSelector.add(6, new WanderAroundFarGoal(this, 1.0));
+        goalSelector.add(7, new LookAtEntityGoal(this, PlayerEntity.class, 6.0F));
+        goalSelector.add(8, new LookAroundGoal(this));
         targetSelector.add(1, new BeastRevengeGoal(this, new Class[0]).setGroupRevenge());
     }
 
@@ -123,6 +153,7 @@ public class StoutsnoutEntity extends AbstractBeastEntity {
         super.writeCustomData(view);
         view.putInt("Skin", getSkin());
         view.putInt("Trim", getTrim().ordinal());
+        view.putBoolean("Foraging", foraging);
     }
 
     @Override
@@ -130,12 +161,34 @@ public class StoutsnoutEntity extends AbstractBeastEntity {
         super.readCustomData(view);
         dataTracker.set(SKIN, Math.floorMod(view.getInt("Skin", 0), SKINS));
         dataTracker.set(TRIM, StoutsnoutTrim.byIndex(view.getInt("Trim", 0)).ordinal());
+        foraging = view.getBoolean("Foraging", false);
     }
 
+    /** The first of a wild herd now and then brings a Great Stoutsnout along. */
     @Override
     public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason reason, @Nullable EntityData data) {
         dataTracker.set(SKIN, random.nextInt(SKINS));
+        if (data == null && getType() == Stoutsnouts.STOUTSNOUT_BOAR && (reason == SpawnReason.NATURAL || reason == SpawnReason.CHUNK_GENERATION)
+                && StoutsnoutHerds.wildGreat(random))
+            bringGreat(world, difficulty, reason);
         return super.initialize(world, difficulty, reason, data);
+    }
+
+    private void bringGreat(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason reason) {
+        GreatStoutsnoutEntity great = Stoutsnouts.GREAT_STOUTSNOUT.create(world.toServerWorld(), reason);
+        if (great == null) return;
+        great.refreshPositionAndAngles(getX(), getY(), getZ(), random.nextFloat() * 360.0F, 0.0F);
+        if (!world.isSpaceEmpty(great)) return;
+        great.initialize(world, difficulty, reason, new PassiveData(false));
+        world.spawnEntityAndPassengers(great);
+    }
+
+    public boolean isForaging() {
+        return foraging;
+    }
+
+    public void setForaging(boolean foraging) {
+        this.foraging = foraging;
     }
 
     public int getSkin() {
@@ -150,20 +203,20 @@ public class StoutsnoutEntity extends AbstractBeastEntity {
         dataTracker.set(TRIM, trim.ordinal());
     }
 
-    public static boolean mayHandle(PlayerEntity player) {
-        return PlayerUtil.isOfRace(player, RIDERS) || player.isCreative();
+    public boolean mayHandle(PlayerEntity player) {
+        return MountRiders.fits(getType(), RIDERS, player);
     }
 
-    /** Dwarf characters ride it too. */
-    public static boolean mayRide(NpcEntity npc) {
-        NpcClass npcClass = npc.getNpcClass();
-        return npcClass != null && RaceRegistry.DWARF.getValue().equals(npcClass.getRace());
+    /** Characters of the same peoples ride it too. */
+    public boolean mayRide(NpcEntity npc) {
+        return MountRiders.fits(getType(), RIDERS, npc);
     }
 
     // the server alone decides who rides, so /ride and every other mounting path keeps to Dwarves;
-    // no other creature is carried
+    // no other creature is carried, and young ones carry no one
     @Override
     protected boolean canAddPassenger(Entity passenger) {
+        if (isBaby()) return false;
         if (!getEntityWorld().isClient()) {
             boolean fits = passenger instanceof PlayerEntity player ? mayHandle(player)
                 : passenger instanceof NpcEntity npc && mayRide(npc);
@@ -200,6 +253,11 @@ public class StoutsnoutEntity extends AbstractBeastEntity {
             return ActionResult.PASS;
         }
         if (isTame()) {
+            if (player.isSneaking() && isCommandItem(stack) && player == getOwner()) {
+                foraging = !foraging;
+                player.sendMessage(Text.translatable(foraging ? FORAGING : STAYING), true);
+                return ActionResult.SUCCESS_SERVER;
+            }
             if (isBreedingItem(stack)) {
                 if (getHealth() < getMaxHealth()) {
                     stack.decrementUnlessCreative(1, player);
@@ -231,7 +289,9 @@ public class StoutsnoutEntity extends AbstractBeastEntity {
     @Override
     @Nullable
     public PassiveEntity createChild(ServerWorld world, PassiveEntity mate) {
-        StoutsnoutEntity child = Stoutsnouts.STOUTSNOUT_BOAR.create(world, SpawnReason.BREEDING);
+        int greatParents = (this instanceof GreatStoutsnoutEntity ? 1 : 0) + (mate instanceof GreatStoutsnoutEntity ? 1 : 0);
+        EntityType<? extends StoutsnoutEntity> type = StoutsnoutHerds.bredGreat(greatParents, random) ? Stoutsnouts.GREAT_STOUTSNOUT : Stoutsnouts.STOUTSNOUT_BOAR;
+        StoutsnoutEntity child = type.create(world, SpawnReason.BREEDING);
         if (child != null) {
             int skin = random.nextInt(9) < 8 ? (random.nextBoolean() ? getSkin() : ((StoutsnoutEntity) mate).getSkin()) : random.nextInt(SKINS);
             child.dataTracker.set(SKIN, skin);
@@ -240,11 +300,13 @@ public class StoutsnoutEntity extends AbstractBeastEntity {
         return child;
     }
 
+    // within the young one's own range, so a Great one born to a common pair still grows Great
     @Override
     protected void setChildAttributes(PassiveEntity other, AbstractHorseEntity child) {
-        setChildAttribute(other, child, EntityAttributes.MAX_HEALTH, MIN_HEALTH, MAX_HEALTH);
-        setChildAttribute(other, child, EntityAttributes.MOVEMENT_SPEED, MIN_SPEED, MAX_SPEED);
-        setChildAttribute(other, child, EntityAttributes.JUMP_STRENGTH, MIN_JUMP, MAX_JUMP);
+        Stats stats = ((StoutsnoutEntity) child).stats();
+        setChildAttribute(other, child, EntityAttributes.MAX_HEALTH, stats.minHealth(), stats.maxHealth());
+        setChildAttribute(other, child, EntityAttributes.MOVEMENT_SPEED, stats.minSpeed(), stats.maxSpeed());
+        setChildAttribute(other, child, EntityAttributes.JUMP_STRENGTH, stats.minJump(), stats.maxJump());
     }
 
     @Override
@@ -289,7 +351,7 @@ public class StoutsnoutEntity extends AbstractBeastEntity {
 
     @Override
     public List<RaceType> getCompatibleRaces() {
-        return RIDERS;
+        return MountRiders.racesFor(getType(), RIDERS);
     }
 
     @Override
@@ -332,7 +394,20 @@ public class StoutsnoutEntity extends AbstractBeastEntity {
         if (idle && flourishTicks <= 0 && random.nextInt(500) == 0) {
             boolean sniff = random.nextBoolean();
             (sniff ? sniffAnimationState : digAnimationState).start(age);
-            flourishTicks = sniff ? 80 : 35;
+            flourishTicks = sniff ? SNIFF_TICKS : DIG_TICKS;
+        }
+    }
+
+    /** The server says when a forager sniffs and digs, so the client plays it then. */
+    @Override
+    public void handleStatus(byte status) {
+        if (status == SNIFF_STATUS || status == DIG_STATUS) {
+            boolean sniff = status == SNIFF_STATUS;
+            (sniff ? digAnimationState : sniffAnimationState).stop();
+            (sniff ? sniffAnimationState : digAnimationState).start(age);
+            flourishTicks = sniff ? SNIFF_TICKS : DIG_TICKS;
+        } else {
+            super.handleStatus(status);
         }
     }
 

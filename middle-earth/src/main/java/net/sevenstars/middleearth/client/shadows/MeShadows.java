@@ -1,5 +1,6 @@
 package net.sevenstars.middleearth.client.shadows;
 
+import net.sevenstars.middleearth.client.sky.SunPath;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
@@ -108,6 +109,8 @@ public final class MeShadows {
     private static MappableRingBuffer contactUbo, applyUbo, mapsUbo, horizonUbo, lightsUbo;
     private static final GpuTiming TOTAL = new GpuTiming(""), MAPS = new GpuTiming("maps ");
     private static GpuTexture scene, half;
+    // the half-resolution terms were worked out this frame with the sun casting (the water's glint reads them)
+    private static boolean sunTermsReady;
     private static GpuTextureView sceneView, halfView;
 
     private MeShadows() {
@@ -136,7 +139,13 @@ public final class MeShadows {
         return MeOptions.shadows();
     }
 
+    /** This frame's sun shadow terms for the opaque scene (r: the sun's light, 1 lit), or null when none were worked out. */
+    public static GpuTextureView sunTerms() {
+        return sunTermsReady ? halfView : null;
+    }
+
     private static void draw() {
+        sunTermsReady = false;
         MinecraftClient client = MinecraftClient.getInstance();
         ClientWorld world = client.world;
         // under Sodium or a shader pack our terrain shader isn't drawing, so there is no tag to clear either
@@ -159,12 +168,13 @@ public final class MeShadows {
         Vector3f light = new Vector3f(0, 1, 0);
         if (level > 0) {
             // the sun (or the moon by night) along the same path the clouds light themselves by
-            float phi = skyAngle(world.getTimeOfDay(), tickProgress) * MathHelper.TAU;
+            float phi = SunPath.skyAngle(world.getTimeOfDay(), tickProgress) * MathHelper.TAU;
             float sunX = -MathHelper.sin(phi), sunY = MathHelper.cos(phi);
             day = sunY > -0.05f;
             float elevation = Math.abs(sunY);
             strength = (day ? 0.9f : 0.35f) * MathHelper.clamp(elevation * 5f - 0.1f, 0f, 1f);
-            strength *= 1f - 0.8f * world.getRainGradient(tickProgress);
+            float rainNow = world.getRainGradient(tickProgress);
+            strength *= 1f - 0.8f * rainNow;
             light.set(day ? sunX : -sunX, day ? sunY : -sunY, 0).normalize();
         } else {
             MeShadowMaps.close();
@@ -262,6 +272,7 @@ public final class MeShadows {
             pass.bindTexture("SceneSampler", sceneView, nearest);
             pass.draw(0, 3);
         }
+        sunTermsReady = level > 0 && strength > 0.01f;
         try (RenderPass pass = encoder.createRenderPass(() -> "ME shadow apply", main.getColorAttachmentView(), OptionalInt.empty(), null, OptionalDouble.empty())) {
             pass.setPipeline(APPLY);
             pass.setUniform("MeShadowApply", applyUbo.getBlocking());
@@ -295,19 +306,13 @@ public final class MeShadows {
     }
 
     private static void closeTargets() {
+        sunTermsReady = false;
         if (sceneView != null) sceneView.close();
         if (scene != null) scene.close();
         if (halfView != null) halfView.close();
         if (half != null) half.close();
         scene = half = null;
         sceneView = halfView = null;
-    }
-
-    // vanilla's sky angle curve, as the clouds use it
-    private static float skyAngle(long timeOfDay, float tickProgress) {
-        double d = MathHelper.fractionalPart((timeOfDay + tickProgress) / 24000.0 - 0.25);
-        double e = 0.5 - Math.cos(d * Math.PI) / 2.0;
-        return (float) (d * 2.0 + e) / 3.0f;
     }
 
     /** GPU time of the shadow passes from timestamp queries (no clash with vanilla's elapsed-time query), logged every 30 s. */

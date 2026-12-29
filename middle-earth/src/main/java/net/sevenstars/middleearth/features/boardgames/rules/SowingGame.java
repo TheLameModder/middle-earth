@@ -190,7 +190,7 @@ public class SowingGame implements CellGame {
 
     @Override
     public void load(int[] data) {
-        if (data == null || data.length != 7 + PITS || data[0] != VERSION) {
+        if (data == null || data.length != 7 + PITS || data[0] != VERSION || !valid(data)) {
             reset();
             return;
         }
@@ -201,5 +201,17 @@ public class SowingGame implements CellGame {
         stores[1] = data[5];
         lastSown = data[6];
         System.arraycopy(data, 7, pits, 0, PITS);
+    }
+
+    /** Every seed is still on the board or in a store, so the counts must add back up to {@link #TOTAL}. */
+    private static boolean valid(int[] data) {
+        if (!SavedValues.outcome(data[2]) || !SavedValues.within(data[3], 0, QUIET_LIMIT)
+            || !SavedValues.cellOrNone(data[6], PITS) || !SavedValues.allWithin(data, 4, 2, 0, TOTAL)
+            || !SavedValues.allWithin(data, 7, PITS, 0, TOTAL)) {
+            return false;
+        }
+        int seeds = data[4] + data[5];
+        for (int i = 7; i < 7 + PITS; i++) seeds += data[i];
+        return seeds == TOTAL;
     }
 }

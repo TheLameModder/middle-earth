@@ -21,6 +21,9 @@
           ]
         }
       ]
+    },
+    {
+      "processor_type": "middle-earth:rack_fill"
     }
   ]
 }

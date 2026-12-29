@@ -34,6 +34,7 @@ public final class WeatherClientSetup implements ClientModInitializer {
             net.sevenstars.middleearth.common.weather.WeatherClock.setClient(null);
             SkyProfiles.setServer(null);
             FogProfiles.setServer(null);
+            DustFog.clear();
         });
         ClientTickEvents.END_WORLD_TICK.register(w -> {
             CalendarDebugEntry.register();
@@ -44,6 +45,7 @@ public final class WeatherClientSetup implements ClientModInitializer {
             if (DimensionRegistryME.isInMiddleEarth(w)) {
                 AshFall.tick(w);
                 Blizzard.tick(w);
+                DustFog.tick(w);
                 WeatherCues.tick(w);
             }
         });

@@ -91,16 +91,8 @@ public abstract class AbstractShapingAnvilBlock extends BlockWithEntity {
                 player.resetTicksSinceLastAttack();
                 player.incrementStat(Stats.USED.getOrCreateStat(hammer));
                 stack.use(world, player, Hand.MAIN_HAND);
-                stack.damage(1, player, EquipmentSlot.MAINHAND);
-                if (blockEntity instanceof ShapingAnvilBlockEntity shapingAnvilBlockEntity) {
-                    ServerWorld serverWorld = (ServerWorld) world;
-                    shapingAnvilBlockEntity.striker = player;
-                    try {
-                        shapingAnvilBlockEntity.bonk(shapingAnvilBlockEntity, serverWorld, stack);
-                    } finally {
-                        shapingAnvilBlockEntity.striker = null;
-                    }
-                }
+                if (blockEntity instanceof ShapingAnvilBlockEntity anvil) anvil.strikeAs((ServerWorld) world, player, stack);
+                else stack.damage(1, player, EquipmentSlot.MAINHAND);
             }
         }
     }

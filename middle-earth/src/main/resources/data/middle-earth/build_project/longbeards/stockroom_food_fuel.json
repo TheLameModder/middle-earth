@@ -1,0 +1,8 @@
+{
+  "template": "middle-earth:longbeards/rooms/provision_store",
+  "replaces": ["middle-earth:longbeards/rooms/alcove_stores", "middle-earth:longbeards/rooms/alcove_tools", "middle-earth:longbeards/rooms/alcove_shrine"],
+  "structures": ["middle-earth:longbeards_hall", "middle-earth:longbeards_hold", "middle-earth:longbeards_deep"],
+  "first_stage": "delving",
+  "room": "stockroom_food_fuel",
+  "processors": "middle-earth:longbeards_regional"
+}

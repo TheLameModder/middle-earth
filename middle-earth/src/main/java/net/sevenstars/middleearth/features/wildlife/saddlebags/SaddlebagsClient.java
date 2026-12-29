@@ -55,7 +55,7 @@ public final class SaddlebagsClient {
                 EntityType.HORSE, Mount.HORSE, EntityType.DONKEY, Mount.DONKEY, EntityType.MULE, Mount.MULE,
                 ShirePonies.SHIRE_PONY, Mount.PONY, EntityType.CAMEL, Mount.CAMEL,
                 EntitiesME.BROADHOOF_GOAT, Mount.BROADHOOF_GOAT, EntitiesME.GREAT_HORN, Mount.GREAT_HORN, EntitiesME.WARG, Mount.WARG,
-                Stoutsnouts.STOUTSNOUT_BOAR, Mount.STOUTSNOUT);
+                Stoutsnouts.STOUTSNOUT_BOAR, Mount.STOUTSNOUT, Stoutsnouts.GREAT_STOUTSNOUT, Mount.STOUTSNOUT);
 
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             Mount mount = mounts.get(type);

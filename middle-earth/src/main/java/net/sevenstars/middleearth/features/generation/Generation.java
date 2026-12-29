@@ -7,12 +7,16 @@ import net.sevenstars.middleearth.features.generation.caves.Caves;
 import net.sevenstars.middleearth.features.generation.dimension.DimensionRegistryME;
 import net.sevenstars.middleearth.features.generation.gen.CustomWorldGeneration;
 import net.sevenstars.middleearth.features.generation.map.MapPreparation;
+import net.sevenstars.middleearth.features.generation.placement.SitedStructures;
 import net.sevenstars.middleearth.features.generation.ruins.Ruins;
+import net.sevenstars.middleearth.features.generation.worldfeatures.snow.SnowCoverPlacementModifier;
 
 public class Generation {
     public static void register() {
         StartInMiddleEarth.register();
+        SitedStructures.register();
         Caves.register();
+        SnowCoverPlacementModifier.register();
         Ruins.register();
         DeepSpawner.register();
 

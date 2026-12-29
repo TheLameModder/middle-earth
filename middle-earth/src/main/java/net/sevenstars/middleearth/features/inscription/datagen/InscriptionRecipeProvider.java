@@ -1,6 +1,7 @@
 package net.sevenstars.middleearth.features.inscription.datagen;
 
 import net.sevenstars.middleearth.datageneration.providers.recipes.RecipeProvider;
+import net.sevenstars.middleearth.datageneration.providers.recipes.RecipeUnlockIndex;
 
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
 import net.minecraft.data.recipe.RecipeExporter;
@@ -26,8 +27,8 @@ import java.util.concurrent.CompletableFuture;
 public class InscriptionRecipeProvider extends RecipeProvider {
     private final CompletableFuture<RegistryWrapper.WrapperLookup> registryLookup;
 
-    public InscriptionRecipeProvider(FabricDataOutput output, CompletableFuture<RegistryWrapper.WrapperLookup> registriesFuture) {
-        super(output, registriesFuture);
+    public InscriptionRecipeProvider(FabricDataOutput output, CompletableFuture<RegistryWrapper.WrapperLookup> registriesFuture, RecipeUnlockIndex unlocks) {
+        super(output, registriesFuture, unlocks);
 
         this.registryLookup = registriesFuture;
     }
@@ -53,7 +54,8 @@ public class InscriptionRecipeProvider extends RecipeProvider {
     }
 
     @Override
-    protected RecipeGenerator getRecipeGenerator(RegistryWrapper.WrapperLookup wrapperLookup, RecipeExporter recipeExporter) {
+    protected RecipeGenerator getRecipeGenerator(RegistryWrapper.WrapperLookup wrapperLookup, RecipeExporter untracked) {
+        RecipeExporter recipeExporter = unlockTracked(untracked);
         return new RecipeGenerator(wrapperLookup, recipeExporter) {
             @Override
             public void generate() {

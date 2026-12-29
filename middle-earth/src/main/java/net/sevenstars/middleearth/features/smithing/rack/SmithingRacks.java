@@ -6,8 +6,11 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.piston.PistonBehavior;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.item.Item;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.tag.TagKey;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.block.registration.BlockEntityRegistryME;
 import net.sevenstars.middleearth.common.registration.BlockRegistrar;
 import net.sevenstars.middleearth.common.registration.ItemRegistrar;
@@ -20,11 +23,16 @@ import java.util.List;
 public class SmithingRacks {
     private static final ItemRegistrar DECOR = ItemRegistrar.forGroup(ItemGroupsME.DECORATIVES_BLOCKS_CONTENT);
 
-    // the long rack: 2 wide, 2 high, five weapons between its posts
+    /** Racked point down with the hilt up: swords and daggers. */
+    public static final TagKey<Item> RACK_BLADE_DOWN = TagKey.of(RegistryKeys.ITEM, MiddleEarth.id("rack_blade_down"));
+    /** Racked head up even if also blade-down, for polearms that sit in the sword tag. */
+    public static final TagKey<Item> RACK_HEAD_UP = TagKey.of(RegistryKeys.ITEM, MiddleEarth.id("rack_head_up"));
+
+    // the long rack: 2 wide, 2 high, three weapons between its posts
     public static final Showpiece WEAPON_RACK_DOUBLE_SHAPE = new Showpiece(footprint(0, 1, 0, 1, 0, 0),
         List.of(new Box(0, 0, 2, 32, 26, 14)));
     public static final Block WEAPON_RACK_DOUBLE = BlockRegistrar.register("weapon_rack_double",
-        settings -> new WeaponRackBlock(settings, () -> WEAPON_RACK_DOUBLE_SHAPE, () -> SmithingRacks.WEAPON_RACK_PART, 1F, 6, 11, 16, 21, 26),
+        settings -> new WeaponRackBlock(settings, () -> WEAPON_RACK_DOUBLE_SHAPE, () -> SmithingRacks.WEAPON_RACK_PART, 6, 16, 26),
         AbstractBlock.Settings.copy(Blocks.OAK_PLANKS).strength(1.5F).nonOpaque().pistonBehavior(PistonBehavior.BLOCK));
     public static final Block WEAPON_RACK_PART = BlockRegistrar.register("weapon_rack_part",
         settings -> new ShowpiecePartBlock(settings, () -> WEAPON_RACK_DOUBLE_SHAPE, () -> WEAPON_RACK_DOUBLE),
@@ -32,10 +40,10 @@ public class SmithingRacks {
     public static final Item WEAPON_RACK_DOUBLE_ITEM = DECOR.register("weapon_rack_double",
         settings -> new ShowpieceItem(WEAPON_RACK_DOUBLE, WEAPON_RACK_PART, settings), new Item.Settings().useBlockPrefixedTranslationKey());
 
-    // the short rack: one block, three weapons
+    // the short rack: one block, two weapons
     public static final Showpiece WEAPON_RACK_SHAPE = new Showpiece(List.of(), List.of(new Box(0, 0, 4, 16, 16, 12)));
     public static final Block WEAPON_RACK = BlockRegistrar.register("weapon_rack",
-        settings -> new WeaponRackBlock(settings, () -> WEAPON_RACK_SHAPE, () -> SmithingRacks.WEAPON_RACK_PART, 0.7F, 4.5F, 8, 11.5F),
+        settings -> new WeaponRackBlock(settings, () -> WEAPON_RACK_SHAPE, () -> SmithingRacks.WEAPON_RACK_PART, 3.5F, 12.5F),
         AbstractBlock.Settings.copy(Blocks.OAK_PLANKS).strength(1.5F).nonOpaque().pistonBehavior(PistonBehavior.BLOCK));
     public static final Item WEAPON_RACK_ITEM = DECOR.register("weapon_rack",
         settings -> new ShowpieceItem(WEAPON_RACK, WEAPON_RACK_PART, settings), new Item.Settings().useBlockPrefixedTranslationKey());

@@ -1,0 +1,7 @@
+{
+  "parent": "middle-earth:block/basalt_statue_bottom",
+  "textures": {
+    "0": "middle-earth:block/basalt_statue_aged",
+    "particle": "middle-earth:block/basalt_statue_aged"
+  }
+}

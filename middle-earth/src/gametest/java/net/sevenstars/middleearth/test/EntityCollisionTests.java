@@ -9,8 +9,8 @@ import net.minecraft.entity.MovementType;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.passive.CowEntity;
 import net.minecraft.entity.vehicle.BoatEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
@@ -38,12 +38,12 @@ public class EntityCollisionTests {
         floor(context);
         Entity cart = context.spawnEntity(EntityType.MINECART, new Vec3d(1.5, 1, 3.5));
         // a player in the world, so the search can find it
-        PlayerEntity player = context.createMockCreativeServerPlayerInWorld();
+        ServerPlayerEntity player = context.createMockCreativeServerPlayerInWorld();
         player.refreshPositionAndAngles(context.getAbsolute(new Vec3d(3.5, 1, 3.5)), 0, 0);
         try {
             assertBlocked(context, cart, player);
         } finally {
-            player.discard();
+            MockPlayers.logOut(context, player);
         }
     }
 

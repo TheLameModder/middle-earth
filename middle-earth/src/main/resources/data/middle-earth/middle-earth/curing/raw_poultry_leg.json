@@ -1,0 +1,7 @@
+{
+  "input": "middle-earth:raw_poultry_leg",
+  "look": "poultry_leg",
+  "air": {
+    "id": "middle-earth:dried_poultry_leg"
+  }
+}

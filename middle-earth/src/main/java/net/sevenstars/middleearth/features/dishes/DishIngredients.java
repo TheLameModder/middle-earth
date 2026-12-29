@@ -15,6 +15,7 @@ import net.minecraft.item.Items;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.tag.TagKey;
 import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.gen.GenerationStep;
@@ -24,23 +25,21 @@ import net.sevenstars.middleearth.block.special.plants.PickableWildCropBlock;
 import net.sevenstars.middleearth.block.special.plants.WildHarvest;
 import net.sevenstars.middleearth.common.feature.Feature;
 import net.sevenstars.middleearth.common.registration.ItemRegistrar;
-import net.sevenstars.middleearth.features.cooking.herb.Drying;
-import net.sevenstars.middleearth.features.deepcreatures.DeepCreatures;
+import net.sevenstars.middleearth.datageneration.content.TranslationEntries;
 import net.sevenstars.middleearth.features.drinks.GrainCropBlock;
-import net.sevenstars.middleearth.features.wildlife.EastFish;
-import net.sevenstars.middleearth.item.FoodItemsME;
 import net.sevenstars.middleearth.item.utils.ItemGroupsME;
 
-import java.util.Arrays;
 import java.util.Map;
 
 /**
- * What the dishes are made from: oats (sown from the grain), clotted cream and pickles from the crockpot, meat and fish
- * dried (or, for the fish, smoked) on the drying rack, and the names a plain crockpot stew takes from what went into it.
+ * What the dishes are made from: oats (sown from the grain), clotted cream and pickles from the crockpot, the road food
+ * cured on the drying rack (see features/curing), and the names a plain crockpot stew takes from what went into it.
  */
 public class DishIngredients implements Feature {
     private static final ItemRegistrar FOOD = ItemRegistrar.forGroup(ItemGroupsME.FOOD_CONTENTS);
     private static final ItemRegistrar RESOURCES = ItemRegistrar.forGroup(ItemGroupsME.RESOURCES_CONTENTS);
+    // road food (dried meat and fish) is eaten quickly
+    private static final float ROAD_FOOD_EAT_SECONDS = 0.8F;
 
     public static final RegistryKey<Registry<NamedStew>> NAMED_STEW = RegistryKey.ofRegistry(MiddleEarth.id("named_stew"));
 
@@ -58,7 +57,7 @@ public class DishIngredients implements Feature {
         .recipeRemainder(Items.BOWL).useRemainder(Items.BOWL).food(new FoodComponent(4, 2.4F, false)));
     // road food: keeps, stacks and is eaten quickly
     public static final Item DRIED_MEAT = FOOD.register("dried_meat", Item::new, new Item.Settings()
-        .food(new FoodComponent(5, 6.0F, false), ConsumableComponents.food().consumeSeconds(0.8F).build()));
+        .food(new FoodComponent(5, 6.0F, false), ConsumableComponents.food().consumeSeconds(ROAD_FOOD_EAT_SECONDS).build()));
     // each fish dries pale in the air, or smokes over a fire
     public static final Item DRIED_COD = roadFood("dried_cod", 5, 5.0F);
     public static final Item SMOKED_COD = roadFood("smoked_cod", 6, 7.2F);
@@ -75,8 +74,8 @@ public class DishIngredients implements Feature {
     public static final Item DRIED_STURGEON = roadFood("dried_sturgeon", 6, 7.2F);
     public static final Item SMOKED_STURGEON = roadFood("smoked_sturgeon", 8, 11.2F);
 
-    private static final String[] OATS_LANDS = {"shire", "shire_hills", "shire_edge", "barrow_downs", "the_white_downs", "north_downs",
-        "old_arthedain_meadow", "old_cardolan", "old_rhudaur_hill", "dale", "dale_meadow", "iron_hills_frontier", "iron_foothills"};
+    // the cool, wet north where wild oats grow; the biomes are listed in the tag
+    private static final TagKey<Biome> HAS_WILD_OATS = TagKey.of(RegistryKeys.BIOME, MiddleEarth.id("has_wild_oats"));
 
     private static final Map<String, String> NAMES = Map.ofEntries(
         Map.entry("block.middle-earth.oats_crop", "Oats"),
@@ -87,27 +86,17 @@ public class DishIngredients implements Feature {
 
     @Override
     public void register() {
-        NAMES.forEach(net.sevenstars.middleearth.datageneration.content.TranslationEntries.manualEntries::put);
+        NAMES.forEach(TranslationEntries.manualEntries::put);
         DynamicRegistries.register(NAMED_STEW, NamedStew.CODEC);
         CompostingChanceRegistry.INSTANCE.add(OATS, 0.3F);
         CompostingChanceRegistry.INSTANCE.add(WILD_OATS, 0.5F);
-        for (Item meat : new Item[]{Items.BEEF, Items.PORKCHOP, Items.MUTTON, FoodItemsME.RAW_HORSE}) Drying.add(meat, "meat", DRIED_MEAT, DRIED_MEAT);
-        Drying.add(Items.COD, "cod", DRIED_COD, SMOKED_COD);
-        Drying.add(Items.SALMON, "salmon", DRIED_SALMON, SMOKED_SALMON);
-        Drying.add(DeepCreatures.BLIND_CAVE_FISH_ITEM, "cave_fish", DRIED_BLIND_CAVE_FISH, SMOKED_BLIND_CAVE_FISH);
-        Drying.add(EastFish.PIKE, "pike", DRIED_PIKE, SMOKED_PIKE);
-        Drying.add(EastFish.PERCH, "perch", DRIED_PERCH, SMOKED_PERCH);
-        Drying.add(EastFish.CARP, "carp", DRIED_CARP, SMOKED_CARP);
-        Drying.add(EastFish.STURGEON, "sturgeon", DRIED_STURGEON, SMOKED_STURGEON);
-        @SuppressWarnings("unchecked")
-        RegistryKey<Biome>[] keys = Arrays.stream(OATS_LANDS).map(b -> RegistryKey.of(RegistryKeys.BIOME, MiddleEarth.id(b))).toArray(RegistryKey[]::new);
-        BiomeModifications.addFeature(BiomeSelectors.includeByKey(keys), GenerationStep.Feature.VEGETAL_DECORATION,
+        BiomeModifications.addFeature(BiomeSelectors.tag(HAS_WILD_OATS), GenerationStep.Feature.VEGETAL_DECORATION,
             RegistryKey.of(RegistryKeys.PLACED_FEATURE, MiddleEarth.id("patch_wild_oats")));
     }
 
     // keeps, stacks and is eaten quickly
-    private static Item roadFood(String name, int nutrition, float saturation) {
+    public static Item roadFood(String name, int nutrition, float saturation) {
         return FOOD.register(name, Item::new, new Item.Settings()
-            .food(new FoodComponent(nutrition, saturation, false), ConsumableComponents.food().consumeSeconds(0.8F).build()));
+            .food(new FoodComponent(nutrition, saturation, false), ConsumableComponents.food().consumeSeconds(ROAD_FOOD_EAT_SECONDS).build()));
     }
 }

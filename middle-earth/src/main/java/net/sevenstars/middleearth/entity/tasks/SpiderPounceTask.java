@@ -73,7 +73,6 @@ public class SpiderPounceTask<E extends MobEntity> extends MultiTickTask<E> {
 				//&& !serverWorld.getBlockState(mobEntity.getBlockPos()).isOf(Blocks.HONEY_BLOCK);
 		if (!validTerrain) {
 			mobEntity.getBrain().remember(MemoryModuleType.LONG_JUMP_COOLING_DOWN, 40);
-			System.out.println("Can't shouldRun, bad terrain, 40");
 		}
 
 		return validTerrain;
@@ -92,8 +91,6 @@ public class SpiderPounceTask<E extends MobEntity> extends MultiTickTask<E> {
 		//}
 
 		if (!canJump) { //&& mobEntity.getBrain().getOptionalRegisteredMemory(MemoryModuleType.LONG_JUMP_MID_JUMP).isEmpty()) {
-			System.out.println("Should not keep running... 50. StartPos present: " + startPos.isPresent() + " TargetST:"
-					+ targetSearchTime + ". Current Trgt: " + currentTarget + ". Potential Trgt: " + potentialTargets.size());
 			mobEntity.getBrain().remember(MemoryModuleType.LONG_JUMP_COOLING_DOWN, cooldownRange.get(mobEntity.getRandom()));
 		}
 
@@ -107,7 +104,6 @@ public class SpiderPounceTask<E extends MobEntity> extends MultiTickTask<E> {
 		if(targetEntity.isPresent()) {
 			LivingEntity value = targetEntity.get();
 			this.potentialTargets.add(new Target(value.getEntityPos(), 1));
-			System.out.println("add potential target pos");
 		}
 		this.targetSearchTime = 20;
 		this.startPos = Optional.of(mobEntity.getEntityPos());
@@ -117,7 +113,6 @@ public class SpiderPounceTask<E extends MobEntity> extends MultiTickTask<E> {
 	protected void keepRunning(ServerWorld serverWorld, E mobEntity, long l) {
 		if (this.currentTarget != null) {
 			if (l - this.targetPickedTime >= 40L) {
-				System.out.println("JUMP RUNNING!");
 				mobEntity.setYaw(mobEntity.bodyYaw);
 				mobEntity.setNoDrag(true);
 				double d = this.currentTarget.length();
@@ -130,7 +125,6 @@ public class SpiderPounceTask<E extends MobEntity> extends MultiTickTask<E> {
 			}
 		} else {
 			this.targetSearchTime--;
-			System.out.println("Searching target vec");
 			this.pickTarget(serverWorld, mobEntity, l);
 		}
 	}
@@ -140,7 +134,6 @@ public class SpiderPounceTask<E extends MobEntity> extends MultiTickTask<E> {
 		super.finishRunning(world, entity, time);
 		entity.getBrain().forget(MemoryModuleType.ATTACK_TARGET);
 		entity.getBrain().remember(MemoryModuleType.LONG_JUMP_COOLING_DOWN, this.cooldownRange.get(world.getRandom()));
-		System.out.println("FINISH POUNCE");
 	}
 
 	protected void pickTarget(ServerWorld world, E entity, long time) {

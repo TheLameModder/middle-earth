@@ -102,9 +102,9 @@ public class GemStudiesScreen extends Screen {
     private static List<Item> parts(LapidaryTools tools) {
         return tools == LapidaryTools.MASTERWORK
             ? List.of(ResourceItemsME.REFINED_FOCUSING_LENSES, ResourceItemsME.ENHANCED_GRINDING_WHEEL,
-                ResourceItemsME.CITRINE_BULLSEYE_LAMP, ResourceItemsME.STANDARD_PUMP)
+                ResourceItemsME.CITRINE_BULLSEYE_LAMP)
             : List.of(ResourceItemsME.EXQUISITE_FOCUSING_LENSES, ResourceItemsME.KHAZAD_GRINDING_WHEEL,
-                ResourceItemsME.MIRDAIN_BEAM_LAMP, ResourceItemsME.NUMENOREAN_PUMP);
+                ResourceItemsME.MIRDAIN_BEAM_LAMP);
     }
 
     private static Item tierIcon(LapidaryTools tools) {

@@ -10,6 +10,7 @@ import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricRecipeProvider;
 import net.fabricmc.fabric.api.recipe.v1.ingredient.DefaultCustomIngredients;
+import net.minecraft.data.DataWriter;
 import net.minecraft.advancement.AdvancementCriterion;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.advancement.criterion.ImpossibleCriterion;
@@ -30,11 +31,21 @@ import net.minecraft.registry.Registries;
 import net.minecraft.registry.tag.ItemTags;
 import net.sevenstars.middleearth.item.DecorativeItemsME;
 import net.sevenstars.middleearth.item.ResourceItemsME;
+import net.sevenstars.middleearth.utils.ItemTagsME;
 
 /** Recipes for the lost lapidary arts; locked until learned from a scroll. */
 public class LapidaryRecipeProvider extends FabricRecipeProvider {
-    public LapidaryRecipeProvider(FabricDataOutput output, CompletableFuture<RegistryWrapper.WrapperLookup> registriesFuture) {
+    private final RecipeUnlockIndex unlocks;
+
+    public LapidaryRecipeProvider(FabricDataOutput output, CompletableFuture<RegistryWrapper.WrapperLookup> registriesFuture, RecipeUnlockIndex unlocks) {
         super(output, registriesFuture);
+        this.unlocks = unlocks;
+        unlocks.track();
+    }
+
+    @Override
+    public CompletableFuture<?> run(DataWriter writer) {
+        return unlocks.finishing(super.run(writer));
     }
 
     @Override
@@ -44,7 +55,7 @@ public class LapidaryRecipeProvider extends FabricRecipeProvider {
 
     @Override
     protected RecipeGenerator getRecipeGenerator(RegistryWrapper.WrapperLookup wrapperLookup, RecipeExporter recipeExporter) {
-        return new RecipeGenerator(wrapperLookup, recipeExporter) {
+        return new RecipeGenerator(wrapperLookup, unlocks.wrap(recipeExporter)) {
             final RegistryWrapper.Impl<Item> itemLookup = registries.getOrThrow(RegistryKeys.ITEM);
             final AdvancementCriterion<?> never = Criteria.IMPOSSIBLE.create(new ImpossibleCriterion.Conditions());
 
@@ -61,6 +72,18 @@ public class LapidaryRecipeProvider extends FabricRecipeProvider {
                     .input('c', metal(ResourceItemsME.ROD, "steel"))
                     .input('p', ingredientFromTag(ItemTags.PLANKS))
                     .criterion(hasItem(Items.GRINDSTONE), conditionsFromItem(Items.GRINDSTONE))
+                    .offerTo(exporter);
+
+                ShapedRecipeJsonBuilder.create(itemLookup, RecipeCategory.DECORATIONS, DecorativeItemsME.GEM_STUDY_BENCH)
+                    .pattern("bnb")
+                    .pattern("cbg")
+                    .pattern(" t ")
+                    .input('b', ResourceItemsME.BRONZE_INGOT)
+                    .input('n', Items.GOLD_NUGGET)
+                    .input('c', ingredientFromTag(ItemTags.CANDLES))
+                    .input('g', Items.GLASS_PANE)
+                    .input('t', ingredientFromTag(ItemTagsME.WOODEN_TABLES))
+                    .criterion(hasItem(ResourceItemsME.BRONZE_INGOT), conditionsFromItem(ResourceItemsME.BRONZE_INGOT))
                     .offerTo(exporter);
 
                 for (LapidaryTools tools : LapidaryTools.values()) {

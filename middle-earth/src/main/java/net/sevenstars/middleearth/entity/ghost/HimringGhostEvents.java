@@ -5,15 +5,20 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.inventory.Inventory;
-import net.minecraft.registry.Registries;
+import net.minecraft.block.Block;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
+import net.sevenstars.middleearth.MiddleEarth;
 import org.jetbrains.annotations.Nullable;
 
 // What rouses the Himring ghosts besides brushing a dig spot (BrushableBlockEntityMixin): opening or breaking a
-// container, or disturbing the bones of the dead
+// container, or disturbing the bones of the dead (the ghost_guarded block tag)
 public final class HimringGhostEvents {
+    private static final TagKey<Block> GUARDED = TagKey.of(RegistryKeys.BLOCK, MiddleEarth.id("ghost_guarded"));
+
     private HimringGhostEvents() {
     }
 
@@ -30,6 +35,6 @@ public final class HimringGhostEvents {
     }
 
     private static boolean guarded(BlockState state, @Nullable BlockEntity blockEntity) {
-        return blockEntity instanceof Inventory || Registries.BLOCK.getId(state.getBlock()).getPath().endsWith("skeleton");
+        return blockEntity instanceof Inventory || state.isIn(GUARDED);
     }
 }

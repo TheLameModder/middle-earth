@@ -17,7 +17,7 @@ final class LookAroundBehaviour extends Behaviour {
 
     @Override
     boolean canStart(NpcEntity npc) {
-        return npc.getRandom().nextFloat() < LOOK_CHANCE;
+        return NpcDetail.chance(npc, LOOK_CHANCE);
     }
 
     @Override

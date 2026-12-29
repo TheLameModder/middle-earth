@@ -19,7 +19,8 @@ import java.nio.file.Path;
 
 /**
  * Region files see the region's cold pack (see ColdSaves): a chunk the file doesn't hold is read from the pack, and a
- * chunk saved or deleted here is cleared from the pack, so exactly one live copy exists.
+ * chunk saved or deleted here is cleared from the pack, so exactly one live copy exists. A chunk the file holds but
+ * can't read also falls back to the pack, with a warning, since an older copy beats regenerating it.
  *
  * The packed copy is cleared only after the region file has the new one and it is on disk: a save that throws, or a
  * crash or power cut part way, leaves the packed copy in place (and while both exist, the region file's copy wins).
@@ -29,11 +30,18 @@ public abstract class ColdRegionFileMixin {
     @Shadow @Final private Path path;
     @Shadow @Final private FileChannel channel;
 
+    @Shadow
+    private int getSectorData(ChunkPos pos) {
+        throw new AssertionError();
+    }
+
     @Inject(method = "getChunkInputStream", at = @At("RETURN"), cancellable = true)
     private void middleearth$readCold(ChunkPos pos, CallbackInfoReturnable<DataInputStream> cir) {
         if (cir.getReturnValue() != null) return;
         DataInputStream cold = ColdSaves.read(path, pos);
-        if (cold != null) cir.setReturnValue(cold);
+        if (cold == null) return;
+        if (getSectorData(pos) != 0) ColdSaves.servedOlderCopy(path, pos);
+        cir.setReturnValue(cold);
     }
 
     @Inject(method = "hasChunk", at = @At("RETURN"), cancellable = true)

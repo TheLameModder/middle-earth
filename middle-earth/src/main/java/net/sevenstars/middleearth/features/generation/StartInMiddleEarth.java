@@ -19,6 +19,7 @@ import net.minecraft.world.rule.GameRuleCategory;
 import net.minecraft.world.rule.GameRules;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.config.ServerConfigME;
+import net.sevenstars.middleearth.features.onboarding.OnboardingGate;
 import net.sevenstars.middleearth.network.packets.server2client.PacketForceOnboardingScreen;
 import net.sevenstars.middleearth.resources.persistent_datas.PlayerDataService;
 
@@ -64,6 +65,7 @@ public class StartInMiddleEarth {
         if(!isEnabled(server) || PlayerDataService.playerPassedOnboarding(player))
             return;
         awaitingPlayers.put(player.getUuid(), new HeldPosition(player.getEntityWorld().getRegistryKey(), player.getEntityPos()));
+        OnboardingGate.offerFirstJoin(player);
         ServerPlayNetworking.send(player, new PacketForceOnboardingScreen(ServerConfigME.DELAY_ON_TELEPORT_CONFIRMATION, player, true));
     }
 

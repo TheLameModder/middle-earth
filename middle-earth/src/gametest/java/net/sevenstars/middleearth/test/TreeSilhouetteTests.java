@@ -53,7 +53,8 @@ import java.util.stream.Stream;
 /**
  * Grows every tree the Middle-earth biomes place and saves, for the far view, each one's front and side
  * silhouette (the nearest block per pixel, one pixel per block) and each biome's expected trees per chunk by species.
- * Writes tree_silhouettes.json in the run directory. Run alone with -Dfabric-api.gametest.filter=*silhouette*.
+ * Writes tree_silhouettes.json in the run directory. Only runs with -Dmiddleearth.silhouettes=true; run it alone with
+ * -Dfabric-api.gametest.filter=*silhouette*.
  * Only new or changed trees are grown again: each tree keeps a fingerprint of its config and of the code that draws it
  * (its trunk, foliage and decorator classes, plus the shared procedural package), and an unchanged one is carried over
  * from the last file. -Dmiddleearth.silhouettes.full=true bakes everything.
@@ -71,6 +72,11 @@ public class TreeSilhouetteTests {
 
     @GameTest(maxTicks = 20)
     public void treeSilhouettes(TestContext context) throws IOException {
+        // it grows every biome tree, so a normal test run passes over it
+        if (!Boolean.getBoolean("middleearth.silhouettes")) {
+            context.complete();
+            return;
+        }
         ServerWorld world = context.getWorld();
         Registry<Biome> biomes = world.getRegistryManager().getOrThrow(RegistryKeys.BIOME);
         Map<String, Tree> trees = new LinkedHashMap<>();

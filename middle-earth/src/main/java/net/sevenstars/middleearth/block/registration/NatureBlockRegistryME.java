@@ -3,6 +3,7 @@ package net.sevenstars.middleearth.block.registration;
 import net.sevenstars.middleearth.features.building.WoodBlockSetRegistryME;
 import net.sevenstars.middleearth.block.special.plants.FruitLeavesBlock;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.FruitTrees;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.RegionalTrees;
 import net.sevenstars.middleearth.features.cooking.CookingItems;
 import net.sevenstars.middleearth.block.special.plants.SpiceLeavesBlock;
 import net.minecraft.block.MapColor;
@@ -26,6 +27,7 @@ import net.sevenstars.middleearth.block.special.*;
 import net.sevenstars.middleearth.block.special.hangingstuff.CustomHangingBlock;
 import net.sevenstars.middleearth.block.special.hangingstuff.HangingCobwebBlock;
 import net.sevenstars.middleearth.block.special.plants.*;
+import net.sevenstars.middleearth.block.special.saplings.SandSaplingBlock;
 import net.sevenstars.middleearth.block.special.saplings.VariantSaplingBlock;
 import net.sevenstars.middleearth.block.special.saplings.WeightedSaplingBlock;
 import net.sevenstars.middleearth.block.special.shelobiteeggs.ShelobiteLarvaEggBlock;
@@ -51,7 +53,9 @@ import net.minecraft.world.gen.feature.ConfiguredFeature;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import static net.sevenstars.middleearth.features.building.WoodBlockSetRegistryME.LEAVES_STRENGTH;
 import net.minecraft.block.enums.NoteBlockInstrument;
@@ -446,7 +450,7 @@ public class NatureBlockRegistryME {
     public static final Block VIOLET_CAPS = registerBlock("violet_caps",
             (settings) -> new MushroomPlantBlock(null, settings),AbstractBlock.Settings.copy(Blocks.BROWN_MUSHROOM), true);
     public static final Block WHITE_MUSHROOM = registerBlock("white_mushroom",
-            (settings) -> new MushroomPlantBlock(null, settings),AbstractBlock.Settings.copy(Blocks.BROWN_MUSHROOM), true);
+            OpenGroundMushroomBlock::new, AbstractBlock.Settings.copy(Blocks.BROWN_MUSHROOM), true);
     public static final Block YELLOW_AMANITA = registerBlock("yellow_amanita",
             (settings) -> new MushroomPlantBlock(MushroomTreeConfiguredFeatureRegistryME.YELLOW_AMANITA_TREE_KEY,settings), AbstractBlock.Settings.copy(Blocks.BROWN_MUSHROOM), true);
 
@@ -465,7 +469,7 @@ public class NatureBlockRegistryME {
     public static final Block VIOLET_CAPS_TILLER = registerBlock("violet_caps_tiller",
             FlowerbedMushroomBlock::new, AbstractBlock.Settings.copy(Blocks.BROWN_MUSHROOM), true);
     public static final Block WHITE_MUSHROOM_TILLER = registerBlock("white_mushroom_tiller",
-            FlowerbedMushroomBlock::new, AbstractBlock.Settings.copy(Blocks.BROWN_MUSHROOM), true);
+            settings -> new FlowerbedMushroomBlock(settings, FlowerbedMushroomBlock.LightRule.OPEN_GROUND), AbstractBlock.Settings.copy(Blocks.BROWN_MUSHROOM), true);
     public static final Block YELLOW_AMANITA_TILLER = registerBlock("yellow_amanita_tiller",
             FlowerbedMushroomBlock::new, AbstractBlock.Settings.copy(Blocks.BROWN_MUSHROOM), true);
 
@@ -527,12 +531,39 @@ public class NatureBlockRegistryME {
     public static final Block WHITE_SPRUCE_SAPLING = registerSimpleSapling("white_spruce_sapling", TreeConfiguredFeatureRegistryME.WHITE_SPRUCE_TREE_KEY);
     public static final Block WILLOW_SAPLING = registerSimpleSapling("willow_sapling", TreeConfiguredFeatureRegistryME.WILLOW_TREE_KEY);
     public static final Block UMBRELLA_THORN_SAPLING = registerSimpleSapling("umbrella_thorn_sapling", TreeConfiguredFeatureRegistryME.UMBRELLA_THORN_TREE_KEY);
+    // grows the upright juniper; the shrub and the old mountain form are wild-only (see RegionalTrees)
+    public static final Block JUNIPER_SAPLING = registerSimpleSapling("juniper_sapling", RegionalTrees.JUNIPER_TREE_KEY);
+    public static final Block MYRTLE_SAPLING = registerSimpleSapling("myrtle_sapling", RegionalTrees.MYRTLE_BUSH_KEY);
+    public static final Block CYPRESS_SAPLING = registerSimpleSapling("cypress_sapling", RegionalTrees.CYPRESS_TREE_KEY);
+    public static final Block TAMARISK_SAPLING = registerSandSapling("tamarisk_sapling", RegionalTrees.TAMARISK_TREE_KEY);
 
     public static final Block LEBETHRON_LEAVES = registerBlock("lebethron_leaves",
             (settings) -> new TintedParticleLeavesBlock(0.01F, settings), AbstractBlock.Settings.copy(Blocks.OAK_LEAVES).strength(LEAVES_STRENGTH).sounds(BlockSoundGroup.GRASS).burnable(), true);
 
     public static final Block BERRY_HOLLY_LEAVES = registerBlock("berry_holly_leaves",
             (settings) -> new TintedParticleLeavesBlock(0.01F, settings), AbstractBlock.Settings.copy(Blocks.OAK_LEAVES).strength(LEAVES_STRENGTH).sounds(BlockSoundGroup.GRASS).burnable(), true);
+    // rowan crowns carry clusters of scarlet berries among the plain leaves: picked by hand back to the set's plain
+    // leaves, which berry again (see SpiceLeavesBlock); the berry item is looked up by id, so it may be registered later
+    public static final Supplier<Item> ROWAN_BERRIES = itemById("rowan_berries");
+    public static final int ROWAN_BERRIES_MIN = 1, ROWAN_BERRIES_MAX = 3;
+    public static final Block ROWAN_BERRY_LEAVES = registerBlock("rowan_berry_leaves",
+            (settings) -> new SpiceLeavesBlock(0.01F, settings, true, () -> WoodBlockSetRegistryME.ROWAN_SET.leaves, ROWAN_BERRIES, ROWAN_BERRIES_MIN, ROWAN_BERRIES_MAX), AbstractBlock.Settings.copy(Blocks.OAK_LEAVES).strength(LEAVES_STRENGTH).sounds(BlockSoundGroup.GRASS).burnable(), true);
+    // juniper sprays carry dusty-blue berries the same way, berrying again at half the rowan rate
+    public static final Supplier<Item> JUNIPER_BERRIES = itemById("juniper_berries");
+    public static final int JUNIPER_BERRIES_MIN = 1, JUNIPER_BERRIES_MAX = 2;
+    public static final int JUNIPER_REGROW_CHANCE = SpiceLeavesBlock.DEFAULT_REGROW_CHANCE * 2;
+    public static final Block JUNIPER_BERRY_LEAVES = registerBlock("juniper_berry_leaves",
+            (settings) -> new SpiceLeavesBlock(0.01F, settings, true, () -> WoodBlockSetRegistryME.JUNIPER_SET.leaves, JUNIPER_BERRIES, JUNIPER_BERRIES_MIN, JUNIPER_BERRIES_MAX), AbstractBlock.Settings.copy(Blocks.OAK_LEAVES).strength(LEAVES_STRENGTH).sounds(BlockSoundGroup.GRASS).burnable(), true);
+    // myrtle runs the fruit trees' three stages: plain leaves flower, flowers set berries, berries are picked back to plain (see FruitLeavesBlock)
+    public static final Identifier MYRTLE_BERRIES = MiddleEarth.id("myrtle_berries");
+    public static final int MYRTLE_BERRIES_MIN = 1, MYRTLE_BERRIES_MAX = 3;
+    public static final int MYRTLE_FLOWER_CHANCE = 100, MYRTLE_BERRY_CHANCE = 50;
+    public static final Block MYRTLE_FLOWERING_LEAVES = registerBlock("myrtle_flowering_leaves",
+            (settings) -> new FruitLeavesBlock(settings, () -> NatureBlockRegistryME.MYRTLE_BERRY_LEAVES, MYRTLE_BERRY_CHANCE, false, MYRTLE_BERRIES, MYRTLE_BERRIES_MIN, MYRTLE_BERRIES_MAX),
+            AbstractBlock.Settings.copy(Blocks.OAK_LEAVES).strength(LEAVES_STRENGTH).sounds(BlockSoundGroup.GRASS).burnable(), true);
+    public static final Block MYRTLE_BERRY_LEAVES = registerBlock("myrtle_berry_leaves",
+            (settings) -> new FruitLeavesBlock(settings, () -> WoodBlockSetRegistryME.MYRTLE_SET.leaves, 1, true, MYRTLE_BERRIES, MYRTLE_BERRIES_MIN, MYRTLE_BERRIES_MAX),
+            AbstractBlock.Settings.copy(Blocks.OAK_LEAVES).strength(LEAVES_STRENGTH).sounds(BlockSoundGroup.GRASS).burnable(), true);
 
     // the flat-topped thorn acacia of Harad, Khand and Umbar
     public static final Block UMBRELLA_THORN_LEAVES = registerBlock("umbrella_thorn_leaves",
@@ -751,7 +782,17 @@ public class NatureBlockRegistryME {
     }
 
     public static Block registerSimpleSapling(String name, RegistryKey<ConfiguredFeature<?, ?>> treeFeature) {
-        SaplingBlock saplingBlock = new SaplingBlock(new SaplingGenerator(name, Optional.empty(), Optional.ofNullable(treeFeature), Optional.empty()),
+        return registerSapling(name, treeFeature, SaplingBlock::new);
+    }
+
+    // a sapling that also roots in sand, for the trees of desert water
+    public static Block registerSandSapling(String name, RegistryKey<ConfiguredFeature<?, ?>> treeFeature) {
+        return registerSapling(name, treeFeature, SandSaplingBlock::new);
+    }
+
+    private static Block registerSapling(String name, RegistryKey<ConfiguredFeature<?, ?>> treeFeature,
+                                         BiFunction<SaplingGenerator, AbstractBlock.Settings, SaplingBlock> factory) {
+        SaplingBlock saplingBlock = factory.apply(new SaplingGenerator(name, Optional.empty(), Optional.ofNullable(treeFeature), Optional.empty()),
                 AbstractBlock.Settings.copy(Blocks.OAK_SAPLING).registryKey(BlockRegistryME.keyOfBlock(name)));
         Block resultBlock = Registry.register(Registries.BLOCK, BlockRegistryME.keyOfBlock(name), saplingBlock);
         registerBlockItem(name, resultBlock);
@@ -811,6 +852,11 @@ public class NatureBlockRegistryME {
         RegistryAliasesME.aliases.add(new RegistryAliasesME.Alias(Registries.BLOCK, name));
 
         return resultBlock;
+    }
+
+    // an item another feature registers, resolved when first needed; air (nothing dropped) until it exists
+    public static Supplier<Item> itemById(String path) {
+        return () -> Registries.ITEM.get(MiddleEarth.id(path));
     }
 
     public static Block registerBlock(String name, Function<AbstractBlock.Settings, Block> factory, AbstractBlock.Settings settings, boolean present) {

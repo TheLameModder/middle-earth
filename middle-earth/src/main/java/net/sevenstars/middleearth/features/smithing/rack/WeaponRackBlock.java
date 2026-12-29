@@ -17,18 +17,12 @@ import java.util.function.Supplier;
 
 /** A rack weapons stand up in: right-click with a weapon to rack it, right-click with an empty hand to take one back. */
 public class WeaponRackBlock extends ShowpieceBlock implements BlockEntityProvider {
-    private final float weaponScale;
     private final float[] slots;
 
-    /** @param weaponScale racked weapons' size against a placed block; @param slots each slot's x along the rack, in core-block pixels, facing north */
-    public WeaponRackBlock(Settings settings, Supplier<Showpiece> showpiece, Supplier<Block> partBlock, float weaponScale, float... slots) {
+    /** @param slots each slot's x along the rack, in core-block pixels, facing north */
+    public WeaponRackBlock(Settings settings, Supplier<Showpiece> showpiece, Supplier<Block> partBlock, float... slots) {
         super(settings, showpiece, partBlock);
-        this.weaponScale = weaponScale;
         this.slots = slots;
-    }
-
-    public float weaponScale() {
-        return weaponScale;
     }
 
     public float[] slots() {
@@ -37,7 +31,7 @@ public class WeaponRackBlock extends ShowpieceBlock implements BlockEntityProvid
 
     @Override
     protected com.mojang.serialization.MapCodec<? extends net.minecraft.block.HorizontalFacingBlock> getCodec() {
-        return createCodec(settings -> new WeaponRackBlock(settings, this::showpiece, partBlock(), weaponScale, slots));
+        return createCodec(settings -> new WeaponRackBlock(settings, this::showpiece, partBlock(), slots));
     }
 
     @Override

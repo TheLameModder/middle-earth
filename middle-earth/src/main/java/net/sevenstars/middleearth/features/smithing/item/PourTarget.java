@@ -1,5 +1,6 @@
 package net.sevenstars.middleearth.features.smithing.item;
 
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.particle.ParticleTypes;
@@ -9,6 +10,7 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.sevenstars.middleearth.MiddleEarth;
@@ -19,6 +21,7 @@ import net.sevenstars.middleearth.features.smithing.block.castingbench.CastingBe
 import net.sevenstars.middleearth.features.smithing.block.crucible.CrucibleRecipes;
 import net.sevenstars.middleearth.features.smithing.block.crucible.CrucibleVesselBlockEntity;
 import net.sevenstars.middleearth.features.smithing.recipe.AlloyingRecipe;
+import net.sevenstars.middleearth.item.DataComponentTypesME;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -63,20 +66,45 @@ public final class PourTarget {
         return null;
     }
 
+    /**
+     * Starts a pour from a smith's crucible tongs into the target at {@code pos}, from the nearest side with room to
+     * stand; null once it runs (or already runs), else why not. It then runs on as the tongs tick in the smith's main
+     * hand. A player is held still through it; a creature should stand at that side's {@link PourStance} spot.
+     */
+    public static @Nullable Text startPour(ServerWorld world, LivingEntity smith, ItemStack tongs, BlockPos pos) {
+        CrucibleLoad held = CrucibleTongsItem.load(tongs);
+        if (held == null || held.storage() <= 0) return Text.translatable("message." + MiddleEarth.MOD_ID + ".casting_bench.no_metal");
+        // neither a bench nor a standing crucible: nowhere here to pour into
+        if (!accepts(world, pos)) return Text.translatable(LANG + "no_room");
+        Text refused = refusal(world, pos, held);
+        if (refused != null) return refused;
+        if (CrucibleTongsItem.pouring(tongs)) return null;
+        Direction side = PourStance.side(world, smith, pos, land(world, pos));
+        if (side == null) return Text.translatable(LANG + "no_room");
+        tongs.set(DataComponentTypesME.CRUCIBLE_POUR, new CruciblePour(pos.toImmutable(), world.getTime(), side));
+        if (smith instanceof PlayerEntity player) CrucibleTongsItem.lock(player, true);
+        return null;
+    }
+
+    /** Shows a refusal to a player smith; a creature has no one to tell. */
+    public static void tell(LivingEntity smith, Text message) {
+        if (smith instanceof PlayerEntity player) player.sendMessage(message, true);
+    }
+
     /** Pours from the tongs into the target at {@code pos}; returns the tongs' load after (the same load if nothing poured). */
-    public static CrucibleLoad pour(ServerWorld world, PlayerEntity player, BlockPos pos, CrucibleLoad held) {
-        if (!isVessel(world, pos)) return CastingBenchClicks.pour(world, player, pos, held);
+    public static CrucibleLoad pour(ServerWorld world, LivingEntity smith, BlockPos pos, CrucibleLoad held) {
+        if (!isVessel(world, pos)) return CastingBenchClicks.pour(world, smith, pos, held);
         Text refused = refusal(world, pos, held);
         if (refused == null && !inputsMake(world, vessel(world, pos), held)) refused = Text.translatable(LANG + "other_metal");
         if (refused != null) {
-            player.sendMessage(refused, true);
+            tell(smith, refused);
             return held;
         }
         if (!(world.getBlockEntity(pos) instanceof CrucibleVesselBlockEntity vessel)) return held;
         CrucibleLoad in = vessel.load();
         int amount = Math.min(held.storage(), room(world, in, held));
         if (amount <= 0) {
-            player.sendMessage(Text.translatable(LANG + "vessel_full"), true);
+            tell(smith, Text.translatable(LANG + "vessel_full"));
             return held;
         }
         long now = world.getTime();

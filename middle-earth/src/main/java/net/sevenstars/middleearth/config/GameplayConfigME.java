@@ -44,6 +44,11 @@ public class GameplayConfigME {
     public static int POT_COOK_SECONDS = 20;
     /** Seconds a bunch takes to dry on a rack in open air; a fire below makes it four times faster. */
     public static int DRYING_SECONDS = 1200;
+    /** How many times longer salted meat and fish take to cure than a bunch takes to dry. */
+    public static int CURING_TIME_FACTOR = 2;
+    /** Drying speed in percent in hot, dry lands (deserts and ash lands), and in damp ones (marshes and swamps). */
+    public static int DRY_CLIMATE_PERCENT = 150;
+    public static int DAMP_CLIMATE_PERCENT = 75;
 
     // Smithing
     /** Seconds a Foundry or Large Forge takes to melt one round, before bellows and racial speed. */
@@ -120,6 +125,9 @@ public class GameplayConfigME {
         configs.addComment("Cooking");
         add("Seconds a crockpot takes to cook once warm.", "potCookSeconds", 20);
         add("Seconds a bunch takes to dry on a rack in open air. A fire below makes it four times faster.", "dryingSeconds", 1200);
+        add("How many times longer salted meat and fish take to cure on a rack than a bunch takes to dry.", "curingTimeFactor", 2);
+        add("Rack drying speed in percent in hot, dry lands (deserts and ash lands).", "dryClimatePercent", 150);
+        add("Rack drying speed in percent in damp lands (marshes and swamps).", "dampClimatePercent", 75);
         configs.addLineJump();
 
         configs.addComment("Smithing");
@@ -160,6 +168,9 @@ public class GameplayConfigME {
 
         POT_COOK_SECONDS = atLeast("potCookSeconds", 20, 1);
         DRYING_SECONDS = atLeast("dryingSeconds", 1200, 1);
+        CURING_TIME_FACTOR = atLeast("curingTimeFactor", 2, 1);
+        DRY_CLIMATE_PERCENT = atLeast("dryClimatePercent", 150, 1);
+        DAMP_CLIMATE_PERCENT = atLeast("dampClimatePercent", 75, 1);
 
         CRUCIBLE_MELT_SECONDS = atLeast("crucibleMeltSeconds", 60, 1);
         CRUCIBLE_INGOTS = atLeast("crucibleIngots", 64, 1);
@@ -202,39 +213,30 @@ public class GameplayConfigME {
         GameplayConfigSync.syncAll();
     }
 
-    /** Every value in a fixed order, for the join packet. */
-    public static int[] toArray() {
-        return new int[]{BREW_FINE_DAYS, BREW_AGED_DAYS, SPARKLING_DAYS, KEG_SERVINGS, BIG_KEG_SERVINGS,
-                MERRY_MAX_LEVEL, MERRY_SECONDS, MERRY_SECONDS_PER_LEVEL, DORWINION_HEADY_SECONDS, DROWSY_SECONDS, NOD_OFF_SECONDS,
-                POT_COOK_SECONDS, DRYING_SECONDS, CRUCIBLE_MELT_SECONDS, CRUCIBLE_INGOTS, COPPER_PER_SILVER, SILVER_PER_GOLD,
-                DEEP_CREATURES ? 1 : 0, DEEP_CREATURE_CAP, DEEP_FISH_CAP, DEEP_SPAWN_RADIUS, KRAKEN_SPACING};
-    }
-
-    /** Takes the server's values on the client; ignored if the layout doesn't match. */
-    public static boolean fromArray(int[] v) {
-        if (v.length != 22) return false;
-        BREW_FINE_DAYS = v[0];
-        BREW_AGED_DAYS = v[1];
-        SPARKLING_DAYS = v[2];
-        KEG_SERVINGS = v[3];
-        BIG_KEG_SERVINGS = v[4];
-        MERRY_MAX_LEVEL = v[5];
-        MERRY_SECONDS = v[6];
-        MERRY_SECONDS_PER_LEVEL = v[7];
-        DORWINION_HEADY_SECONDS = v[8];
-        DROWSY_SECONDS = v[9];
-        NOD_OFF_SECONDS = v[10];
-        POT_COOK_SECONDS = v[11];
-        DRYING_SECONDS = v[12];
-        CRUCIBLE_MELT_SECONDS = v[13];
-        CRUCIBLE_INGOTS = v[14];
-        COPPER_PER_SILVER = v[15];
-        SILVER_PER_GOLD = v[16];
-        DEEP_CREATURES = v[17] != 0;
-        DEEP_CREATURE_CAP = v[18];
-        DEEP_FISH_CAP = v[19];
-        DEEP_SPAWN_RADIUS = v[20];
-        KRAKEN_SPACING = v[21];
-        return true;
-    }
+    /** The values players receive, under the same keys as the config file. */
+    public static final SyncedInts SYNCED = new SyncedInts()
+            .add("brewFineDays", () -> BREW_FINE_DAYS, v -> BREW_FINE_DAYS = v)
+            .add("brewAgedDays", () -> BREW_AGED_DAYS, v -> BREW_AGED_DAYS = v)
+            .add("sparklingDays", () -> SPARKLING_DAYS, v -> SPARKLING_DAYS = v)
+            .add("kegServings", () -> KEG_SERVINGS, v -> KEG_SERVINGS = v)
+            .add("bigKegServings", () -> BIG_KEG_SERVINGS, v -> BIG_KEG_SERVINGS = v)
+            .add("merryMaxLevel", () -> MERRY_MAX_LEVEL, v -> MERRY_MAX_LEVEL = v)
+            .add("merrySeconds", () -> MERRY_SECONDS, v -> MERRY_SECONDS = v)
+            .add("merrySecondsPerLevel", () -> MERRY_SECONDS_PER_LEVEL, v -> MERRY_SECONDS_PER_LEVEL = v)
+            .add("dorwinionHeadySeconds", () -> DORWINION_HEADY_SECONDS, v -> DORWINION_HEADY_SECONDS = v)
+            .add("drowsySeconds", () -> DROWSY_SECONDS, v -> DROWSY_SECONDS = v)
+            .add("nodOffSeconds", () -> NOD_OFF_SECONDS, v -> NOD_OFF_SECONDS = v)
+            .add("potCookSeconds", () -> POT_COOK_SECONDS, v -> POT_COOK_SECONDS = v)
+            .add("dryingSeconds", () -> DRYING_SECONDS, v -> DRYING_SECONDS = v)
+            .add("curingTimeFactor", () -> CURING_TIME_FACTOR, v -> CURING_TIME_FACTOR = v)
+            .add("crucibleMeltSeconds", () -> CRUCIBLE_MELT_SECONDS, v -> CRUCIBLE_MELT_SECONDS = v)
+            .add("crucibleIngots", () -> CRUCIBLE_INGOTS, v -> CRUCIBLE_INGOTS = v)
+            .add("copperPerSilver", () -> COPPER_PER_SILVER, v -> COPPER_PER_SILVER = v)
+            .add("silverPerGold", () -> SILVER_PER_GOLD, v -> SILVER_PER_GOLD = v)
+            .addFlag("deepCreatures", () -> DEEP_CREATURES, v -> DEEP_CREATURES = v)
+            .add("deepCreatureCap", () -> DEEP_CREATURE_CAP, v -> DEEP_CREATURE_CAP = v)
+            .add("deepFishCap", () -> DEEP_FISH_CAP, v -> DEEP_FISH_CAP = v)
+            .add("deepSpawnRadius", () -> DEEP_SPAWN_RADIUS, v -> DEEP_SPAWN_RADIUS = v)
+            .add("krakenSpacing", () -> KRAKEN_SPACING, v -> KRAKEN_SPACING = v)
+            .add("krakenRespawnDays", () -> KRAKEN_RESPAWN_DAYS, v -> KRAKEN_RESPAWN_DAYS = v);
 }

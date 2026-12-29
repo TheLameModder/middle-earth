@@ -1,6 +1,7 @@
 package net.sevenstars.middleearth.features.world.settlement;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.command.CommandRegistryAccess;
@@ -8,12 +9,15 @@ import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.sevenstars.middleearth.commands.CommandRegistryME;
 import net.sevenstars.middleearth.features.world.economy.Coins;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -22,9 +26,11 @@ import static net.minecraft.server.command.CommandManager.literal;
 
 /**
  * Operator debug commands: /middle_earth settlement shows the nearest record, its numbers and daily tick; list shows
- * the ones around; tick [days] runs days on the nearest one straight away; set changes its prosperity, treasury or tax.
+ * the ones around; tick [days] runs days on the nearest one straight away; set changes its prosperity, treasury or tax, or switches a stewarded one's trade on or off.
  */
 public final class CommandSettlement {
+    private static final int MAX_DEMANDS_SHOWN = 8;
+
     private CommandSettlement() {}
 
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher, CommandRegistryAccess access, CommandManager.RegistrationEnvironment environment) {
@@ -42,7 +48,9 @@ public final class CommandSettlement {
                                 .then(literal("treasury").then(argument("value", IntegerArgumentType.integer(0))
                                         .executes(context -> set(context, "treasury"))))
                                 .then(literal("tax").then(argument("value", IntegerArgumentType.integer(0, 20))
-                                        .executes(context -> set(context, "tax")))))));
+                                        .executes(context -> set(context, "tax"))))
+                                .then(literal("trade").then(argument("on", BoolArgumentType.bool())
+                                        .executes(CommandSettlement::setTrade))))));
     }
 
     private static int nearest(CommandContext<ServerCommandSource> context) {
@@ -87,6 +95,8 @@ public final class CommandSettlement {
                     economy.prosperity, SettlementDays.band(economy.prosperity, rules), SettlementDays.trend(economy), parts.total(),
                     parts.food(), parts.jobs(), parts.safety(), parts.housing(), parts.tax(), parts.unpaid(), parts.effects())), false);
             int eaters = Math.max(1, record.residentCount());
+            if (record.hasPlayerSteward())
+                source.sendFeedback(() -> Text.literal("  Trade with the faction: " + (economy.stewardTrade ? "on" : "off")), false);
             source.sendFeedback(() -> Text.literal("  Treasury %s; tax %d%%; last day's income %s; upkeep %s a day, paid by %s%s".formatted(
                     Coins.format(economy.treasury), economy.taxRate, Coins.format(economy.lastIncome),
                     Coins.format(SettlementDays.upkeep(record, rules)), record.hasPlayerSteward() ? "the treasury" : "the faction",
@@ -94,6 +104,7 @@ public final class CommandSettlement {
             source.sendFeedback(() -> Text.literal("  Food %d (%.1f days); %d store chests; %d item changes waiting for the chests".formatted(
                     SettlementDays.foodCount(economy), SettlementDays.foodCount(economy) / (double) eaters,
                     record.storeChests().size(), economy.pending.size())), false);
+            growth(source, record, type, rules, economy);
         }
         SettlementSchedule.Entry entry = SettlementTicks.scheduler(world).entry(record.id());
         if (entry != null) {
@@ -103,6 +114,24 @@ public final class CommandSettlement {
                     : next <= 0 ? "due now" : "next in " + next + " ticks")), false);
         }
         return 1;
+    }
+
+    // The sustained check, what a stage-up still needs, and the open demands
+    private static void growth(ServerCommandSource source, SettlementRecord record, @Nullable SettlementType type, SettlementRules rules,
+                               SettlementEconomy economy) {
+        List<SettlementNeeds.Need> needs = SettlementNeeds.check(record, type, economy, SettlementNeeds.REGISTRY);
+        if (!needs.isEmpty())
+            source.sendFeedback(() -> Text.literal("  Needs: " + needs.stream().map(need -> "%s %d a day, made %d in %d days, %d stored, %s".formatted(
+                    need.goods().getPath(), need.perDay(), need.made(), need.days(), need.stored(), need.status().name().toLowerCase(Locale.ROOT)))
+                    .collect(Collectors.joining("; "))), false);
+        List<String> missing = SettlementNeeds.stageUpMissing(record, rules.growth(), economy.work.prosperousDays(), needs);
+        source.sendFeedback(() -> Text.literal(missing.isEmpty() ? "  Ready to grow, once the growth quest is done"
+                : "  To grow: " + String.join(", ", missing)), false);
+        List<Demand> demands = economy.work.demands().byPriority(rules.growth()::priority);
+        if (!demands.isEmpty())
+            source.sendFeedback(() -> Text.literal("  Demands: " + demands.stream().limit(MAX_DEMANDS_SHOWN).map(d -> "%s %s %d for %s".formatted(
+                    d.kind().asString(), d.goods().map(Identifier::toString).orElse(""), d.amount(), d.poster()))
+                    .collect(Collectors.joining("; ")) + (demands.size() > MAX_DEMANDS_SHOWN ? "; and " + (demands.size() - MAX_DEMANDS_SHOWN) + " more" : "")), false);
     }
 
     private static String joined(Map<String, Integer> counts) {
@@ -127,6 +156,23 @@ public final class CommandSettlement {
         }
         Settlements.markChanged(source.getWorld(), record);
         source.sendFeedback(() -> Text.literal("Set %s of %s to %d".formatted(field, label(record), value)), true);
+        return 1;
+    }
+
+    // The steward's switch for trading with the faction's other settlements
+    private static int setTrade(CommandContext<ServerCommandSource> context) {
+        ServerCommandSource source = context.getSource();
+        List<SettlementRecord> around = sorted(source.getWorld(), BlockPos.ofFloored(source.getPosition()));
+        if (around.isEmpty()) {
+            source.sendError(Text.literal("No settlement records within about 512 blocks."));
+            return 0;
+        }
+        SettlementRecord record = around.getFirst();
+        boolean on = BoolArgumentType.getBool(context, "on");
+        SettlementDays.economyOf(record, SettlementRules.get(source.getServer())).stewardTrade = on;
+        Settlements.markChanged(source.getWorld(), record);
+        source.sendFeedback(() -> Text.literal("Trade for %s is %s%s".formatted(label(record), on ? "on" : "off",
+                record.hasPlayerSteward() ? "" : " (it has no player steward, so it trades anyway)")), true);
         return 1;
     }
 

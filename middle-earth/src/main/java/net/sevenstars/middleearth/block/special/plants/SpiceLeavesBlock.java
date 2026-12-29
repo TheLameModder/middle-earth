@@ -11,9 +11,11 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.state.property.Property;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
@@ -24,25 +26,32 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.Supplier;
 
 /**
- * Clove and nutmeg leaves. The plain leaves of a wild tree slowly bud or fruit (random ticks, never on player-placed
- * leaves); the fruiting leaves give their spice when picked by hand (back to plain leaves) or broken without shears.
+ * Clove, nutmeg, rowan and juniper leaves. The plain leaves of a wild tree slowly bud, fruit or berry (random ticks,
+ * never on player-placed leaves); the fruiting leaves give their spice when picked by hand (back to plain leaves) or broken without shears.
  * One class for both halves: a plain block knows its fruiting block and a fruiting block knows its plain one.
  */
 public class SpiceLeavesBlock extends TintedParticleLeavesBlock {
-    private static final int REGROW_CHANCE = 60; // one in this many random ticks
+    public static final int DEFAULT_REGROW_CHANCE = 60; // one in this many random ticks
 
     private final boolean fruiting;
     private final Supplier<Block> other;
     private final Supplier<Item> spice;
     private final int min, max;
+    private final int regrowChance;
 
     public SpiceLeavesBlock(float leafParticleChance, Settings settings, boolean fruiting, Supplier<Block> other, Supplier<Item> spice, int min, int max) {
+        this(leafParticleChance, settings, fruiting, other, spice, min, max, DEFAULT_REGROW_CHANCE);
+    }
+
+    // regrowChance: plain leaves turn fruiting on one in this many random ticks (slower-berrying trees pass more)
+    public SpiceLeavesBlock(float leafParticleChance, Settings settings, boolean fruiting, Supplier<Block> other, Supplier<Item> spice, int min, int max, int regrowChance) {
         super(leafParticleChance, settings);
         this.fruiting = fruiting;
         this.other = other;
         this.spice = spice;
         this.min = min;
         this.max = max;
+        this.regrowChance = regrowChance;
     }
 
     // keeps distance and persistence when swapping between the plain and fruiting blocks
@@ -54,7 +63,7 @@ public class SpiceLeavesBlock extends TintedParticleLeavesBlock {
         return next;
     }
 
-    private static <T extends Comparable<T>> BlockState copy(BlockState from, BlockState to, net.minecraft.state.property.Property<T> property) {
+    private static <T extends Comparable<T>> BlockState copy(BlockState from, BlockState to, Property<T> property) {
         return to.with(property, from.get(property));
     }
 
@@ -67,7 +76,7 @@ public class SpiceLeavesBlock extends TintedParticleLeavesBlock {
     protected void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
         super.randomTick(state, world, pos, random);
         if (fruiting || state.get(LeavesBlock.PERSISTENT) || !world.getBlockState(pos).isOf(this)) return;
-        if (random.nextInt(REGROW_CHANCE) == 0) world.setBlockState(pos, swapped(state), Block.NOTIFY_LISTENERS);
+        if (random.nextInt(regrowChance) == 0) world.setBlockState(pos, swapped(state), Block.NOTIFY_LISTENERS);
     }
 
     @Override
@@ -85,7 +94,7 @@ public class SpiceLeavesBlock extends TintedParticleLeavesBlock {
     public void afterBreak(World world, PlayerEntity player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, ItemStack tool) {
         super.afterBreak(world, player, pos, state, blockEntity, tool);
         if (!fruiting || world.isClient() || tool.isOf(Items.SHEARS)) return;
-        if (EnchantmentHelper.getLevel(world.getRegistryManager().getOrThrow(net.minecraft.registry.RegistryKeys.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH), tool) > 0) return;
+        if (EnchantmentHelper.getLevel(world.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH), tool) > 0) return;
         Block.dropStack(world, pos, new ItemStack(spice.get(), min + world.getRandom().nextInt(max - min + 1)));
     }
 }

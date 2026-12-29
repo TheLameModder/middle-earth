@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(targets = {"net.minecraft.world.chunk.light.BlockLightStorage$Data", "net.minecraft.world.chunk.light.SkyLightStorage$Data"})
 public abstract class LightDataCopyMixin {
     @WrapOperation(method = "copy", at = @At(value = "INVOKE",
-            target = "Lit/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap;clone()Lit/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap;"))
+            target = "Lit/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap;clone()Lit/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap;"), require = 1, allow = 1)
     private Long2ObjectOpenHashMap<ChunkNibbleArray> middleearth$incrementalSnapshot(Long2ObjectOpenHashMap<ChunkNibbleArray> live,
                                                                                     Operation<Long2ObjectOpenHashMap<ChunkNibbleArray>> original) {
         return ((LightSnapshotSource) (Object) this).middleearth$snapshot(live);

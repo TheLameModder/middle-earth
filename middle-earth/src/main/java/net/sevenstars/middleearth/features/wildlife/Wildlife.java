@@ -15,6 +15,7 @@ public class Wildlife implements Feature {
         EastFish.register();
         EastBrews.register();
         EastAnimals.register();
+        MountRiders.register();
         ShirePonies.register();
         Stoutsnouts.register();
         EastWildlife.register();

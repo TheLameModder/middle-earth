@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    "middle-earth:dead_marshes",
+    "middle-earth:dead_marshes_water",
+    "middle-earth:ethir_anduin",
+    "middle-earth:ethir_anduin_river_delta",
+    "middle-earth:long_marshes",
+    "middle-earth:marsh_river",
+    "middle-earth:mirkwood_marshes",
+    "middle-earth:mirkwood_swamp",
+    "middle-earth:nindalf",
+    "middle-earth:northern_mirkwood_marshes",
+    "middle-earth:northern_mirkwood_swamp"
+  ]
+}

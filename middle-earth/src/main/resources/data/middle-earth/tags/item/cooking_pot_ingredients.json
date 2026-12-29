@@ -29,7 +29,7 @@
     "middle-earth:lavender",
     "middle-earth:blue_lavender",
     "middle-earth:white_lavender",
-    "#middle-earth:herbs",
+    "#middle-earth:seasonings",
     "middle-earth:barley",
     "middle-earth:malt",
     "middle-earth:smoked_malt",
@@ -51,6 +51,9 @@
     "middle-earth:elderberries",
     "middle-earth:nettles",
     "middle-earth:cream",
-    "middle-earth:oats"
+    "middle-earth:oats",
+    "middle-earth:myrtle_berries",
+    "minecraft:potato",
+    "minecraft:sugar_cane"
   ]
 }

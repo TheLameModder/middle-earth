@@ -1,8 +1,0 @@
-{
-  "type": "minecraft:stonecutting",
-  "ingredient": "middle-earth:deepslate_statue",
-  "result": {
-    "count": 1,
-    "id": "middle-earth:ruined_deepslate_statue"
-  }
-}

@@ -1,6 +1,7 @@
 package net.sevenstars.middleearth.datageneration.content.tags;
 
 import net.sevenstars.middleearth.features.smithing.SmithingBlocks;
+import net.sevenstars.middleearth.features.smithing.ithildin.IthildinDoors;
 
 import net.sevenstars.middleearth.block.registration.BlockRegistryME;
 import net.sevenstars.middleearth.block.registration.DecorativeBlockRegistryME;
@@ -19,16 +20,6 @@ public class MineablePickaxe {
 
     public static List<Block> blocks = new ArrayList<>() {
         {
-            for (var t : net.sevenstars.middleearth.block.registration.StoneTransitionsME.ALL) {
-                add(t.block());
-                baseStoneOverworld.add(t.block());
-            }
-            for (Block marble : List.of(net.sevenstars.middleearth.block.registration.StoneTransitionsME.BLUE_MARBLE,
-                    net.sevenstars.middleearth.block.registration.StoneTransitionsME.GREEN_MARBLE,
-                    net.sevenstars.middleearth.block.registration.StoneTransitionsME.RED_MARBLE)) {
-                add(marble);
-                baseStoneOverworld.add(marble);
-            }
             add(BlockRegistryME.POINTED_GALONN);
             add(BlockRegistryME.POINTED_CALCITE);
             add(BlockRegistryME.POINTED_BASALT);
@@ -52,17 +43,12 @@ public class MineablePickaxe {
             add(DecorativeBlockRegistryME.GABBRO_STATUE);
             add(DecorativeBlockRegistryME.GALONN_STATUE);
             add(DecorativeBlockRegistryME.NOLDORIN_STATUE);
-            add(DecorativeBlockRegistryME.NOLDORIN_STATUE_AGED);
-            add(DecorativeBlockRegistryME.NOLDORIN_STATUE_CRACKED);
-            add(DecorativeBlockRegistryME.NOLDORIN_STATUE_MOSSY);
-            add(DecorativeBlockRegistryME.NOLDORIN_STATUE_RUINED);
             add(DecorativeBlockRegistryME.NOLDORIN_MOSAIC);
             add(DecorativeBlockRegistryME.KHAGALABAN_STATUE);
             add(DecorativeBlockRegistryME.MEDGON_SPIKE);
             add(DecorativeBlockRegistryME.PUMICE_STATUE);
             add(DecorativeBlockRegistryME.TUFF_STATUE);
             add(DecorativeBlockRegistryME.ZIGILABAN_STATUE);
-            net.sevenstars.middleearth.block.registration.StatueRemnantsME.ALL.forEach(r -> add(r.block()));
 
             add(DecorativeBlockRegistryME.CRUDE_ROD);
             add(DecorativeBlockRegistryME.TREATED_STEEL_ROD);
@@ -166,6 +152,8 @@ public class MineablePickaxe {
 
             add(DecorativeBlockRegistryME.GREAT_DWARVEN_GATE);
             add(DecorativeBlockRegistryME.HIDDEN_DWARVEN_DOOR);
+            add(IthildinDoors.DOORS_OF_DURIN);
+            add(IthildinDoors.HIDDEN_ITHILDIN_DOOR);
 
             add(DecorativeBlockRegistryME.GREAT_ORCISH_GATE);
 

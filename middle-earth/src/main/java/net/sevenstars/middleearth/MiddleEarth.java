@@ -43,6 +43,7 @@ import net.sevenstars.middleearth.utils.LootModifiers;
 import net.sevenstars.middleearth.utils.resources.FileUtils;
 import net.sevenstars.middleearth.block.special.lapidarytable.LapidaryTableBlock;
 import net.sevenstars.middleearth.block.special.refinery.RefineryPartBlock;
+import net.sevenstars.middleearth.block.special.statues.Statues;
 import net.sevenstars.middleearth.item.items.rings.RefineryTongsItem;
 import net.sevenstars.middleearth.item.items.rings.RingKnowledge;
 import net.sevenstars.middleearth.item.items.rings.RingLoreChestLoot;
@@ -60,7 +61,8 @@ public class MiddleEarth implements ModInitializer {
 	public static final String MOD_ID = "middle-earth";
 	public static final String OLD_MOD_ID = "me";
 	public static final String MOD_VERSION = "1.1.0-1.21.11-xper";
-	public static final boolean IS_DEBUG = true;
+	/** Developer logging and debug output, off unless the JVM is started with -Dmiddle-earth.debug=true. */
+	public static final boolean IS_DEBUG = Boolean.getBoolean("middle-earth.debug");
 	public static final boolean ENABLE_INSTANT_BOOTING = true;
 	public static final ModLogger LOGGER = new ModLogger(MOD_ID, IS_DEBUG);
 
@@ -73,7 +75,7 @@ public class MiddleEarth implements ModInitializer {
 		DecorativeBlockRegistryME.registerModBlocks();
 		StoneBlockSetRegistryME.registerModBlockSets();
 		DecorativeItemsME.registerModItems();
-		net.sevenstars.middleearth.block.registration.StatueRemnantsME.register();
+		Statues.register();
 
 		LOGGER.logInfoMsg("");
 		LOGGER.logInfoMsg("================ MiddleEarth ================");
@@ -88,6 +90,8 @@ public class MiddleEarth implements ModInitializer {
 		net.sevenstars.middleearth.perf.pregen.Pregen.register();
 		net.sevenstars.middleearth.perf.cpu.CoreBudget.register();
 		net.sevenstars.middleearth.perf.memory.MemoryGovernor.register();
+		net.sevenstars.middleearth.perf.net.NetStats.register();
+		net.sevenstars.middleearth.perf.crowd.CrowdPush.register();
 		net.sevenstars.middleearth.perf.ChunkStats.register();
 		// register on server start
 		// *** FABRIC EVENT ***
@@ -161,6 +165,7 @@ public class MiddleEarth implements ModInitializer {
 		StatusEffectRegistryME.registerStatusEffects();
 
 		Generation.register();
+		net.sevenstars.middleearth.features.generation.worldfeatures.tree.far.FarTrees.register();
 
 		LootModifiers.modifyLootTables();
 		GemKnowledge.register();

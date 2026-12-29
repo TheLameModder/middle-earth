@@ -12,7 +12,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 import net.sevenstars.middleearth.block.special.lapidarytable.LapidaryTableBlockEntity;
@@ -59,13 +58,6 @@ final class FacetingBench {
     private static final int GEM_Y = 71;
     private static final int PIPS_Y = 131;
     private static final int BAR_Y = 140;
-    private static final int SPOUT_X = 90;
-    private static final int SPOUT_Y = 34;
-    private static final int VESSEL_TOP = 4;
-    private static final int VESSEL_BOTTOM = 13;
-    private static final float VESSEL_SCALE = 0.8F;
-    private static final float VESSEL_CENTRE_Y_MASTERWORK = 7.5F;
-    private static final float VESSEL_CENTRE_Y_RELIC = 9F;
 
     private enum Phase {
         IDLE,
@@ -99,7 +91,6 @@ final class FacetingBench {
     private double lastMorph;
     private float gemAngle;
     private float sparkSpawn;
-    private float waterSpawn;
 
     FacetingBench(LapidaryScreen screen, LapidaryParticles particles) {
         this.screen = screen;
@@ -110,7 +101,7 @@ final class FacetingBench {
     void init(int x, int y) {
         cutButton = screen.add(ButtonWidget.builder(Text.translatable("gui.middle-earth.lapidary.faceting.cut"),
                 button -> pressCut())
-            .dimensions(x + LapidaryScreen.PANEL_X + 3, y + 44, 73, 18).build());
+            .dimensions(x + LapidaryScreenBase.PANEL_X + 3, y + 44, 73, 18).build());
         for (GemCut cut : GemCut.values()) {
             cutChoices[cut.ordinal()] = screen.add(new IconButton(0, 0, 18,
                 ResourceItemsME.cutGem(cut, GemTypeRegistry.RUBY), Text.translatable(cut.translationKey()),
@@ -119,24 +110,15 @@ final class FacetingBench {
         lastCutActive = handler.isCutActive();
     }
 
-    boolean isBusy() {
-        return handler.isCutActive() || phase != Phase.IDLE;
-    }
-
-    void release() {
-        grindHeld = false;
-    }
-
-    void updateButtons(boolean faceting) {
-        cutButton.visible = faceting;
+    void updateButtons() {
         int tier = Faceting.nextTier(handler.getCutGem());
-        boolean choosing = faceting && !handler.isCutActive() && tier > 0;
+        boolean choosing = !handler.isCutActive() && tier > 0;
         List<GemCut> cuts = choosing ? Faceting.cutsOfTier(tier) : List.of();
         if (chosenCut != null && !cuts.contains(chosenCut)) {
             chosenCut = null;
         }
         RegistryKey<GemType> type = cutGemType();
-        int rowX = screen.left() + LapidaryScreen.PANEL_X + 40 - cuts.size() * 18 / 2;
+        int rowX = screen.left() + LapidaryScreenBase.PANEL_X + 40 - cuts.size() * 18 / 2;
         for (IconButton button : cutChoices) {
             button.visible = false;
         }
@@ -189,7 +171,7 @@ final class FacetingBench {
         boolean active = handler.isCutActive();
         if (lastCutActive && !active) {
             for (int i = 0; i < 16; i++) {
-                particles.radial(GEM_X - LapidaryScreen.BOARD_X, GEM_Y - LapidaryScreen.BOARD_Y, 15, 25,
+                particles.radial(GEM_X - LapidaryScreenBase.BOARD_X, GEM_Y - LapidaryScreenBase.BOARD_Y, 15, 25,
                     0.4F + particles.random.nextFloat() * 0.3F, 2, 1, 0xFFFFFFFF);
             }
             showResult = true;
@@ -264,15 +246,12 @@ final class FacetingBench {
             return;
         }
         boolean inZone = zone(runFacet, runSeconds).contains(marker);
-        if (handler.getPumpTier() > 0) {
-            pumpWater(seconds);
-        }
         sparkSpawn += seconds * (inZone ? 40 : 10);
         int[][] palette = art.palette(art.art(handler.getCutGem()));
         while (sparkSpawn >= 1) {
             sparkSpawn -= 1;
-            float px = GEM_X - LapidaryScreen.BOARD_X + particles.random.nextFloat() * 6 - 3;
-            float py = GEM_Y - LapidaryScreen.BOARD_Y - 5;
+            float px = GEM_X - LapidaryScreenBase.BOARD_X + particles.random.nextFloat() * 6 - 3;
+            float py = GEM_Y - LapidaryScreenBase.BOARD_Y - 5;
             float vx = (particles.random.nextFloat() * 2 - 1) * 18;
             float vy = -20 - particles.random.nextFloat() * 45;
             float life = 0.3F + particles.random.nextFloat() * 0.35F;
@@ -291,32 +270,14 @@ final class FacetingBench {
         }
     }
 
-    private void pumpWater(float seconds) {
-        waterSpawn += seconds * 45;
-        while (waterSpawn >= 1) {
-            waterSpawn -= 1;
-            LapidaryParticles.Particle p = particles.spawn(SPOUT_X - LapidaryScreen.BOARD_X,
-                SPOUT_Y - LapidaryScreen.BOARD_Y + particles.random.nextFloat() * 2 - 1,
-                -40 - particles.random.nextFloat() * 25, particles.random.nextFloat() * 4 - 2,
-                0.25F + particles.random.nextFloat() * 0.2F, particles.random.nextInt(3) == 0 ? 2 : 1, 1,
-                particles.random.nextBoolean() ? 0xD08CC4EC : 0xC0D6ECFA);
-            p.gravity = -120;
-            p.inSlot = true;
-        }
-    }
-
     void drawBackground(DrawContext context, int x, int y) {
         drawUpgrades(context, x, y);
-        if (handler.getSlot(3).getStack().isEmpty()) {
-            if (handler.getPumpTier() > 0) {
-                drawWaterMeter(context, x, y);
-            } else {
-                context.drawItem(new ItemStack(Items.WATER_BUCKET), x + LapidaryScreenHandler.FACET_WATER_X,
-                    y + LapidaryScreenHandler.GEM_SLOT_Y);
-                context.fill(x + LapidaryScreenHandler.FACET_WATER_X, y + LapidaryScreenHandler.GEM_SLOT_Y,
-                    x + LapidaryScreenHandler.FACET_WATER_X + 16, y + LapidaryScreenHandler.GEM_SLOT_Y + 16,
-                    0xAA8B8B8B);
-            }
+        if (handler.getSlot(LapidaryScreenHandler.WATER_SLOT).getStack().isEmpty()) {
+            context.drawItem(new ItemStack(Items.WATER_BUCKET), x + LapidaryScreenHandler.FACET_WATER_X,
+                y + LapidaryScreenHandler.GEM_SLOT_Y);
+            context.fill(x + LapidaryScreenHandler.FACET_WATER_X, y + LapidaryScreenHandler.GEM_SLOT_Y,
+                x + LapidaryScreenHandler.FACET_WATER_X + 16, y + LapidaryScreenHandler.GEM_SLOT_Y + 16,
+                0xAA8B8B8B);
         }
         drawBoard(context, x, y);
     }
@@ -325,17 +286,12 @@ final class FacetingBench {
         int wheel = handler.getUpgradeTier(LapidaryTools.Slot.WHEEL);
         int lenses = handler.getUpgradeTier(LapidaryTools.Slot.LENSES);
         int lamp = handler.getUpgradeTier(LapidaryTools.Slot.LAMP);
-        int pump = handler.getPumpTier();
         drawPiece(context, x, y, LapidaryBoardSprites.WHEEL[wheel]);
         drawPiece(context, x, y, LapidaryBoardSprites.LENSES[lenses]);
         drawPiece(context, x, y, LapidaryBoardSprites.LENS_PATCH[lenses * 3 + wheel]);
         if (lamp > 0) {
             drawPiece(context, x, y, LapidaryBoardSprites.LAMP[lamp]);
             drawPiece(context, x, y, LapidaryBoardSprites.LAMP_PATCH[(lamp * 3 + wheel) * 3 + lenses]);
-        }
-        if (pump > 0) {
-            drawPiece(context, x, y, LapidaryBoardSprites.PUMP[pump]);
-            drawPiece(context, x, y, LapidaryBoardSprites.PUMP_PATCH[((pump * 3 + wheel) * 3 + lenses) * 3 + lamp]);
         }
     }
 
@@ -345,29 +301,6 @@ final class FacetingBench {
                 y + piece[5], piece[0], piece[1], piece[2], piece[3], LapidaryBoardSprites.TEXTURE_WIDTH,
                 LapidaryBoardSprites.TEXTURE_HEIGHT);
         }
-    }
-
-    private void drawWaterMeter(DrawContext context, int x, int y) {
-        boolean relic = handler.getPumpTier() == 2;
-        int[] vessel = LapidaryBoardSprites.VESSELS[relic ? 2 : 0];
-        int[] water = LapidaryBoardSprites.VESSELS[relic ? 3 : 1];
-        int sx = x + LapidaryScreenHandler.FACET_WATER_X;
-        int sy = y + LapidaryScreenHandler.GEM_SLOT_Y;
-        context.getMatrices().pushMatrix();
-        context.getMatrices().translate(sx + 8, sy + 8);
-        context.getMatrices().scale(VESSEL_SCALE, VESSEL_SCALE);
-        context.getMatrices().translate(-8, -(relic ? VESSEL_CENTRE_Y_RELIC : VESSEL_CENTRE_Y_MASTERWORK));
-        context.drawTexture(RenderPipelines.GUI_TEXTURED, LapidaryScreen.BACKGROUND_FACETING, 0, 0, vessel[0],
-            vessel[1], 16, 16, LapidaryBoardSprites.TEXTURE_WIDTH, LapidaryBoardSprites.TEXTURE_HEIGHT);
-        int capacity = Math.max(1, handler.getWaterCapacity());
-        int rows = Math.round((VESSEL_BOTTOM - VESSEL_TOP + 1) * (float) Math.min(handler.getWater(), capacity)
-            / capacity);
-        if (rows > 0) {
-            int top = VESSEL_BOTTOM + 1 - rows;
-            context.drawTexture(RenderPipelines.GUI_TEXTURED, LapidaryScreen.BACKGROUND_FACETING, 0, top, water[0],
-                water[1] + top, 16, rows, LapidaryBoardSprites.TEXTURE_WIDTH, LapidaryBoardSprites.TEXTURE_HEIGHT);
-        }
-        context.getMatrices().popMatrix();
     }
 
     private void drawBoard(DrawContext context, int x, int y) {
@@ -386,11 +319,11 @@ final class FacetingBench {
             if (!shown.isEmpty()) {
                 context.drawItem(shown, x + GEM_X - 8, y + GEM_Y - 8);
             }
-            particles.draw(context, x + LapidaryScreen.BOARD_X, y + LapidaryScreen.BOARD_Y, x, y, true);
+            particles.draw(context, x + LapidaryScreenBase.BOARD_X, y + LapidaryScreenBase.BOARD_Y, x, y, true);
             return;
         }
         drawGrindingGem(context, x, y, gem, shown);
-        particles.draw(context, x + LapidaryScreen.BOARD_X, y + LapidaryScreen.BOARD_Y, x, y, true);
+        particles.draw(context, x + LapidaryScreenBase.BOARD_X, y + LapidaryScreenBase.BOARD_Y, x, y, true);
         GemCut cut = handler.getCut();
         int facets = Faceting.facets(cut.tier());
         int done = handler.getFacet();
@@ -486,8 +419,8 @@ final class FacetingBench {
                     && oldArt[i] != newArt[i]) {
                     float ox = px - 7.5F;
                     float oy = py - 7.5F;
-                    dust(GEM_X - LapidaryScreen.BOARD_X + ox * cos - oy * sin,
-                        GEM_Y - LapidaryScreen.BOARD_Y + ox * sin + oy * cos, oldArt[i]);
+                    dust(GEM_X - LapidaryScreenBase.BOARD_X + ox * cos - oy * sin,
+                        GEM_Y - LapidaryScreenBase.BOARD_Y + ox * sin + oy * cos, oldArt[i]);
                 }
                 if ((color >>> 24) > 16) {
                     context.fill(px - 8, py - 8, px - 7, py - 7, color);
@@ -504,12 +437,12 @@ final class FacetingBench {
     }
 
     void drawPanel(DrawContext context) {
-        int px = LapidaryScreen.PANEL_X + 5;
+        int px = LapidaryScreenBase.PANEL_X + 5;
         int line = 90;
         ItemStack gem = handler.getCutGem();
         if (gem.isEmpty()) {
             screen.wrapped(context, Text.translatable("gui.middle-earth.lapidary.faceting.place_gem"), px, line,
-                LapidaryScreen.INK_DIM);
+                LapidaryScreenBase.INK_DIM);
             return;
         }
         if (handler.isCutActive()) {
@@ -526,14 +459,14 @@ final class FacetingBench {
         if (tier == 0) {
             boolean raw = !(gem.getItem() instanceof CutGemItem);
             screen.wrapped(context, Text.translatable(raw ? "gui.middle-earth.lapidary.faceting.unstudied"
-                : "gui.middle-earth.lapidary.faceting.final"), px, line, LapidaryScreen.INK_BAD);
+                : "gui.middle-earth.lapidary.faceting.final"), px, line, LapidaryScreenBase.INK_BAD);
             return;
         }
         line = screen.wrapped(context, chosenCut != null ? Text.translatable(chosenCut.translationKey())
             : Text.translatable("gui.middle-earth.lapidary.faceting.choose", tier),
-            px, line, chosenCut != null ? LapidaryScreen.INK : LapidaryScreen.INK_DIM);
+            px, line, chosenCut != null ? LapidaryScreenBase.INK : LapidaryScreenBase.INK_DIM);
         context.drawText(screen.getTextRenderer(), Text.translatable("gui.middle-earth.lapidary.faceting.facets",
-            Faceting.facets(tier)), px, line, LapidaryScreen.INK_DIM, false);
+            Faceting.facets(tier)), px, line, LapidaryScreenBase.INK_DIM, false);
         line += 12;
         if (chosenCut != null && client.player != null) {
             screen.drawCost(context, LapidaryTableBlockEntity.levelCost(chosenCut),
@@ -542,12 +475,12 @@ final class FacetingBench {
         }
         if (!handler.hasWater()) {
             context.drawText(screen.getTextRenderer(), Text.translatable("gui.middle-earth.lapidary.faceting.water"),
-                px, line, LapidaryScreen.INK_BAD, false);
+                px, line, LapidaryScreenBase.INK_BAD, false);
             line += 12;
         }
         CraftQuality cap = CraftQuality.of(handler.getBenchCap());
         context.drawText(screen.getTextRenderer(), Text.translatable("gui.middle-earth.lapidary.faceting.cap"), px,
-            line, LapidaryScreen.INK_DIM, false);
+            line, LapidaryScreenBase.INK_DIM, false);
         context.drawText(screen.getTextRenderer(), Text.translatable(cap.translationKey()), px, line + 10,
             qualityInk(cap), false);
     }
@@ -556,22 +489,22 @@ final class FacetingBench {
         GemCut cut = handler.getCut();
         int facets = Faceting.facets(cut.tier());
         int done = handler.getFacet();
-        int line = screen.wrapped(context, Text.translatable(cut.translationKey()), px, 68, LapidaryScreen.INK);
+        int line = screen.wrapped(context, Text.translatable(cut.translationKey()), px, 68, LapidaryScreenBase.INK);
         context.drawText(screen.getTextRenderer(), Text.translatable("gui.middle-earth.lapidary.faceting.facet",
-            Math.min(done + 1, facets), facets), px, line, LapidaryScreen.INK, false);
+            Math.min(done + 1, facets), facets), px, line, LapidaryScreenBase.INK, false);
         line += 10;
         if (done > 0) {
             int average = Math.round(handler.getScoreSum() / (float) done);
             CraftQuality quality = CraftQuality.of(Math.min(average, handler.getBenchCap()));
             context.drawText(screen.getTextRenderer(), Text.translatable("gui.middle-earth.lapidary.faceting.score",
-                average), px, line, LapidaryScreen.INK, false);
+                average), px, line, LapidaryScreenBase.INK, false);
             line += 10;
             context.drawText(screen.getTextRenderer(), Text.translatable(quality.translationKey()), px, line,
                 qualityInk(quality), false);
             line += 10;
         }
         screen.wrapped(context, Text.translatable("gui.middle-earth.lapidary.faceting.hold"), px, line + 3,
-            LapidaryScreen.INK_DIM);
+            LapidaryScreenBase.INK_DIM);
     }
 
     private static int qualityInk(CraftQuality quality) {
@@ -583,22 +516,6 @@ final class FacetingBench {
             case RELIC -> 0xFFA86E08;
             case LEGENDARY -> 0xFFB8400F;
         };
-    }
-
-    void drawTooltips(DrawContext context, int mouseX, int mouseY) {
-        if (handler.getPumpTier() > 0 && handler.getSlot(3).getStack().isEmpty() && overWaterSlot(mouseX, mouseY)) {
-            context.drawTooltip(screen.getTextRenderer(), List.of(
-                Text.translatable("gui.middle-earth.lapidary.faceting.basin", handler.getWater(),
-                    handler.getWaterCapacity()),
-                Text.translatable("gui.middle-earth.lapidary.faceting.basin.fill").formatted(Formatting.GRAY)),
-                mouseX, mouseY);
-        }
-    }
-
-    private boolean overWaterSlot(int mouseX, int mouseY) {
-        int sx = screen.left() + LapidaryScreenHandler.FACET_WATER_X;
-        int sy = screen.top() + LapidaryScreenHandler.GEM_SLOT_Y;
-        return mouseX >= sx && mouseX < sx + 16 && mouseY >= sy && mouseY < sy + 16;
     }
 
     private boolean overBoard(double mouseX, double mouseY) {

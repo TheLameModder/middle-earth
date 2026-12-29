@@ -4,6 +4,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.ExperienceOrbEntity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventories;
 import net.minecraft.inventory.Inventory;
@@ -594,35 +595,45 @@ public class CrucibleBlockEntity extends BlockEntity implements SidedInventory {
      * second use then lifts), tongs holding a crucible set it in where the pot is gone.
      */
     public void tongs(ServerWorld world, PlayerEntity player, ItemStack tongs) {
-        if (busy()) {
-            player.sendMessage(Text.translatable(LANG + "busy"), true);
-            return;
+        Text said = pot ? liftPot(world, tongs) : setPotFrom(world, tongs);
+        if (said != null) player.sendMessage(said, true);
+    }
+
+    /**
+     * Lifts the pot, with all it holds, into empty crucible tongs; null once lifted, else why not. With the lid down
+     * it starts the lid up and says lid_up: lift again once it is up.
+     */
+    public @Nullable Text liftPot(ServerWorld world, ItemStack tongs) {
+        if (busy()) return Text.translatable(LANG + "busy");
+        if (!pot) return Text.translatable(LANG + "no_pot");
+        if (CrucibleTongsItem.load(tongs) != null) return Text.translatable(LANG + "has_pot");
+        if (phase == Phase.DOWN) {
+            setPhase(Phase.RAISING);
+            crankSound(world);
+            return Text.translatable(LANG + "lid_up");
         }
+        CrucibleTongsItem.hold(tongs, new CrucibleLoad(inputs().stream().map(ItemStack::copy).toList(), storage, metal.getName(), heat, world.getTime()));
+        inventory.clear();
+        storage = 0;
+        metal = MetalTypes.EMPTY;
+        pot = false;
+        potMoved(world);
+        return null;
+    }
+
+    /** Sets the pot held in crucible tongs into this empty foundry; null once set, else why not. */
+    public @Nullable Text setPotFrom(ServerWorld world, ItemStack tongs) {
+        if (busy()) return Text.translatable(LANG + "busy");
+        if (pot) return Text.translatable(LANG + "has_pot");
         CrucibleLoad held = CrucibleTongsItem.load(tongs);
-        if (pot) {
-            if (held != null) {
-                player.sendMessage(Text.translatable(LANG + "has_pot"), true);
-                return;
-            }
-            if (phase == Phase.DOWN) {
-                setPhase(Phase.RAISING);
-                crankSound(world);
-                player.sendMessage(Text.translatable(LANG + "lid_up"), true);
-                return;
-            }
-            CrucibleTongsItem.hold(tongs, new CrucibleLoad(inputs().stream().map(ItemStack::copy).toList(), storage, metal.getName(), heat, world.getTime()));
-            inventory.clear();
-            storage = 0;
-            metal = MetalTypes.EMPTY;
-            pot = false;
-        } else {
-            if (held == null) {
-                player.sendMessage(Text.translatable(LANG + "no_pot"), true);
-                return;
-            }
-            setIn(world, held);
-            CrucibleTongsItem.hold(tongs, null);
-        }
+        if (held == null) return Text.translatable(LANG + "no_pot");
+        setIn(world, held);
+        CrucibleTongsItem.hold(tongs, null);
+        potMoved(world);
+        return null;
+    }
+
+    private void potMoved(ServerWorld world) {
         progress = 0;
         recipeStale = true;
         world.playSound(null, pos.up(), SoundEvents.BLOCK_CHAIN_PLACE, SoundCategory.BLOCKS, 0.9F, 1.1F);
@@ -665,26 +676,33 @@ public class CrucibleBlockEntity extends BlockEntity implements SidedInventory {
         sync();
     }
 
-    /** Empty tongs take one cast piece; anything else on a hot mould burns. */
+    /** A player's click on the cast: empty tongs take one cast piece; a bare hand on a hot mould burns. */
     public void takeCast(ServerWorld world, PlayerEntity player, ItemStack tongs) {
         if (cast.isEmpty()) return;
-        // a cold cast (ithildin dust) comes off whole by hand
-        if (!RefineryTongsItem.isHot(cast)) {
-            player.getInventory().offerOrDrop(cast);
-            cast = ItemStack.EMPTY;
-            world.playSound(null, CrucibleBlock.partPos(pos, facing(), CruciblePart.BENCH), SoundEvents.BLOCK_CHAIN_PLACE,
-                SoundCategory.BLOCKS, 0.6F, 1.3F);
-            markDirty();
-            sync();
-            return;
-        }
-        if (tongs.isEmpty()) {
-            RefineryTongsItem.burn(world, player);
-            return;
-        }
-        if (!RefineryTongsItem.held(tongs).isEmpty()) return;
+        if (!RefineryTongsItem.isHot(cast)) player.getInventory().offerOrDrop(takeColdCast(world));
+        else if (tongs.isEmpty()) RefineryTongsItem.burn(world, player);
+        else castIntoTongs(world, player, tongs);
+    }
+
+    /** A cold cast (ithildin dust) comes off whole by hand, for any smith to put away; EMPTY when there is none. */
+    public ItemStack takeColdCast(ServerWorld world) {
+        if (cast.isEmpty() || RefineryTongsItem.isHot(cast)) return ItemStack.EMPTY;
+        ItemStack taken = cast;
+        cast = ItemStack.EMPTY;
+        castTaken(world);
+        return taken;
+    }
+
+    /** Empty tongs held by any smith take one hot cast piece; false when there is none or the tongs are full. */
+    public boolean castIntoTongs(ServerWorld world, LivingEntity smith, ItemStack tongs) {
+        if (cast.isEmpty() || !RefineryTongsItem.isHot(cast) || !RefineryTongsItem.held(tongs).isEmpty()) return false;
         RefineryTongsItem.hold(tongs, cast.split(1));
-        RefineryTongsItem.wear(player, tongs);
+        RefineryTongsItem.wear(smith, tongs);
+        castTaken(world);
+        return true;
+    }
+
+    private void castTaken(ServerWorld world) {
         world.playSound(null, CrucibleBlock.partPos(pos, facing(), CruciblePart.BENCH), SoundEvents.BLOCK_CHAIN_PLACE,
             SoundCategory.BLOCKS, 0.6F, 1.3F);
         markDirty();

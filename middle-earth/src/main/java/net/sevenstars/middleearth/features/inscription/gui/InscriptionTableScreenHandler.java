@@ -7,7 +7,6 @@ import net.sevenstars.middleearth.features.inscription.InscriptionScreenHandlers
 import net.minecraft.registry.RegistryKey;
 import net.sevenstars.middleearth.item.DataComponentTypesME;
 import net.sevenstars.middleearth.item.items.gems.CutGemItem;
-import net.sevenstars.middleearth.item.items.gems.RawGemItem;
 import net.sevenstars.middleearth.registries.content.gems.GemTypeRegistry;
 import net.sevenstars.middleearth.resources.datas.gems.GemType;
 
@@ -37,7 +36,6 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
 import net.sevenstars.middleearth.MiddleEarth;
-import net.sevenstars.middleearth.item.ResourceItemsME;
 import net.sevenstars.middleearth.item.ToolItemsME;
 import net.sevenstars.middleearth.features.inscription.network.InscriptionEnchantInfoPacket;
 import net.sevenstars.middleearth.features.inscription.recipe.InscriptionRecipe;
@@ -45,16 +43,15 @@ import net.sevenstars.middleearth.features.inscription.recipe.InscriptionWordBan
 import net.sevenstars.middleearth.sound.SoundsME;
 import net.sevenstars.middleearth.utils.ItemTagsME;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 public class InscriptionTableScreenHandler extends ScreenHandler {
-    /** Unaligned catalysts: no words of their own (only the common ones) and gone after one use. */
-    private static final Set<Item> SINGLE_USE_CATALYSTS = Set.of(Items.LAPIS_LAZULI, Items.DIAMOND, Items.EMERALD,
-            Items.AMETHYST_SHARD, Items.QUARTZ, ResourceItemsME.CITRINE_SHARD, ResourceItemsME.RED_AGATE_SHARD,
-            ResourceItemsME.QUARTZ_SHARD);
+    /** The most words one inscription takes. */
+    public static final int MAX_WORDS = 3;
 
     private final ScreenHandlerContext context;
     private final World world;
@@ -201,6 +198,38 @@ public class InscriptionTableScreenHandler extends ScreenHandler {
         availableWords = wordsIndexes;
     }
 
+    /** The player's open inscription screen when it is the one with this sync id and they can still use it, else null. */
+    public static @Nullable InscriptionTableScreenHandler openFor(PlayerEntity player, int syncId) {
+        return player.currentScreenHandler instanceof InscriptionTableScreenHandler table
+                && table.syncId == syncId && table.canUse(player) ? table : null;
+    }
+
+    /** Adds a word the player chose; false, changing nothing, unless the table offers it and fewer than three are chosen. */
+    public boolean selectWord(String word) {
+        if (!mayAdd(this.selectedWords, word, getWords(), this.availableWords)) return false;
+        updateWords(true, word, false);
+        return true;
+    }
+
+    /** Takes back a chosen word; false when it wasn't chosen. */
+    public boolean deselectWord(String word) {
+        if (!this.selectedWords.contains(word)) return false;
+        updateWords(false, word, false);
+        return true;
+    }
+
+    /**
+     * Whether a word may join the chosen ones: at most {@link #MAX_WORDS}, no repeats, and only a word the table lists
+     * ({@code offered}) and has not struck out. {@code flags} are the per-word flags sent to the screen, one per offered
+     * word in order (1 = selectable); none yet means every offered word is selectable, as the screen shows it.
+     */
+    public static boolean mayAdd(List<String> chosen, String word, List<String> offered, @Nullable byte[] flags) {
+        if (chosen.size() >= MAX_WORDS || chosen.contains(word)) return false;
+        int index = offered.indexOf(word);
+        if (index < 0) return false;
+        return flags == null || index >= flags.length || flags[index] == 1;
+    }
+
     public void updateWords(boolean add, String word, boolean reset){
         boolean foundEnchant = false;
         RegistryEntry<Enchantment> resultEnchant = null;
@@ -295,9 +324,10 @@ public class InscriptionTableScreenHandler extends ScreenHandler {
         ItemStack inputChisel = inventory.getStack(1);
         if (this.hasAll()) {
              if (!this.world.isClient()){
-                updateWords(false, "", true);
+                // the recipes first: the word flags are only worked out while there are recipes to read
                 ServerRecipeManager serverRecipeManager = (ServerRecipeManager) this.world.getRecipeManager();
                 this.outputRecipes = serverRecipeManager.getAllMatches(InscriptionRecipes.INSCRIPTION_TABLE, new SingleStackRecipeInput(inputChisel), this.world).toList();
+                updateWords(false, "", true);
              }
         } else {
             updateWords(false, "", true);
@@ -327,71 +357,91 @@ public class InscriptionTableScreenHandler extends ScreenHandler {
         }
     }
 
-    public void enchantItem(){
-        ItemStack stackCatalyst = this.input.getStack(0);
-        ItemStack stackChisel = this.input.getStack(1);
-        ItemStack stack = this.input.getStack(2);
+    /**
+     * Inscribes the item, working the recipe and cost out again from the table's own slots and the chosen words.
+     * Nothing is used up unless every slot is filled, the words make a recipe for this item and the player has the
+     * levels (creative players excepted). False when refused.
+     */
+    public boolean enchantItem(){
+        if (!this.hasAll() || !getWords().containsAll(this.selectedWords)) return false;
+        InscriptionRecipe recipe = findChosenRecipe();
+        if (recipe == null) return false;
+        int cost = costFor(recipe.levelCost, recipe.enchant);
+        boolean creative = player.isInCreativeMode();
+        if (!creative && player.experienceLevel < cost) return false;
 
-        // Gems have exact charges. A catalyst is only removed when its damage already equals its max before
-        // the use (so max+1 uses, and 3 for undamageable ones); a cut gem must last exactly its tier's charges
-        // and a raw gem is used up at once (tier 1, like lapis), so on their last charge set damage = max.
-        if (stackCatalyst.getItem() instanceof RawGemItem) {
-            stackCatalyst.set(DataComponentTypes.MAX_DAMAGE, 1);
-            stackCatalyst.set(DataComponentTypes.DAMAGE, 1);
-        } else if (stackCatalyst.getItem() instanceof CutGemItem && stackCatalyst.getDamage() + 1 >= stackCatalyst.getMaxDamage()) {
+        ItemStack stack = this.input.getStack(2);
+        useCatalyst(this.input.getStack(0));
+        useChisel(this.input.getStack(1));
+        if (!creative) {
+            player.addExperienceLevels(-cost);
+        }
+        this.levelCost.set(0);
+        stack.addEnchantment(recipe.enchant, recipe.level);
+        world.playSound(null, this.player.getBlockPos(), SoundsME.CHISEL_ENCHANT, SoundCategory.BLOCKS, 1.0F, world.random.nextFloat() * 0.1F + 0.9F);
+
+        updateWords(false, "", true);
+        return true;
+    }
+
+    /** The recipe the chosen words make for the item, with the chisel in the table; null when there is none. */
+    private @Nullable InscriptionRecipe findChosenRecipe() {
+        ItemStack item = this.input.getStack(2);
+        ServerRecipeManager recipes = (ServerRecipeManager) this.world.getRecipeManager();
+        return recipes.getAllMatches(InscriptionRecipes.INSCRIPTION_TABLE, new SingleStackRecipeInput(this.input.getStack(1)), this.world)
+                .map(RecipeEntry::value)
+                .filter(recipe -> recipe.inputWords.equals(this.selectedWords) && canEnchant(item, recipe.enchant, recipe.level))
+                .findFirst().orElse(null);
+    }
+
+    private void useCatalyst(ItemStack stackCatalyst) {
+        // A catalyst with no charges of its own (lapis, a raw gem, anything else the tag holds) is used up at
+        // once, so a stackable item never leaves the slot with durability. One with charges is removed when its
+        // damage already equals its max before the use, and a cut gem must last exactly its tier's charges, so
+        // on its last charge set damage = max.
+        if (!stackCatalyst.contains(DataComponentTypes.MAX_DAMAGE)) {
+            this.input.setStack(0, ItemStack.EMPTY);
+            return;
+        }
+        if (stackCatalyst.getItem() instanceof CutGemItem && stackCatalyst.getDamage() + 1 >= stackCatalyst.getMaxDamage()) {
             stackCatalyst.setDamage(stackCatalyst.getMaxDamage());
         }
-
-        if(stackCatalyst.get(DataComponentTypes.MAX_DAMAGE) == null){
-            if (SINGLE_USE_CATALYSTS.contains(stackCatalyst.getItem())) this.input.setStack(0, ItemStack.EMPTY);
-            stackCatalyst.set(DataComponentTypes.MAX_DAMAGE, 2);
-            stackCatalyst.setDamage(stackCatalyst.getDamage() + 1);
+        if (stackCatalyst.getDamage() == stackCatalyst.getMaxDamage()) {
+            this.input.setStack(0, ItemStack.EMPTY);
         } else {
-            if (stackCatalyst.getDamage() == stackCatalyst.getMaxDamage()){
-                this.input.setStack(0, ItemStack.EMPTY);
-            } else {
-                stackCatalyst.setDamage(stackCatalyst.getDamage() + 1);
-            }
+            stackCatalyst.setDamage(stackCatalyst.getDamage() + 1);
         }
+    }
 
+    private void useChisel(ItemStack stackChisel) {
         if ((stackChisel.getDamage() == stackChisel.getMaxDamage()) && !stackChisel.isOf(ToolItemsME.MITHRIL_CHISEL)){
             this.input.setStack(1, ItemStack.EMPTY);
         } else {
             stackChisel.setDamage(stackChisel.getDamage() + 1);
         }
-
-        if (this.enchant != null && this.level != 0){
-            if (!player.isInCreativeMode()) {
-                player.addExperienceLevels(-this.levelCost.get());
-            }
-            this.levelCost.set(0);
-
-            stack.addEnchantment(this.enchant, this.level);
-            world.playSound(null, this.player.getBlockPos(), SoundsME.CHISEL_ENCHANT, SoundCategory.BLOCKS, 1.0F, world.random.nextFloat() * 0.1F + 0.9F);
-        }
-
-        updateWords(false, "", true);
     }
 
     public void calculateCost(int levelCost, RegistryEntry<Enchantment> enchant) {
-        ItemStack itemStack = this.input.getStack(2);
-        int k = 0;
-
-        if (!itemStack.isEmpty()){
-            ItemEnchantmentsComponent.Builder builder = new ItemEnchantmentsComponent.Builder(EnchantmentHelper.getEnchantments(itemStack));
-
-            for (RegistryEntry<Enchantment> enchantEntry : builder.getEnchantments()) {
-                if (enchantEntry != enchant) {
-                    k++;
-                }
-            }
-            int cost = levelCost + k;
-            // Cut gems: -1 per level above 1 (T1/T2/T3 = levels 1/3/5), never below 1 (raw gems count as level 1).
-            if (this.input.getStack(0).getItem() instanceof CutGemItem cutGem && cost > 0) {
-                cost = Math.max(1, cost - (cutGem.getCut().level() - 1));
-            }
-            this.levelCost.set(cost);
+        if (!this.input.getStack(2).isEmpty()){
+            this.levelCost.set(costFor(levelCost, enchant));
         }
+    }
+
+    /** A recipe's level cost for the item in the table: one more per other enchantment it has, less for cut gems. */
+    private int costFor(int levelCost, RegistryEntry<Enchantment> enchant) {
+        ItemEnchantmentsComponent.Builder builder = new ItemEnchantmentsComponent.Builder(EnchantmentHelper.getEnchantments(this.input.getStack(2)));
+        int others = 0;
+        for (RegistryEntry<Enchantment> enchantEntry : builder.getEnchantments()) {
+            if (!enchantEntry.equals(enchant)) {
+                others++;
+            }
+        }
+        int cost = levelCost + others;
+        // Cut gems: -1 per level above 1 (T1/T2/T3 = levels 1/3/5), never below 1 (raw gems count as level 1).
+        if (this.input.getStack(0).getItem() instanceof CutGemItem cutGem && cost > 0) {
+            cost = Math.max(1, cost - (cutGem.getCut().level() - 1));
+        }
+        return cost;
     }
 
     public ScreenHandlerType<?> getType() {

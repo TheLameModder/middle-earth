@@ -27,10 +27,15 @@ import net.sevenstars.middleearth.features.cooking.block.plate.PlateBlock;
 import net.sevenstars.middleearth.features.cooking.brew.Brew;
 import net.sevenstars.middleearth.features.cooking.brew.BrewContents;
 import net.sevenstars.middleearth.features.cooking.brew.BrewItems;
+import net.sevenstars.middleearth.features.cooking.brew.Dorwinion;
 import net.sevenstars.middleearth.features.cooking.brew.DrinkVesselItem;
+import net.sevenstars.middleearth.features.cooking.brew.GrapeRegions;
+import net.sevenstars.middleearth.features.cooking.cheese.Cheese;
+import net.sevenstars.middleearth.features.dishes.NamedStew;
 import net.sevenstars.middleearth.features.cooking.herb.Seasoning;
 import net.sevenstars.middleearth.features.cooking.recipe.CrockpotRecipe;
 import net.sevenstars.middleearth.features.cooking.recipe.PotRecipeInput;
+import net.sevenstars.middleearth.features.meals.MealShare;
 import net.sevenstars.middleearth.item.DataComponentTypesME;
 
 import java.util.ArrayList;
@@ -128,9 +133,10 @@ public final class CookPot {
         return dish.isEmpty() && water < MAX_SERVINGS && (water == 0 || liquid != null && liquid.brew().equals(drink.brew()));
     }
 
-    public static boolean accepts(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        if (stack.isIn(INGREDIENTS)) return true;
+    /** True for anything a set dish calls for, anything in the ingredients tag, and any plain food. */
+    public static boolean accepts(ItemStack stack, World world) {
+        if (stack.isEmpty() || MealShare.partEaten(stack)) return false;
+        if (stack.isIn(INGREDIENTS) || inRecipe(stack, world)) return true;
         // drinks are poured in, not cooked
         if (stack.contains(DataComponentTypesME.BREW)) return false;
         // served dishes don't go back in
@@ -139,12 +145,22 @@ public final class CookPot {
         return stack.contains(DataComponentTypes.FOOD);
     }
 
+    // the client sees the crockpot recipes the server synchronises
+    private static boolean inRecipe(ItemStack stack, World world) {
+        var recipes = world instanceof ServerWorld server ? server.getRecipeManager().getAllOfType(CookingRecipes.CROCKPOT)
+            : world.getRecipeManager().getSynchronizedRecipes().getAllOfType(CookingRecipes.CROCKPOT);
+        for (RecipeEntry<CrockpotRecipe> entry : recipes) {
+            for (var ingredient : entry.value().inputs) if (ingredient.test(stack)) return true;
+        }
+        return false;
+    }
+
     /** Puts one of the stack in, or as many as fit when {@code all}; how many went in. */
-    public int addIngredients(ItemStack stack, boolean all, boolean creative) {
-        if (!dish.isEmpty() || !accepts(stack)) return 0;
-        // one kind of herb seasons a pot (a tea may take two of it); a cheese in milk may take more
-        if (Seasoning.isHerb(stack) && !inMilk()) {
-            if (ingredients.stream().anyMatch(h -> Seasoning.isHerb(h) && !ItemStack.areItemsEqual(h, stack))) return 0;
+    public int addIngredients(ItemStack stack, World world, boolean all, boolean creative) {
+        if (!dish.isEmpty() || !accepts(stack, world)) return 0;
+        // one kind of seasoning seasons a pot (a tea may take two of a herb); a cheese in milk may take more
+        if (Seasoning.isSeasoning(stack) && !inMilk()) {
+            if (ingredients.stream().anyMatch(h -> Seasoning.isSeasoning(h) && !ItemStack.areItemsEqual(h, stack))) return 0;
             all = false;
         }
         int added = 0;
@@ -163,7 +179,7 @@ public final class CookPot {
     }
 
     private boolean inMilk() {
-        return liquid != null && liquid.brew().equals(net.sevenstars.middleearth.features.cooking.cheese.Cheese.MILK);
+        return liquid != null && liquid.brew().equals(Cheese.MILK);
     }
 
     /** The container the last ingredient came in (a honey bottle's glass bottle), which taking it back costs. */
@@ -208,7 +224,7 @@ public final class CookPot {
             if (container.getItem() instanceof DrinkVesselItem && !DrinkVesselItem.isFull(container)) return DrinkVesselItem.fill(container, world, brew);
             return container.isOf(Items.GLASS_BOTTLE) ? DrinkVesselItem.bottle(world, brew) : ItemStack.EMPTY;
         }
-        if (dish.isOf(net.sevenstars.middleearth.features.cooking.cheese.Cheese.CURD)) {
+        if (dish.isOf(Cheese.CURD)) {
             // each curd comes out wrapped in a sheet of paper
             return container.isOf(Items.PAPER) ? dish.copyWithCount(1) : ItemStack.EMPTY;
         }
@@ -264,12 +280,12 @@ public final class CookPot {
     private void finish(ServerWorld world) {
         // a herb seasons the dish: one whose recipe calls for it (stewed coney), else the one the rest makes; with
         // nothing else in, or making a drink, it is an ingredient like any
-        ItemStack herb = ingredients.stream().filter(Seasoning::isHerb).findFirst().orElse(ItemStack.EMPTY);
+        ItemStack herb = ingredients.stream().filter(Seasoning::isSeasoning).findFirst().orElse(ItemStack.EMPTY);
         List<ItemStack> rest = ingredients.stream().filter(stack -> stack != herb).toList();
         ItemStack called = herb.isEmpty() ? ItemStack.EMPTY : recipe(world, ingredients);
         // in milk the herbs are a cheese's own ingredients: never set one aside to make a different cheese
         ItemStack made = !called.isEmpty() ? called : herb.isEmpty() || rest.isEmpty() || inMilk() ? make(world, ingredients) : make(world, rest);
-        if (made.isOf(net.sevenstars.middleearth.features.cooking.cheese.Cheese.CURD)) {
+        if (made.isOf(Cheese.CURD)) {
             // a cheese's herbs are part of its recipe, not a seasoning
         } else if (!herb.isEmpty() && !called.isEmpty()) Seasoning.season(made, herb.getItem());
         else if (!herb.isEmpty() && !rest.isEmpty()) {
@@ -279,15 +295,15 @@ public final class CookPot {
         }
         // a mulled brew keeps the age of the brew it was made from
         BrewContents drink = made.get(DataComponentTypesME.BREW);
-        boolean curd = made.isOf(net.sevenstars.middleearth.features.cooking.cheese.Cheese.CURD);
+        boolean curd = made.isOf(Cheese.CURD);
         if (drink != null && liquid != null && !curd) made.set(DataComponentTypesME.BREW, new BrewContents(drink.brew(), liquid.age(), liquid.name(), liquid.artisan(),
-            liquid.origin(), java.util.Optional.of(liquid.brew())));
-        dish = curd && drink != null ? net.sevenstars.middleearth.features.cooking.cheese.Cheese.stamp(made, world, drink) : BrewContents.stamp(made, world);
-        List<ItemStack> grapes = ingredients.stream().filter(net.sevenstars.middleearth.features.cooking.brew.Dorwinion::isGrape).toList();
+            liquid.origin(), Optional.of(liquid.brew())));
+        dish = curd && drink != null ? Cheese.stamp(made, world, drink) : BrewContents.stamp(made, world);
+        List<ItemStack> grapes = ingredients.stream().filter(Dorwinion::isGrape).toList();
         // must keeps the region its grapes all share
-        String region = grapes.isEmpty() ? null : net.sevenstars.middleearth.features.cooking.brew.GrapeRegions.common(
-            grapes.stream().map(g -> g.get(net.sevenstars.middleearth.features.cooking.brew.Dorwinion.GRAPES)).toList());
-        if (dish.isOf(BrewItems.BASE_BOTTLE) && region != null) dish.set(net.sevenstars.middleearth.features.cooking.brew.Dorwinion.GRAPES, region);
+        String region = grapes.isEmpty() ? null : GrapeRegions.common(
+            grapes.stream().map(g -> g.get(Dorwinion.GRAPES)).toList());
+        if (dish.isOf(BrewItems.BASE_BOTTLE) && region != null) dish.set(Dorwinion.GRAPES, region);
         servings = water;
         water = 0;
         liquid = null;
@@ -297,7 +313,7 @@ public final class CookPot {
 
     private ItemStack make(ServerWorld world, List<ItemStack> from) {
         ItemStack made = recipe(world, from);
-        return made.isEmpty() ? net.sevenstars.middleearth.features.dishes.NamedStew.stamp(world, stew(from)) : made;
+        return made.isEmpty() ? NamedStew.stamp(world, stew(from)) : made;
     }
 
     // the set dish these make, or empty

@@ -23,6 +23,7 @@ import net.minecraft.util.ActionResult;
 import net.sevenstars.middleearth.block.registration.DecorativeBlockRegistryME;
 import net.sevenstars.middleearth.features.artisan.compat.ArtisanTableCategory;
 import net.sevenstars.middleearth.features.artisan.compat.ArtisanTableDisplay;
+import net.sevenstars.middleearth.features.meals.compat.MealDisplays;
 import net.sevenstars.middleearth.features.smithing.compat.AlloyingCategory;
 import net.sevenstars.middleearth.features.smithing.compat.AlloyingDisplay;
 import net.sevenstars.middleearth.features.artisan.gui.ArtisanTableScreen;
@@ -66,6 +67,9 @@ public class REIClientPluginME implements REIClientPlugin {
         registry.add(new CookingCategory(net.sevenstars.middleearth.features.drinks.compat.NamedBrewDisplays.NAMED_BREWS, net.minecraft.text.Text.translatable(lang + "named_brews"), net.sevenstars.middleearth.features.cooking.brew.BrewBlocks.KEG));
         registry.add(new CookingCategory(net.sevenstars.middleearth.features.dishes.compat.NamedStewDisplays.NAMED_STEWS, net.minecraft.text.Text.translatable(lang + "named_stews"), CookingBlocks.CROCKPOT));
         registry.addWorkstations(net.sevenstars.middleearth.features.dishes.compat.NamedStewDisplays.NAMED_STEWS, EntryStacks.of(CookingBlocks.CROCKPOT));
+        registry.add(new CookingCategory(MealDisplays.MEALS, net.minecraft.text.Text.translatable(lang + "meals"), CookingBlocks.CERAMIC_PLATE));
+        registry.addWorkstations(MealDisplays.MEALS, EntryStacks.of(CookingBlocks.CERAMIC_PLATE), EntryStacks.of(CookingBlocks.SILVER_PLATE));
+        registry.add(new CookingCategory(MealDisplays.PAIRINGS, net.minecraft.text.Text.translatable(lang + "pairings"), BrewItems.WOODEN_TANKARD));
     }
 
     @Override

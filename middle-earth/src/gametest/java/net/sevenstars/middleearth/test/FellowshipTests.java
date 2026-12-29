@@ -129,6 +129,7 @@ public class FellowshipTests {
             book.leave(a.getUuid());
             book.leave(b.getUuid());
             book.takeReleased();
+            MockPlayers.logOut(context, a, b);
         }
         context.complete();
     }

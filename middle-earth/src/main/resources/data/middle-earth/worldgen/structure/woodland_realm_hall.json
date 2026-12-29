@@ -3,6 +3,7 @@
   "biomes": "#middle-earth:has_structure/woodland_realm_biomes",
   "step": "top_layer_modification",
   "spawn_overrides": {},
+  "middle-earth:ground_anchor": "middle-earth:wlr/woodland_realm_hall",
   "terrain_adaptation": "beard_thin",
   "start_pool": "middle-earth:wlr/woodland_realm_hall",
   "size": 15,

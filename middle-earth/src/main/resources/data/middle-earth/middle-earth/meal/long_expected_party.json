@@ -1,0 +1,23 @@
+{
+  "name": "meal.middle-earth.long_expected_party",
+  "dishes": [
+    {
+      "item": "middle-earth:cold_chicken_and_pickles"
+    },
+    {
+      "item": "middle-earth:mince_pie"
+    },
+    {
+      "item": "middle-earth:buttered_scones"
+    },
+    {
+      "item": "middle-earth:seed_cake"
+    }
+  ],
+  "drinks": [
+    "middle-earth:red_wine"
+  ],
+  "servings": 8,
+  "feast": true,
+  "well_fed_seconds": 900
+}

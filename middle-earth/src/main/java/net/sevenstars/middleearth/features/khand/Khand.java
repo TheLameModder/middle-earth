@@ -8,6 +8,7 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.world.gen.GenerationStep;
 import net.minecraft.world.gen.feature.DefaultFeatureConfig;
+import net.minecraft.world.gen.feature.PlacedFeature;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.common.feature.Feature;
 import net.sevenstars.middleearth.features.generation.biomes.BiomeKeyRegistryME;
@@ -29,7 +30,7 @@ public class Khand implements Feature {
                 GenerationStep.Feature.LOCAL_MODIFICATIONS, placed("khand_butte"));
     }
 
-    private static RegistryKey<net.minecraft.world.gen.feature.PlacedFeature> placed(String name) {
+    private static RegistryKey<PlacedFeature> placed(String name) {
         return RegistryKey.of(RegistryKeys.PLACED_FEATURE, MiddleEarth.id(name));
     }
 }

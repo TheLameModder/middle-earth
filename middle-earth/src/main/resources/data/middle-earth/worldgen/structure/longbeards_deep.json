@@ -12,5 +12,18 @@
   "project_start_to_heightmap": "WORLD_SURFACE_WG",
   "max_distance_from_center": { "horizontal": 116, "vertical": 128 },
   "use_expansion_hack": true,
-  "liquid_settings": "ignore_waterlogging"
+  "middle-earth:bank": {"slope": 3, "max_run": 24, "jitter": 4, "jitter_scale": 20, "jitter_ramp": 8},
+  "liquid_settings": "ignore_waterlogging",
+  "middle-earth:mine": {
+    "min_pieces": 150,
+    "max_pieces": 250,
+    "levels": 3,
+    "reach": 100,
+    "hub": {"shaft_depth": 10, "tries": 3, "step": 4, "half": 4, "level_drop": 18, "level_slack": 2, "connect_tries": 16, "lead": 2, "salt": 7700},
+    "layout": {
+      "waves": {"max": 30, "max_empty": 3, "starts_min": 6, "starts_spread": 7, "size_min": 8, "size_spread": 9, "min_pieces": 2, "jitter": 32},
+      "shape": {"low_band": 2, "vertical_rise": 6, "seal_rounds": 8, "cap_rounds": 24, "rock_cells": 6, "join_max": 4},
+      "salts": {"random": 7100, "target": 7200, "wave_order": 7300, "wave_starts": 7400, "wave_size": 7500, "wave_layout": 7600, "attach_wave_base": 100, "end": 8000, "cap_end": 8500, "cap_plug": 8600}
+    }
+  }
 }

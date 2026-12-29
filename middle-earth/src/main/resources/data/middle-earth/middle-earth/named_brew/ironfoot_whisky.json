@@ -1,0 +1,13 @@
+{
+  "brew": "middle-earth:malt_whisky",
+  "name": "Ironfoot Whisky",
+  "made_by": "dwarf brewers of the Iron Hills",
+  "job": "middle-earth:brewer",
+  "biomes": [
+    "middle-earth:iron_hills",
+    "middle-earth:iron_hills_base",
+    "middle-earth:iron_hills_frontier",
+    "middle-earth:iron_hills_peaks"
+  ],
+  "grades": 2
+}

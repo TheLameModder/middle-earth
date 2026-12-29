@@ -18,9 +18,10 @@ import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
+import net.sevenstars.middleearth.block.special.pots.MendedPotBlock;
 
 // The Noldorin vase, mended from pottery shards found in the island ruins: a small decorative vessel. It holds water
-// round it, as in the flooded halls it comes from.
+// round it, as in the flooded halls it comes from. One mended from shards shows its mend lines.
 public class NoldorinVaseBlock extends Block implements Waterloggable {
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     private static final VoxelShape SHAPE = VoxelShapes.union(
@@ -29,12 +30,12 @@ public class NoldorinVaseBlock extends Block implements Waterloggable {
 
     public NoldorinVaseBlock(Settings settings) {
         super(settings);
-        setDefaultState(getDefaultState().with(WATERLOGGED, false));
+        setDefaultState(getDefaultState().with(WATERLOGGED, false).with(MendedPotBlock.MENDED, false));
     }
 
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        builder.add(WATERLOGGED);
+        builder.add(WATERLOGGED, MendedPotBlock.MENDED);
     }
 
     @Override

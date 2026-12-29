@@ -4,10 +4,13 @@ import net.sevenstars.middleearth.features.smithing.block.forge.ForgeHold;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Hand;
 import net.minecraft.world.World;
 import net.sevenstars.middleearth.features.smithing.item.TemperatureDataComponent;
 import net.sevenstars.middleearth.features.smithing.metal.SmithingMetal;
@@ -19,7 +22,8 @@ import net.sevenstars.middleearth.item.items.rings.RefineryTongsItem;
  * it darkens, so a piece reads hot for most of its cooling. Full heat ({@link HeatSource#KEPT_MAX}) to cold takes four
  * minutes, the last 10 degrees five seconds. Hot things that are no smithing metal (the forge's dino nuggets) keep a
  * steady {@link #OTHER_SECONDS}. Once a second this cools players' inventories (pieces in tongs too, except one being held in
- * a fire or forge) and dropped items; set-down pieces and anvils call {@link #cool} from their own ticks. Server only.
+ * a fire or forge), what other creatures hold in their hands (a settlement smith's tongs) and dropped items; set-down
+ * pieces and anvils call {@link #cool} from their own ticks. Server only.
  */
 public final class Cooling {
     private static final float OTHER_SECONDS = 100F;
@@ -28,6 +32,7 @@ public final class Cooling {
      * 10 to 0 takes 5 s (120-85 in 135 s, 85-45 in 71 s, 45-10 in 28 s).
      */
     private static final double RATE_AT_COLD = 2.22273, FALLOFF = 0.0207586;
+    private static final Hand[] HANDS = Hand.values();
 
     private Cooling() {}
 
@@ -47,6 +52,8 @@ public final class Cooling {
                 if (entity instanceof ItemEntity item && RefineryTongsItem.isHot(item.getStack())) {
                     ItemStack stack = item.getStack().copy();
                     if (cool(world, stack)) item.setStack(stack);
+                } else if (entity instanceof LivingEntity living && !(entity instanceof PlayerEntity)) {
+                    coolCarried(world, living);
                 }
             }
         });
@@ -59,12 +66,26 @@ public final class Cooling {
             if (RefineryTongsItem.isTongs(stack)) {
                 if (player.isUsingItem() && player.getActiveItem() == stack) continue; // in the fire
                 if (ForgeHold.holds(player)) continue; // in a forge
-                ItemStack piece = RefineryTongsItem.held(stack);
-                if (cool(world, piece)) RefineryTongsItem.hold(stack, piece);
+                coolTongs(world, stack);
             } else {
                 cool(world, stack);
             }
         }
+    }
+
+    /** Cools what a creature carries in its hands, held hot or in tongs; the per-second pass already does this for every creature. */
+    public static void coolCarried(ServerWorld world, LivingEntity holder) {
+        for (Hand hand : HANDS) {
+            ItemStack stack = holder.getStackInHand(hand);
+            if (stack.isEmpty() || holder.isUsingItem() && holder.getActiveItem() == stack) continue;
+            if (RefineryTongsItem.isTongs(stack)) coolTongs(world, stack);
+            else cool(world, stack);
+        }
+    }
+
+    private static void coolTongs(ServerWorld world, ItemStack tongs) {
+        ItemStack piece = RefineryTongsItem.held(tongs);
+        if (cool(world, piece)) RefineryTongsItem.hold(tongs, piece);
     }
 
     /**

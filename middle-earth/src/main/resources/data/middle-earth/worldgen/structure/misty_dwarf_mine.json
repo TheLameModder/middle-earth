@@ -9,5 +9,13 @@
   "ends_pool": "middle-earth:misty/dwarf_mine/ends",
   "plugs_pool": "middle-earth:misty/dwarf_mine/plugs",
   "size": 20,
-  "max_distance_from_center": 128
+  "max_distance_from_center": 128,
+  "peaks": "#middle-earth:has_structure/misty_mine_peaks",
+  "start": {"min_weight": 0.8, "placement_roll": 256, "peaks_chance": 160, "elsewhere_chance": 64, "band_roll": 3, "delved_deep": 1, "tries": 5, "max_air": 0.2, "air_radius": 2, "air_height": 2, "min_pieces": 20, "target_min": 200, "target_max": 400, "salt": 4100},
+  "bridges": {"max_continuations": 4, "wave_bridges": 2, "continuation_size": 4, "continuation_min_pieces": 2, "max_lead": 24, "min_gap": 7, "max_gap": 23, "drop_depth": 4, "drop_share": 0.6, "span_short_by": 1, "span_long_by": 5, "salt": 4243, "continuation_salt": 5000},
+  "layout": {
+    "waves": {"max": 30, "max_empty": 3, "starts_min": 8, "starts_spread": 9, "size_min": 12, "size_spread": 9, "min_pieces": 3, "jitter": 32},
+    "shape": {"low_band": 2, "vertical_rise": 6, "seal_rounds": 8, "cap_rounds": 24, "rock_cells": 6, "join_max": 4},
+    "salts": {"random": 5000, "target": 6100, "wave_order": 6200, "wave_starts": 6300, "wave_size": 6400, "wave_layout": 7000, "attach_wave_base": 100, "end": 9000, "cap_end": 9500, "cap_plug": 9600}
+  }
 }

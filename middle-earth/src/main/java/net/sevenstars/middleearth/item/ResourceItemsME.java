@@ -160,7 +160,7 @@ public class ResourceItemsME {
             SmithingMaterialItem::new, new Item.Settings().fireproof());
     public static final Item THIKIL_MAHALUL_NUGGET = registerItem("thikil_mahalul_nugget",
             Item::new, new Item.Settings().fireproof());
-    // Ithildin: 2 mithril + 1 edhel steel + 1 Khazad steel nugget, poured in the nugget mould for 9 dust (no ingot)
+    // Ithildin: mithril, edhel steel, a raw moonstone and a luminous shard, poured in the nugget mould for 9 dust (no ingot)
     public static final Item ITHILDIN_DUST = registerItem("ithildin_dust",
             Item::new, new Item.Settings().fireproof());
 
@@ -213,11 +213,9 @@ public class ResourceItemsME {
     public static final Item REFINED_FOCUSING_LENSES = registerLapidary("refined_focusing_lenses", Item::new, part(Rarity.UNCOMMON));
     public static final Item ENHANCED_GRINDING_WHEEL = registerLapidary("enhanced_grinding_wheel", Item::new, part(Rarity.UNCOMMON));
     public static final Item CITRINE_BULLSEYE_LAMP = registerLamp("citrine_bullseye_lamp", DecorativeBlockRegistryME.CITRINE_BULLSEYE_LAMP, Rarity.UNCOMMON);
-    public static final Item STANDARD_PUMP = registerLapidary("standard_pump", Item::new, part(Rarity.UNCOMMON));
     public static final Item EXQUISITE_FOCUSING_LENSES = registerLapidary("exquisite_focusing_lenses", Item::new, part(Rarity.RARE));
     public static final Item KHAZAD_GRINDING_WHEEL = registerLapidary("khazad_grinding_wheel", Item::new, part(Rarity.RARE));
     public static final Item MIRDAIN_BEAM_LAMP = registerLamp("mirdain_beam_lamp", DecorativeBlockRegistryME.MIRDAIN_BEAM_LAMP, Rarity.RARE);
-    public static final Item NUMENOREAN_PUMP = registerLapidary("numenorean_pump", Item::new, part(Rarity.RARE));
 
     public static final Item MASTERWORK_LAPIDARY_SCROLL = registerLapidary("masterwork_lapidary_scroll",
             settings -> new LapidaryScrollItem(settings,

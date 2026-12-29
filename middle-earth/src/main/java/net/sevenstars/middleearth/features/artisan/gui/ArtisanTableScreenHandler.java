@@ -1,23 +1,20 @@
 package net.sevenstars.middleearth.features.artisan.gui;
 
 import net.sevenstars.middleearth.features.artisan.ArtisanBlocks;
+import net.sevenstars.middleearth.features.artisan.ArtisanCrafting;
 import net.sevenstars.middleearth.features.artisan.ArtisanScreenHandlers;
 
 import com.google.common.collect.Lists;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.recipe.ServerRecipeManager;
 import net.minecraft.screen.*;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.sevenstars.middleearth.common.recipe.MultipleStackRecipeInput;
-import net.sevenstars.middleearth.item.DataComponentTypesME;
+import net.minecraft.server.world.ServerWorld;
 import net.sevenstars.middleearth.item.dataComponents.ArtisanDataComponent;
 import net.sevenstars.middleearth.features.artisan.network.ArtisanIndexPacket;
 import net.sevenstars.middleearth.features.artisan.network.ArtisanRecipePacket;
 import net.sevenstars.middleearth.features.artisan.recipe.ArtisanRecipe;
-import net.sevenstars.middleearth.recipe.RecipesME;
 import net.sevenstars.middleearth.resources.datas.common.DispositionType;
-import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.CraftingResultInventory;
@@ -257,27 +254,13 @@ public class ArtisanTableScreenHandler extends ScreenHandler {
                 inputs.add(this.input.getStack(i));
             }
         }
-        this.availableRecipes.clear();
+        this.availableRecipes = new ArrayList<>();
         this.selectedRecipe.set(-1);
         this.outputSlot.setStackNoCallbacks(ItemStack.EMPTY);
-        if (!inputs.isEmpty()) {
-            if (!this.world.isClient()){
-                ServerRecipeManager serverRecipeManager = (ServerRecipeManager) this.world.getRecipeManager();
-                this.availableRecipes = serverRecipeManager.getAllMatches(RecipesME.ARTISAN_TABLE_SUPPLIER.get(), new MultipleStackRecipeInput(inputs), this.world).toList();
-            }
+        if (!inputs.isEmpty() && this.world instanceof ServerWorld server) {
+            DispositionType mine = this.isCreative ? null : ArtisanCrafting.ofArtisan(this.disposition);
+            this.availableRecipes = new ArrayList<>(ArtisanCrafting.matches(server, inputs, currentCategory, mine));
         }
-
-        ArrayList<RecipeEntry<ArtisanRecipe>> filteredRecipes = new ArrayList<>();
-        for(RecipeEntry<ArtisanRecipe> recipeEntry : this.availableRecipes) {
-            if (recipeEntry.value().category.equals(currentCategory)){
-                if (DispositionType.valueOf(recipeEntry.value().disposition.toUpperCase(java.util.Locale.ROOT)) == DispositionType.NEUTRAL){
-                    filteredRecipes.add(recipeEntry);
-                } else if(DispositionType.valueOf(recipeEntry.value().disposition.toUpperCase(java.util.Locale.ROOT)) == DispositionType.valueOf(this.disposition.toUpperCase(java.util.Locale.ROOT)) || this.isCreative) {
-                    filteredRecipes.add(recipeEntry);
-                }
-            }
-        }
-        this.availableRecipes = filteredRecipes;
         int index = 0;
         for(RecipeEntry<ArtisanRecipe> recipe : availableRecipes) {
             ArtisanRecipePacket artisanRecipePacket = new ArtisanRecipePacket(index++, recipe.value().getOutput());
@@ -295,14 +278,8 @@ public class ArtisanTableScreenHandler extends ScreenHandler {
             }
             RecipeEntry<ArtisanRecipe> recipeEntry = this.availableRecipes.get(this.selectedRecipe.get());
 
-            ItemStack itemStack = recipeEntry.value().craft(new MultipleStackRecipeInput(inputs), this.world.getRegistryManager());
-            itemStack.set(DataComponentTypesME.ARTISAN_DATA, new ArtisanDataComponent(player.getUuid()));
+            ItemStack itemStack = ArtisanCrafting.craft(this.world, recipeEntry, inputs, ArtisanDataComponent.of(player));
             this.xp = recipeEntry.value().xp;
-
-            if (itemStack.get(DataComponentTypes.MAX_DAMAGE) != null){
-                int maxDamage = (int) (itemStack.getMaxDamage() + itemStack.getMaxDamage() * 0.25);
-                itemStack.set(DataComponentTypes.MAX_DAMAGE, maxDamage);
-            }
 
             if (itemStack.isItemEnabled(this.world.getEnabledFeatures())) {
                 this.output.setLastRecipe(recipeEntry);

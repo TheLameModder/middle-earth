@@ -1,5 +1,6 @@
 package net.sevenstars.middleearth.entity.ghost;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
@@ -50,6 +51,9 @@ public class HimringGhostEntity extends HostileEntity {
     private static final double DRIFT_SPEED = 0.03;
     private static final int ATTACK_COOLDOWN = 30;
     private static final int TOUCH_TICKS = 60;
+    private static final double REACH = 1.8;
+    private static final double DRIFT_ARRIVED = 0.5;
+    private static final int REDRIFT_ODDS = 120;
 
     private @Nullable BlockPos home;
     private @Nullable Vec3d drift;
@@ -73,7 +77,7 @@ public class HimringGhostEntity extends HostileEntity {
     // rouses the ghosts within reach of a disturbed grave, chest or dig spot against the one who disturbed it
     public static void disturb(ServerWorld world, BlockPos pos, PlayerEntity player) {
         if (player.isCreative() || player.isSpectator()) return;
-        for (HimringGhostEntity ghost : world.getEntitiesByClass(HimringGhostEntity.class, new Box(pos).expand(DISTURB_REACH), ghost -> true)) {
+        for (HimringGhostEntity ghost : world.getEntitiesByClass(HimringGhostEntity.class, new Box(pos).expand(DISTURB_REACH), Entity::isAlive)) {
             ghost.rouse(player);
         }
     }
@@ -130,7 +134,7 @@ public class HimringGhostEntity extends HostileEntity {
             return;
         }
         setVelocity(distance < 1.2 ? Vec3d.ZERO : to.normalize().multiply(HUNT_SPEED));
-        if (distance < 1.8 && cooldown == 0 && !warded) {
+        if (distance < REACH && cooldown == 0 && !warded) {
             cooldown = ATTACK_COOLDOWN;
             if (tryAttack(world, target)) {
                 target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, TOUCH_TICKS, 1));
@@ -142,7 +146,7 @@ public class HimringGhostEntity extends HostileEntity {
     private void wander() {
         if (home == null) return;
         Vec3d at = getEntityPos();
-        if (drift == null || at.squaredDistanceTo(drift) < 0.5 || random.nextInt(120) == 0) {
+        if (drift == null || at.squaredDistanceTo(drift) < DRIFT_ARRIVED || random.nextInt(REDRIFT_ODDS) == 0) {
             drift = Vec3d.ofBottomCenter(home).add((random.nextDouble() * 2 - 1) * WANDER, random.nextDouble() * 0.6, (random.nextDouble() * 2 - 1) * WANDER);
         }
         Vec3d to = drift.subtract(at);

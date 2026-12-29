@@ -30,12 +30,16 @@ out vec3 relPos;
 out float lodLevel;
 out float crown;
 out float meSun;
+out float lodWater;
+out float lodLit;
 
 void main() {
     vec3 rel = Position - Camera.xyz;
     gl_Position = ViewProj * vec4(rel, 1.0);
-    // the alpha byte: level in the low five bits, 32 on a real tree's crown leaves, 96 on its trunk
+    // the alpha byte: level in the low five bits, 32 on a real tree's crown leaves, 96 on its trunk, 128 on open water
     float a = floor(Color.a * 255.0 + 0.5);
+    lodWater = a >= 128.0 ? 1.0 : 0.0;
+    a = mod(a, 128.0);
     float level = mod(a, 32.0);
     gl_Position.z += level * 0.00002 * gl_Position.w;
     vec4 light = texture(LightSampler, vec2(0.5 / 16.0, 15.5 / 16.0));
@@ -46,10 +50,12 @@ void main() {
     // a ridge between this land and the sun shades it, and a valley sees less sky (not a tree's crown or trunk,
     // which stand above the ground the skyline was baked at)
     meSun = 1.0;
+    lodLit = 1.0;
     if (HParams.z > 0.5) {
         int lo = UV2.x & 0xFFFF, hi = UV2.y & 0xFFFF;
         float horizon = float(HSun.x >= 0.0 ? lo & 255 : lo >> 8) / 255.0 * 1.5707963;
         float lit = smoothstep(horizon - 0.012, horizon + 0.012, asin(clamp(HSun.y, -1.0, 1.0)));
+        lodLit = lit;
         float open = float(hi & 255) / 255.0;
         meSun = (1.0 - HParams.x * HSun.w * (1.0 - lit)) * (crown > 0.5 ? 1.0 : mix(1.0, open, HParams.y));
     }

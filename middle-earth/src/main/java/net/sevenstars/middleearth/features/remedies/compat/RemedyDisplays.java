@@ -41,7 +41,7 @@ public final class RemedyDisplays {
         List<Item> herbs = new ArrayList<>();
         for (Herb herb : Herb.values()) {
             herbs.add(HerbItems.FRESH.get(herb));
-            herbs.add(HerbItems.DRIED.get(herb));
+            if (herb.dries) herbs.add(HerbItems.DRIED.get(herb));
         }
         herbs.add(EastPlants.MEADOWSWEET.asItem());
         List<ItemStack> pastes = new ArrayList<>();

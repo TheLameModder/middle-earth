@@ -47,6 +47,7 @@ public class BoardGameBlockEntity extends BlockEntity {
     private int moves;
     private @Nullable UUID resetArmedBy;
     private long resetArmedAt;
+    private int revision = BoardGames.nextRevision();
 
     public BoardGameBlockEntity(BlockPos pos, BlockState state) {
         super(BoardGames.BOARD_ENTITY, pos, state);
@@ -73,8 +74,13 @@ public class BoardGameBlockEntity extends BlockEntity {
 
     /** The board cell under a world point, or {@link CellGame#NONE}. */
     public int cellAt(Vec3d point) {
-        double[] uv = BoardGameBlock.boardPoint(pos, facing(), point);
-        return kind.cellAt(uv[0], uv[1]);
+        Direction facing = facing();
+        return kind.cellAt(BoardGameBlock.boardU(pos, facing, point.x, point.z), BoardGameBlock.boardV(pos, facing, point.x, point.z));
+    }
+
+    /** Changes each time synced data arrives, so client views can cache what they draw from it. */
+    public int revision() {
+        return revision;
     }
 
     public Vec3d centre() {
@@ -196,11 +202,10 @@ public class BoardGameBlockEntity extends BlockEntity {
 
     public static void serverTick(World world, BlockPos pos, BlockState state, BoardGameBlockEntity board) {
         if (world.getTime() % 20 != 0 || !(world instanceof ServerWorld serverWorld)) return;
-        boolean wasAbandoned = board.seats.abandoned();
         int freed = board.seats.tickSecond(serverWorld, BlockPos.ofFloored(board.centre()));
         if (freed != 0) {
             board.changed();
-        } else if (wasAbandoned != board.seats.abandoned() || board.seats.anyHeld()) {
+        } else if (board.seats.timersChanged()) {
             board.markDirty();
         }
     }
@@ -224,6 +229,7 @@ public class BoardGameBlockEntity extends BlockEntity {
         game.load(view.getOptionalIntArray("game").orElse(null));
         moves = view.getInt("moves", 0);
         seats.read(view.getReadView("seats"));
+        revision = BoardGames.nextRevision();
     }
 
     @Override

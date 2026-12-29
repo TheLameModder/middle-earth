@@ -1,5 +1,6 @@
 package net.sevenstars.middleearth.features.cooking;
 
+import net.fabricmc.fabric.api.recipe.v1.sync.RecipeSynchronization;
 import net.minecraft.recipe.RecipeType;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
@@ -13,6 +14,8 @@ public class CookingRecipes {
         Registry.register(Registries.RECIPE_SERIALIZER,
                 MiddleEarth.id(CrockpotRecipe.Serializer.ID),
                 CrockpotRecipe.Serializer.INSTANCE);
+        // the client needs them to know what a pot takes
+        RecipeSynchronization.synchronizeRecipeSerializer(CrockpotRecipe.Serializer.INSTANCE);
         CROCKPOT = Registry.register(Registries.RECIPE_TYPE,
                 MiddleEarth.id(CrockpotRecipe.Type.ID),
                 CrockpotRecipe.Type.INSTANCE);

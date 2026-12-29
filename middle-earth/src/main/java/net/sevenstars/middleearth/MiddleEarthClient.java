@@ -111,6 +111,8 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.sevenstars.middleearth.client.renderer.GemKnowledgeTooltip;
 import net.sevenstars.middleearth.client.renderer.RingTooltip;
+import net.sevenstars.middleearth.client.renderer.block.GemStudyBenchRenderer;
+import net.sevenstars.middleearth.client.renderer.block.LapidaryModels;
 import net.sevenstars.middleearth.client.renderer.block.LapidaryTableRenderer;
 import net.sevenstars.middleearth.client.renderer.handheld.TongsPieceModelRenderer;
 import net.sevenstars.middleearth.client.renderer.light.BeamLampRenderer;
@@ -118,6 +120,7 @@ import net.sevenstars.middleearth.client.renderer.light.HeldFlames;
 import net.sevenstars.middleearth.client.renderer.light.LampBeams;
 import net.sevenstars.middleearth.client.renderer.refinery.RefineryPreview;
 import net.sevenstars.middleearth.client.renderer.rings.RingBandRenderer;
+import net.sevenstars.middleearth.gui.lapidarytable.GemStudyScreen;
 import net.sevenstars.middleearth.gui.lapidarytable.LapidaryScreen;
 import net.sevenstars.middleearth.gui.rings.RingLoreTomeScreen;
 import net.sevenstars.middleearth.item.items.rings.InscriptionScrollLookProperty;
@@ -154,6 +157,7 @@ public class MiddleEarthClient implements ClientModInitializer {
         BuildersToolSelection.register();
         net.sevenstars.middleearth.client.settings.OptionsScreenButton.register();
         net.sevenstars.middleearth.client.perf.QuadStats.register();
+        net.sevenstars.middleearth.client.perf.PipelineWarmUp.register();
         net.sevenstars.middleearth.features.smithing.client.SoftMetalTooltip.register();
         net.sevenstars.middleearth.features.smithing.client.AnvilGripClient.register();
         AtlasesME.registerAtlas();
@@ -243,8 +247,11 @@ public class MiddleEarthClient implements ClientModInitializer {
         HandledScreens.register(ScreenHandlerRegistryME.BED_TAG_SCREEN_HANDLER, BedTagScreen::new);
 
         HandledScreens.register(ScreenHandlerRegistryME.LAPIDARY_SCREEN_HANDLER, LapidaryScreen::new);
+        HandledScreens.register(ScreenHandlerRegistryME.GEM_STUDY_SCREEN_HANDLER, GemStudyScreen::new);
         // Lapidary Table: turns the crank and wheel while cutting.
         BlockEntityRendererFactories.register(BlockEntityRegistryME.LAPIDARY_TABLE, LapidaryTableRenderer::new);
+        BlockEntityRendererFactories.register(BlockEntityRegistryME.GEM_STUDY_BENCH, GemStudyBenchRenderer::new);
+        LapidaryModels.register();
         BlockEntityRendererFactories.register(BlockEntityRegistryME.BEAM_LAMP, BeamLampRenderer::new);
         // What the player knows about a gem type, on raw and cut gem tooltips.
         GemKnowledgeTooltip.register();
@@ -331,6 +338,7 @@ public class MiddleEarthClient implements ClientModInitializer {
         BlockRenderLayerMap.putBlock(NatureBlockRegistryME.MORGUL_IVY, BlockRenderLayer.CUTOUT);
         BlockRenderLayerMap.putBlock(NatureBlockRegistryME.GEM_ORE, BlockRenderLayer.CUTOUT);
         BlockRenderLayerMap.putBlock(DecorativeBlockRegistryME.LAPIDARY_TABLE, BlockRenderLayer.CUTOUT);
+        BlockRenderLayerMap.putBlock(DecorativeBlockRegistryME.GEM_STUDY_BENCH, BlockRenderLayer.CUTOUT);
         BlockRenderLayerMap.putBlock(NatureBlockRegistryME.HANGING_WEBS, BlockRenderLayer.CUTOUT);
         BlockRenderLayerMap.putBlock(NatureBlockRegistryME.CORNER_COBWEB, BlockRenderLayer.CUTOUT);
         BlockRenderLayerMap.putBlock(NatureBlockRegistryME.SHELOBITE_LARVA_EGG, BlockRenderLayer.CUTOUT);
@@ -769,11 +777,6 @@ public class MiddleEarthClient implements ClientModInitializer {
         BlockRenderLayerMap.putBlock(DecorativeBlockRegistryME.GABBRO_STATUE, BlockRenderLayer.CUTOUT);
         BlockRenderLayerMap.putBlock(DecorativeBlockRegistryME.GALONN_STATUE, BlockRenderLayer.CUTOUT);
         BlockRenderLayerMap.putBlock(DecorativeBlockRegistryME.NOLDORIN_STATUE, BlockRenderLayer.CUTOUT);
-        BlockRenderLayerMap.putBlock(DecorativeBlockRegistryME.NOLDORIN_STATUE_AGED, BlockRenderLayer.CUTOUT);
-        BlockRenderLayerMap.putBlock(DecorativeBlockRegistryME.NOLDORIN_STATUE_CRACKED, BlockRenderLayer.CUTOUT);
-        BlockRenderLayerMap.putBlock(DecorativeBlockRegistryME.NOLDORIN_STATUE_MOSSY, BlockRenderLayer.CUTOUT);
-        BlockRenderLayerMap.putBlock(DecorativeBlockRegistryME.NOLDORIN_STATUE_RUINED, BlockRenderLayer.CUTOUT);
-        net.sevenstars.middleearth.block.registration.StatueRemnantsME.ALL.forEach(r -> BlockRenderLayerMap.putBlock(r.block(), BlockRenderLayer.CUTOUT));
 
         BlockRenderLayerMap.putBlock(DecorativeBlockRegistryME.ARKENSTONE, BlockRenderLayer.TRANSLUCENT);
         BlockRenderLayerMap.putBlock(DecorativeBlockRegistryME.WALL_ARKENSTONE, BlockRenderLayer.TRANSLUCENT);

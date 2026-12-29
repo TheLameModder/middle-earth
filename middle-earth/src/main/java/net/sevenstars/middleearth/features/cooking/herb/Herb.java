@@ -8,7 +8,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The pot-herbs of Ithilien and the healing herbs. Each one seasons a dish, and the seasoned dish, eaten, clears its bad effect if it has one. All but bay grow as wild plants
- * and garden crops; bay leaves come from the bay laurel tree.
+ * and garden crops; bay leaves come from the bay laurel tree. Rowan and juniper berries are picked from their trees and used fresh,
+ * so they have no dried form.
  */
 public enum Herb {
     THYME("thyme", StatusEffects.HUNGER, true),
@@ -21,16 +22,30 @@ public enum Herb {
     COMFREY("comfrey", null, true),
     FEVERFEW("feverfew", StatusEffects.POISON, true),
     CHAMOMILE("chamomile", StatusEffects.BLINDNESS, true),
-    MINT("mint", StatusEffects.NAUSEA, true);
+    MINT("mint", StatusEffects.NAUSEA, true),
+    // rowan, the old charm against dark things, clears Dread (see cure()); juniper only seasons
+    ROWAN_BERRIES("rowan_berries", null, false, false),
+    JUNIPER_BERRIES("juniper_berries", null, false, false);
 
     public final String id;
     public final @Nullable RegistryEntry<StatusEffect> cure;
     public final boolean grows;
+    public final boolean dries;
 
     Herb(String id, @Nullable RegistryEntry<StatusEffect> cure, boolean grows) {
+        this(id, cure, grows, true);
+    }
+
+    Herb(String id, @Nullable RegistryEntry<StatusEffect> cure, boolean grows, boolean dries) {
         this.id = id;
         this.cure = cure;
         this.grows = grows;
+        this.dries = dries;
+    }
+
+    /** The bad effect a dish seasoned with this herb clears, if any. Dread is looked up late, as its feature loads after the herbs. */
+    public @Nullable RegistryEntry<StatusEffect> cure() {
+        return this == ROWAN_BERRIES ? net.sevenstars.middleearth.features.deepcreatures.DeepCreatures.DREAD : cure;
     }
 
     public static @Nullable Herb of(Item item) {

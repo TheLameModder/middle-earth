@@ -17,6 +17,10 @@ public class LeavesDrops {
             add(new LeavesDrop(WoodBlockSetRegistryME.ASH_SET.leaves, NatureBlockRegistryME.ASH_SAPLING));
             add(new LeavesDrop(WoodBlockSetRegistryME.LINDEN_SET.leaves, NatureBlockRegistryME.LINDEN_SAPLING));
             add(new LeavesDrop(WoodBlockSetRegistryME.ROWAN_SET.leaves, NatureBlockRegistryME.ROWAN_SAPLING));
+            add(new LeavesDrop(WoodBlockSetRegistryME.JUNIPER_SET.leaves, NatureBlockRegistryME.JUNIPER_SAPLING));
+            add(new LeavesDrop(WoodBlockSetRegistryME.MYRTLE_SET.leaves, NatureBlockRegistryME.MYRTLE_SAPLING));
+            add(new LeavesDrop(WoodBlockSetRegistryME.CYPRESS_SET.leaves, NatureBlockRegistryME.CYPRESS_SAPLING));
+            add(new LeavesDrop(WoodBlockSetRegistryME.TAMARISK_SET.leaves, NatureBlockRegistryME.TAMARISK_SAPLING));
             add(new LeavesDrop(WoodBlockSetRegistryME.BEECH_SET.leaves, NatureBlockRegistryME.BEECH_SAPLING));
             add(new LeavesDrop(WoodBlockSetRegistryME.LARCH_SET.leaves, NatureBlockRegistryME.LARCH_SAPLING));
             add(new LeavesDrop(WoodBlockSetRegistryME.CHESTNUT_SET.leaves, NatureBlockRegistryME.CHESTNUT_SAPLING));
@@ -34,6 +38,10 @@ public class LeavesDrops {
             add(new LeavesDrop(NatureBlockRegistryME.LEBETHRON_LEAVES, NatureBlockRegistryME.LEBETHRON_SAPLING));
             add(new LeavesDrop(NatureBlockRegistryME.UMBRELLA_THORN_LEAVES, NatureBlockRegistryME.UMBRELLA_THORN_SAPLING));
             add(new LeavesDrop(NatureBlockRegistryME.BERRY_HOLLY_LEAVES, NatureBlockRegistryME.HOLLY_SAPLING));
+            add(new LeavesDrop(NatureBlockRegistryME.ROWAN_BERRY_LEAVES, NatureBlockRegistryME.ROWAN_SAPLING));
+            add(new LeavesDrop(NatureBlockRegistryME.JUNIPER_BERRY_LEAVES, NatureBlockRegistryME.JUNIPER_SAPLING));
+            add(new LeavesDrop(NatureBlockRegistryME.MYRTLE_FLOWERING_LEAVES, NatureBlockRegistryME.MYRTLE_SAPLING));
+            add(new LeavesDrop(NatureBlockRegistryME.MYRTLE_BERRY_LEAVES, NatureBlockRegistryME.MYRTLE_SAPLING));
             add(new LeavesDrop(WoodBlockSetRegistryME.CINNAMON_SET.leaves, NatureBlockRegistryME.CINNAMON_SAPLING));
             add(new LeavesDrop(WoodBlockSetRegistryME.CLOVE_SET.leaves, NatureBlockRegistryME.CLOVE_SAPLING));
             add(new LeavesDrop(NatureBlockRegistryME.CLOVE_BUD_LEAVES, NatureBlockRegistryME.CLOVE_SAPLING));

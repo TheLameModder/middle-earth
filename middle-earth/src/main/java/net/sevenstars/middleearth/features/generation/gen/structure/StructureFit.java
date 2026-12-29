@@ -14,10 +14,13 @@ import net.minecraft.resource.SynchronousResourceReloader;
 import net.minecraft.structure.PoolStructurePiece;
 import net.minecraft.structure.StructurePiece;
 import net.minecraft.structure.StructurePiecesCollector;
+import net.minecraft.structure.StructureTemplateManager;
 import net.minecraft.structure.pool.StructurePool;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockBox;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.gen.structure.Structure;
 import net.sevenstars.middleearth.MiddleEarth;
@@ -26,43 +29,73 @@ import net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkG
 import org.jetbrains.annotations.Nullable;
 
 import java.io.Reader;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
  * Keeps surface structures off slopes too steep for them. A structure projected onto the ground
  * (project_start_to_heightmap) is checked unless its JSON opts out; the limits sit in its own JSON:
  * "middle-earth:max_slope" for each rigid piece (default 6) and "middle-earth:max_site_slope" for the ground under all
- * of them together when there is more than one (default 16); -1 turns a check off. A rejected spot tries the four
- * neighbouring chunks, then the structure is skipped there. A structure that fits is then set down on the ground
- * (StructureGround) unless its JSON has "middle-earth:settle": false.
+ * of them together when there is more than one (default 16); -1 turns a check off. A piece set by its door (a dug-in
+ * hold, or the start named by "middle-earth:ground_anchor") is checked on the ground in front of the door instead of
+ * under it. A rejected spot tries the four neighbouring chunks, then the structure is skipped there. A structure that
+ * fits is then set down on the ground (StructureGround) unless its JSON has "middle-earth:settle": false.
+ * <p>
+ * Features that add pieces to a structure once it is set down (a mine under a hold) register an AfterSettle listener;
+ * it runs on the planned pieces before they become the structure start, so its pieces count in the start's box.
  */
 public final class StructureFit implements ModInitializer {
     private static final String SLOPE_KEY = MiddleEarth.MOD_ID + ":max_slope";
     private static final String SITE_KEY = MiddleEarth.MOD_ID + ":max_site_slope";
     private static final String SETTLE_KEY = MiddleEarth.MOD_ID + ":settle";
+    private static final String ANCHOR_KEY = MiddleEarth.MOD_ID + ":ground_anchor";
     private static final int DEFAULT_SLOPE = 6, DEFAULT_SITE_SLOPE = 16;
     private static final String FOLDER = "worldgen/structure";
     private static final int SITE_STEP = 8;
+    // how far either side of the line out of a door the slope is read
+    private static final int FRONT_SIDE = 2;
     // a piece whose top lies this far under the ground is underground and doesn't sit on it
     private static final int BURIED_DEPTH = 4;
     private static final int[][] NEIGHBOURS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
-    public record Fit(int maxSlope, int maxSiteSlope, boolean settle) {}
+    /** anchor is the start piece's ground anchor jigsaw name, empty for none */
+    public record Fit(int maxSlope, int maxSiteSlope, boolean settle, String anchor) {}
+
+    /** adds to a structure's pieces once they are set down; wants() is asked first, so other structures cost nothing */
+    public interface AfterSettle {
+        boolean wants(Structure structure);
+
+        void afterSettle(Structure.Context context, Structure structure, StructurePiecesCollector pieces);
+    }
 
     private static volatile Map<Identifier, Fit> fits = Map.of();
+    private static volatile List<AfterSettle> listeners = List.of();
+    private static final Set<Identifier> skipped = ConcurrentHashMap.newKeySet();
 
     @Override
     public void onInitialize() {
         ResourceLoader.get(ResourceType.SERVER_DATA).registerReloader(MiddleEarth.id("structure_fit"),
                 (SynchronousResourceReloader) StructureFit::load);
+        StructureBank.register();
+    }
+
+    /** registers a listener; call once, while the mod initialises */
+    public static synchronized void registerAfterSettle(AfterSettle listener) {
+        List<AfterSettle> next = new ArrayList<>(listeners);
+        next.add(listener);
+        listeners = List.copyOf(next);
     }
 
     // the worldgen registry has already parsed these files; this only picks up the keys vanilla's codec skips
     private static void load(ResourceManager manager) {
         Map<Identifier, Fit> loaded = new HashMap<>();
+        Map<Identifier, GroundBank> banks = new HashMap<>();
         for (Map.Entry<Identifier, Resource> file : manager.findResources(FOLDER, id -> id.getPath().endsWith(".json")).entrySet()) {
             Identifier path = file.getKey();
             String name = path.getPath().substring(FOLDER.length() + 1, path.getPath().length() - ".json".length());
@@ -70,17 +103,28 @@ public final class StructureFit implements ModInitializer {
                 JsonElement parsed = JsonParser.parseReader(reader);
                 if (!parsed.isJsonObject()) continue;
                 JsonObject json = parsed.getAsJsonObject();
+                Identifier id = Identifier.of(path.getNamespace(), name);
+                if (json.has(StructureBank.KEY)) banks.put(id, GroundBank.parse(json.getAsJsonObject(StructureBank.KEY)));
                 boolean surface = json.has("project_start_to_heightmap");
                 if (!surface && !json.has(SLOPE_KEY) && !json.has(SITE_KEY)) continue;
                 boolean settle = !json.has(SETTLE_KEY) || json.get(SETTLE_KEY).getAsBoolean();
                 int slope = json.has(SLOPE_KEY) ? json.get(SLOPE_KEY).getAsInt() : DEFAULT_SLOPE;
                 int site = json.has(SITE_KEY) ? json.get(SITE_KEY).getAsInt() : DEFAULT_SITE_SLOPE;
-                if (slope >= 0 || site >= 0) loaded.put(Identifier.of(path.getNamespace(), name), new Fit(slope, site, settle));
+                String anchor = json.has(ANCHOR_KEY) ? json.get(ANCHOR_KEY).getAsString() : "";
+                if (slope >= 0 || site >= 0 || !anchor.isEmpty()) loaded.put(id, new Fit(slope, site, settle, anchor));
             } catch (Exception exception) {
                 MiddleEarth.LOGGER.logWarn("Couldn't read the slope limits of structure " + path + ": " + exception);
             }
         }
         fits = Map.copyOf(loaded);
+        StructureBank.loaded(banks);
+        skipped.clear();
+    }
+
+    /** the fit settings of a structure, or null for one that isn't checked */
+    @Nullable
+    public static Fit of(Identifier structure) {
+        return fits.get(structure);
     }
 
     @Nullable
@@ -93,9 +137,10 @@ public final class StructureFit implements ModInitializer {
     public static Optional<Structure.StructurePosition> place(Structure structure, Structure.Context context,
                                                               Function<Structure.Context, Optional<Structure.StructurePosition>> planner) {
         Optional<Structure.StructurePosition> planned = planner.apply(context);
+        if (planned.isEmpty() || !(context.chunkGenerator() instanceof MiddleEarthChunkGenerator)) return planned;
         Fit fit = of(context, structure);
-        if (fit == null || planned.isEmpty() || !(context.chunkGenerator() instanceof MiddleEarthChunkGenerator)) return planned;
-        Optional<Structure.StructurePosition> fitted = fitted(context, planned.get(), fit);
+        if (fit == null) return wanted(structure) ? Optional.of(finish(context, structure, planned.get(), planned.get().generate())) : planned;
+        Optional<Structure.StructurePosition> fitted = fitted(context, structure, planned.get(), fit);
         if (fitted.isPresent()) return fitted;
         ChunkPos chunk = context.chunkPos();
         for (int[] offset : NEIGHBOURS) {
@@ -104,36 +149,54 @@ public final class StructureFit implements ModInitializer {
                     new ChunkPos(chunk.x + offset[0], chunk.z + offset[1]), context.world(), context.biomePredicate());
             Optional<Structure.StructurePosition> again = planner.apply(moved);
             if (again.isEmpty()) continue;
-            fitted = fitted(moved, again.get(), fit);
+            fitted = fitted(moved, structure, again.get(), fit);
             if (fitted.isPresent()) return fitted;
         }
+        Identifier id = context.dynamicRegistryManager().getOrThrow(RegistryKeys.STRUCTURE).getId(structure);
+        if (id != null && skipped.add(id))
+            MiddleEarth.LOGGER.logInfoMsg("Structure " + id + " found no site that fits around chunk " + chunk + " or its four neighbours; skipped there. Later skips of it are not logged");
         return Optional.empty();
     }
 
+    private static boolean wanted(Structure structure) {
+        for (AfterSettle listener : listeners) {
+            if (listener.wants(structure)) return true;
+        }
+        return false;
+    }
+
     // assembled here and handed on, so it isn't built twice
-    private static Optional<Structure.StructurePosition> fitted(Structure.Context context, Structure.StructurePosition planned, Fit fit) {
+    private static Optional<Structure.StructurePosition> fitted(Structure.Context context, Structure structure, Structure.StructurePosition planned, Fit fit) {
         StructurePiecesCollector pieces = planned.generate();
         if (!fits(context, pieces, fit)) return Optional.empty();
-        if (fit.settle()) StructureGround.settle(context, pieces.toList().pieces());
-        return Optional.of(new Structure.StructurePosition(planned.position(), Either.right(pieces)));
+        if (fit.settle() && !StructureGround.settle(context, pieces.toList().pieces(), fit.anchor())) return Optional.empty();
+        return Optional.of(finish(context, structure, planned, pieces));
+    }
+
+    private static Structure.StructurePosition finish(Structure.Context context, Structure structure, Structure.StructurePosition planned, StructurePiecesCollector pieces) {
+        for (AfterSettle listener : listeners) {
+            if (listener.wants(structure)) listener.afterSettle(context, structure, pieces);
+        }
+        return new Structure.StructurePosition(planned.position(), Either.right(pieces));
     }
 
     private static boolean fits(Structure.Context context, StructurePiecesCollector collector, Fit fit) {
+        StructureTemplateManager manager = context.structureTemplateManager();
+        List<StructurePiece> all = collector.toList().pieces();
         int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         int sitting = 0;
-        for (StructurePiece piece : collector.toList().pieces()) {
+        for (StructurePiece piece : all) {
             if (!(piece instanceof PoolStructurePiece pool) || pool.getPoolElement().getProjection() != StructurePool.Projection.RIGID
                     || LongbeardMine.isMineElement(pool.getPoolElement())) continue;
             BlockBox box = piece.getBoundingBox();
             int[] range = {Integer.MAX_VALUE, Integer.MIN_VALUE};
-            // corners, edge midpoints and centre
-            int midX = (box.getMinX() + box.getMaxX()) / 2, midZ = (box.getMinZ() + box.getMaxZ()) / 2;
-            for (int x : new int[]{box.getMinX(), midX, box.getMaxX()}) {
-                for (int z : new int[]{box.getMinZ(), midZ, box.getMaxZ()}) {
-                    sample(context, x, z, range);
-                }
+            StructureGround.Door door = door(pool, pool == all.getFirst() ? fit.anchor() : "", manager);
+            if (door.exists()) {
+                front(context, pool, door, range);
+            } else {
+                footprint(context, box, range);
+                if (box.getMaxY() < range[0] - BURIED_DEPTH) continue;
             }
-            if (box.getMaxY() < range[0] - BURIED_DEPTH) continue;
             if (fit.maxSlope() >= 0 && range[1] - range[0] > fit.maxSlope()) return false;
             sitting++;
             minX = Math.min(minX, box.getMinX());
@@ -149,6 +212,40 @@ public final class StructureFit implements ModInitializer {
             }
         }
         return range[1] - range[0] <= fit.maxSiteSlope();
+    }
+
+    // the door a piece is set by, if it is set by one: its ground anchor, or a door over a foundation onto a street
+    private static StructureGround.Door door(PoolStructurePiece piece, String anchor, StructureTemplateManager manager) {
+        if (!anchor.isEmpty()) {
+            StructureGround.Door door = StructureGround.anchorDoor(piece, manager, anchor);
+            if (door.exists()) return door;
+        }
+        if (StructureGround.pinned(piece)) return StructureGround.Door.NONE;
+        StructureGround.Door street = StructureGround.streetDoor(piece, manager);
+        return StructureGround.overFoundation(street) ? street : StructureGround.Door.NONE;
+    }
+
+    // corners, edge midpoints and centre
+    private static void footprint(Structure.Context context, BlockBox box, int[] range) {
+        int midX = (box.getMinX() + box.getMaxX()) / 2, midZ = (box.getMinZ() + box.getMaxZ()) / 2;
+        for (int x : new int[]{box.getMinX(), midX, box.getMaxX()}) {
+            for (int z : new int[]{box.getMinZ(), midZ, box.getMaxZ()}) {
+                sample(context, x, z, range);
+            }
+        }
+    }
+
+    // the strip out in front of a door, FRONT_SIDE either side of its line
+    private static void front(Structure.Context context, PoolStructurePiece piece, StructureGround.Door door, int[] range) {
+        BlockPos pos = piece.getPos();
+        Direction out = door.front();
+        Direction side = out.rotateYClockwise();
+        int doorX = pos.getX() + door.dx(), doorZ = pos.getZ() + door.dz();
+        for (int step = 1; step <= StructureGround.FRONT_CELLS; step++) {
+            for (int across = -FRONT_SIDE; across <= FRONT_SIDE; across += FRONT_SIDE) {
+                sample(context, doorX + out.getOffsetX() * step + side.getOffsetX() * across, doorZ + out.getOffsetZ() * step + side.getOffsetZ() * across, range);
+            }
+        }
     }
 
     private static void sample(Structure.Context context, int x, int z, int[] range) {

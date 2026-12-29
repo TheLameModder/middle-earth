@@ -86,14 +86,18 @@ public final class FungusGrowth {
         }
     }
 
-    // about three in four of the optional spots, each from its own bits of the seed
+    // integer hash mixing constants (golden ratio and murmur-style finaliser), so each spot draws its own bits
+    private static final int SEED_MIX = 0x9E3779B9, INDEX_MIX = 0x85EBCA6B, FINAL_MIX = 0x2C1B3C6D;
+    // one optional spot in four is skipped
+    private static final int SKIP_MASK = 3;
+
     private static boolean shows(Spot s, int i, int seed) {
         if (s.always()) return true;
-        int h = seed * 0x9E3779B9 + i * 0x85EBCA6B;
+        int h = seed * SEED_MIX + i * INDEX_MIX;
         h ^= h >>> 15;
-        h *= 0x2C1B3C6D;
+        h *= FINAL_MIX;
         h ^= h >>> 13;
-        return (h & 3) != 0;
+        return (h & SKIP_MASK) != 0;
     }
 
     /**

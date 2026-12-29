@@ -1,6 +1,7 @@
 package net.sevenstars.middleearth.features.artisan.datagen;
 
 import net.sevenstars.middleearth.datageneration.providers.recipes.RecipeProvider;
+import net.sevenstars.middleearth.datageneration.providers.recipes.RecipeUnlockIndex;
 
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
 import net.fabricmc.fabric.impl.recipe.ingredient.builtin.ComponentsIngredient;
@@ -38,8 +39,8 @@ public class ArtisanTableGenericArmorRecipeProvider extends RecipeProvider {
     private static final int XP_T4 = 9;
     private final CompletableFuture<RegistryWrapper.WrapperLookup> registryLookup;
 
-    public ArtisanTableGenericArmorRecipeProvider(FabricDataOutput output, CompletableFuture<RegistryWrapper.WrapperLookup> registriesFuture) {
-        super(output, registriesFuture);
+    public ArtisanTableGenericArmorRecipeProvider(FabricDataOutput output, CompletableFuture<RegistryWrapper.WrapperLookup> registriesFuture, RecipeUnlockIndex unlocks) {
+        super(output, registriesFuture, unlocks);
 
         this.registryLookup = registriesFuture;
     }
@@ -84,7 +85,8 @@ public class ArtisanTableGenericArmorRecipeProvider extends RecipeProvider {
     }
 
     @Override
-    protected RecipeGenerator getRecipeGenerator(RegistryWrapper.WrapperLookup wrapperLookup, RecipeExporter recipeExporter) {
+    protected RecipeGenerator getRecipeGenerator(RegistryWrapper.WrapperLookup wrapperLookup, RecipeExporter untracked) {
+        RecipeExporter recipeExporter = unlockTracked(untracked);
         ItemStack goldArmorPlate = new ItemStack(ResourceItemsME.ARMOR_PLATE);
         goldArmorPlate.set(DataComponentTypes.TRIM, new ArmorTrim(getArmorTrimMaterialsRegistry().getOrThrow(RegistryKey.of(RegistryKeys.TRIM_MATERIAL,
                 Identifier.of(MetalTypes.GOLD.getName()))), getPattern()));

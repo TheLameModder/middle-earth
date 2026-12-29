@@ -1,0 +1,7 @@
+{
+  "parent": "middle-earth:block/diorite_statue_ruined_top",
+  "textures": {
+    "0": "middle-earth:block/diorite_statue_ruined_aged",
+    "particle": "middle-earth:block/diorite_statue_ruined_aged"
+  }
+}

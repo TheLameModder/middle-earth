@@ -28,7 +28,10 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.event.GameEvent;
 import net.sevenstars.middleearth.features.building.WoodBlockSetRegistryME;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.parts.BranchBlock;
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.parts.TreeParts;
 import net.sevenstars.middleearth.item.FoodItemsME;
+import org.jetbrains.annotations.Nullable;
 
 public class TapperBlock extends HorizontalFacingBlock {
     private final net.sevenstars.middleearth.perf.ShapeMemo middleearth$outlineShapeMemo = new net.sevenstars.middleearth.perf.ShapeMemo();
@@ -36,6 +39,8 @@ public class TapperBlock extends HorizontalFacingBlock {
     public static final int FULL_TAP_LEVEL = 5;
     public static final IntProperty TAP_LEVEL = IntProperty.of("tap_level", 0, FULL_TAP_LEVEL);
     public static final int RANDOM_TICK_CHANCE = 7;
+    // boughs are 8 px rods; the 4 px branches are too thin to tap
+    private static final float BOUGH_THICKNESS = 8f;
 
     public TapperBlock(Settings settings) {
         super(settings.ticksRandomly());
@@ -60,8 +65,20 @@ public class TapperBlock extends HorizontalFacingBlock {
     }
 
     protected boolean canPlaceAt(BlockState state, WorldView world, BlockPos pos) {
-        BlockState behindBlock = world.getBlockState(pos.offset(state.get(FACING).getOpposite()));
-        return behindBlock.isIn(BlockTags.LOGS);
+        return tappedLog(world.getBlockState(pos.offset(state.get(FACING).getOpposite()))) != null;
+    }
+
+    /**
+     * The log a tapper draws from: a log itself, or a bough a tree grew, read as its own wood set's log so it gives what
+     * that log gives. Thin branches and boughs a player placed are not tapped. Null when nothing can be tapped.
+     */
+    @Nullable
+    public static Block tappedLog(BlockState behind) {
+        if (behind.isIn(BlockTags.LOGS)) return behind.getBlock();
+        if (TreeParts.isTreePart(behind) && behind.getBlock() instanceof BranchBlock rod && rod.thickness() >= BOUGH_THICKNESS) {
+            return TreeParts.logForPart(rod);
+        }
+        return null;
     }
 
     @Override
@@ -86,12 +103,12 @@ public class TapperBlock extends HorizontalFacingBlock {
         if (i >= FULL_TAP_LEVEL) {
             Item item = stack.getItem();
 
-            BlockState behindBlock = world.getBlockState(pos.offset(state.get(FACING).getOpposite()));
+            Block tapped = tappedLog(world.getBlockState(pos.offset(state.get(FACING).getOpposite())));
 
             Item result = Items.RESIN_CLUMP;
-            if(behindBlock.getBlock() == WoodBlockSetRegistryME.MAPLE_SET.logBlocks.log() || behindBlock.getBlock() == WoodBlockSetRegistryME.SILVER_MAPLE_SET.logBlocks.log()) {
+            if(tapped == WoodBlockSetRegistryME.MAPLE_SET.logBlocks.log() || tapped == WoodBlockSetRegistryME.SILVER_MAPLE_SET.logBlocks.log()) {
                 result = FoodItemsME.MAPLE_SYRUP;
-            } else if (behindBlock.getBlock() == Blocks.BIRCH_LOG) {
+            } else if (tapped == Blocks.BIRCH_LOG) {
                 result = FoodItemsME.BIRCH_WATER;
             }
 

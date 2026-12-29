@@ -17,6 +17,10 @@ public class LeavesSets {
             add(NatureBlockRegistryME.UMBRELLA_THORN_LEAVES);
 
             add(NatureBlockRegistryME.BERRY_HOLLY_LEAVES);
+            add(NatureBlockRegistryME.ROWAN_BERRY_LEAVES);
+            add(NatureBlockRegistryME.JUNIPER_BERRY_LEAVES);
+            add(NatureBlockRegistryME.MYRTLE_FLOWERING_LEAVES);
+            add(NatureBlockRegistryME.MYRTLE_BERRY_LEAVES);
             add(NatureBlockRegistryME.CLOVE_BUD_LEAVES);
             add(NatureBlockRegistryME.NUTMEG_FRUIT_LEAVES);
             add(NatureBlockRegistryME.OLIVE_BLOSSOM_LEAVES);

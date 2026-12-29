@@ -1,0 +1,28 @@
+{
+  "stacks": [
+    {
+      "id": "middle-earth:wide_bottle",
+      "count": 2,
+      "components": {
+        "middle-earth:brew": {
+          "brew": "middle-earth:stout",
+          "age": 3
+        }
+      }
+    }
+  ],
+  "master_stacks": [
+    {
+      "id": "middle-earth:wide_bottle",
+      "count": 1,
+      "components": {
+        "middle-earth:brew": {
+          "brew": "middle-earth:malt_whisky",
+          "age": 12,
+          "name": "Erebor Smoked Malt"
+        }
+      }
+    }
+  ],
+  "value": 6
+}

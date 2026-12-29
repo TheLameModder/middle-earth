@@ -13,10 +13,14 @@ import net.minecraft.world.PersistentStateManager;
 import net.minecraft.world.PersistentStateType;
 import net.minecraft.world.World;
 import net.sevenstars.middleearth.resources.persistent_datas.PlayerData;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.UUID;
 /**
+ * Every player's Middle-earth record, saved with the overworld. Lookups never create a record or mark the file
+ * dirty: {@link #findPlayerState} is for reads, {@link #getOrCreatePlayerState} for writes, and whoever changes a
+ * record calls {@link #markChanged(PlayerEntity)}.
  * <a href="https://fabricmc.net/wiki/tutorial:persistent_states">Documentation</a><br/>
  * <a href="https://github.com/TerraformersMC/Biolith/blob/main/common/src/main/java/com/terraformersmc/biolith/impl/config/BiolithState.java">Other Source</a>
  */
@@ -41,7 +45,7 @@ public class StateSaverAndLoader extends PersistentState {
             for(int i = 0; i < list.size(); i++){
                 var playerDataNbt = list.getCompoundOrEmpty(i);
                 var uuidOpt = playerDataNbt.getString("uuid");
-                var newPlayerData = new PlayerData(playerDataNbt.getCompoundOrEmpty("data"));
+                var newPlayerData = PlayerData.fromNbt(playerDataNbt.getCompoundOrEmpty("data"));
                 uuidOpt.ifPresent(s -> this.players.put(UUID.fromString(s), newPlayerData));
             }
         }
@@ -59,7 +63,7 @@ public class StateSaverAndLoader extends PersistentState {
         for(UUID uuid : players.keySet()){
             NbtCompound specificNbt = new NbtCompound();
             specificNbt.putString("uuid", uuid.toString());
-            specificNbt.put("data", this.players.get(uuid).createNbt());
+            specificNbt.put("data", this.players.get(uuid).toNbt());
             list.add(specificNbt);
         }
         nbt.put("list", list);
@@ -68,16 +72,28 @@ public class StateSaverAndLoader extends PersistentState {
 
     public static StateSaverAndLoader getServerState(MinecraftServer server) {
         PersistentStateManager persistentStateManager = server.getWorld(World.OVERWORLD).getPersistentStateManager();
-        StateSaverAndLoader state = persistentStateManager.getOrCreate(TYPE);
-        state.markDirty();
-        return state;
+        return persistentStateManager.getOrCreate(TYPE);
     }
-    public static PlayerData getPlayerState(PlayerEntity player) {
-        if(player == null) return null;
-        StateSaverAndLoader serverState = getServerState((MinecraftServer) player.getEntityWorld().getServer());
-        UUID playerUUID = player.getUuid();
-        serverState.players.computeIfAbsent(playerUUID, k -> new PlayerData());
-        return serverState.players.get(playerUUID);
+
+    /** The player's record, or null when they have none; never creates one. */
+    public static @Nullable PlayerData findPlayerState(@Nullable PlayerEntity player) {
+        MinecraftServer server = player == null ? null : player.getEntityWorld().getServer();
+        if(server == null) return null;
+        return getServerState(server).players.get(player.getUuid());
+    }
+
+    /** The player's record, created empty when missing. Call {@link #markChanged(PlayerEntity)} after changing it. */
+    public static @Nullable PlayerData getOrCreatePlayerState(@Nullable PlayerEntity player) {
+        MinecraftServer server = player == null ? null : player.getEntityWorld().getServer();
+        if(server == null) return null;
+        return getServerState(server).players.computeIfAbsent(player.getUuid(), uuid -> new PlayerData());
+    }
+
+    /** Marks the saved records changed, so the next save writes them. */
+    public static void markChanged(@Nullable PlayerEntity player) {
+        MinecraftServer server = player == null ? null : player.getEntityWorld().getServer();
+        if(server != null)
+            getServerState(server).markDirty();
     }
 
 
@@ -85,9 +101,3 @@ public class StateSaverAndLoader extends PersistentState {
         TYPE = new PersistentStateType<>("middle_earth_player_datas", StateSaverAndLoader::createNew, CODEC, (DataFixTypes) null);
     }
 }
-
-
-
-
-
-

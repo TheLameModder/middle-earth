@@ -285,21 +285,38 @@ float levelBright(float l) {
     return x / (4.0 - 3.0 * x) + 0.03;
 }
 
+// a value in [0, 1) fixed to a sixteenth-block cell of the world, measured from a light so it holds still as the camera moves
+float cellNoise(vec3 fromLight) {
+    uvec3 c = uvec3(ivec3(floor(fromLight * 16.0)) + 4096);
+    uint h = c.x * 73856093u ^ c.y * 19349663u ^ c.z * 83492791u;
+    h ^= h >> 16;
+    h *= 2246822519u;
+    h ^= h >> 13;
+    return float(h & 65535u) / 65536.0;
+}
+
+// the block face a terrain pixel lies on, from the depth-buffer normal: world blocks have axis-aligned faces, and the
+// snapped normal does not tilt as the view does
+vec3 faceNormal(vec3 n) {
+    vec3 a = abs(n);
+    return a.x >= a.y && a.x >= a.z ? vec3(sign(n.x), 0.0, 0.0) : a.y >= a.z ? vec3(0.0, sign(n.y), 0.0) : vec3(0.0, 0.0, sign(n.z));
+}
+
 // what the point's block light keeps once the nearby lights' shadows are counted: each light's level there falls off
-// one per block as vanilla's does, and a hidden or turned-away light gives up to five levels of it
-float lightShadows(vec3 P, vec3 N, float dist, float noise, bool foliage) {
+// one per block of straight-line distance, and a hidden or turned-away light gives up to five levels of it
+float lightShadows(vec3 P, vec3 N, float dist, bool foliage) {
     int count = int(LParams.x);
     if (count == 0 || LParams2.w < 0.5 || dist > LParams2.z || ME_DEBUG == 3) return 1.0;
     vec3 W = (LInvView * vec4(P, 1.0)).xyz;
     vec3 NW = normalize(mat3(LInvView) * N);
+    if (!foliage) NW = faceNormal(NW);
     vec3 air = W + NW * 0.5;
-    float spin = noise * 6.2831853;
     float base = 0.0, kept = 0.0;
     int marched = 0;
     for (int i = 0; i < 12; i++) {
         if (i >= count) break;
         vec3 d = air - LPos[i].xyz;
-        float e = LPos[i].w - (abs(d.x) + abs(d.y) + abs(d.z));
+        float e = LPos[i].w - length(d);
         if (e <= 0.0) continue;
         base = max(base, e);
         // a light that casts no shadow (LMap.w -2) still counts toward the light the point has
@@ -308,10 +325,12 @@ float lightShadows(vec3 P, vec3 N, float dist, float noise, bool foliage) {
             continue;
         }
         vec3 toL = LPos[i].xyz - W;
+        float noise = cellNoise(-toL);
         float v = foliage ? 1.0 : mix(0.4, 1.0, smoothstep(-0.15, 0.2, dot(NW, toL / max(length(toL), 0.001))));
-        if (LMap[i].w >= 0.0) v = min(v, lightMap(i, W + NW * (0.04 + 0.01 * length(toL)), spin));
-        // the march for the first two lights that reach the point
-        if (marched < 2 && v > 0.05 && LParams2.x > 0.0) {
+        if (LMap[i].w >= 0.0) v = min(v, lightMap(i, W + NW * (0.04 + 0.01 * length(toL)), noise * 6.2831853));
+        // the screen-space march only for the first two lights with no faces drawn: it reads the depth buffer, so
+        // what it finds shifts with the view, and a light with faces already has a world-fixed shadow
+        else if (marched < 2 && v > 0.05 && LParams2.x > 0.0) {
             vec3 L = transpose(mat3(LInvView)) * (LPos[i].xyz - LInvView[3].xyz);
             v = min(v, lightMarch(P, N, L, dist, noise));
             marched++;
@@ -460,7 +479,7 @@ void main() {
         }
     }
     // only the block light's share: under open daylit sky the sun's own shadows carry it
-    float blockLit = mix(1.0, lightShadows(P, N, dist, noise, foliage), 1.0 - skyShare);
+    float blockLit = mix(1.0, lightShadows(P, N, dist, foliage), 1.0 - skyShare);
     if (ME_DEBUG == 4) {
         vis = mapCover;
         ao = 1.0;

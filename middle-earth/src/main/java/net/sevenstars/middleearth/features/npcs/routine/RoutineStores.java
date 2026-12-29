@@ -98,7 +98,9 @@ public final class RoutineStores {
             case HIVE -> SoundEvents.BLOCK_BEEHIVE_WORK;
             case LECTERN -> SoundEvents.ITEM_BOOK_PAGE_TURN;
             case GRINDSTONE -> SoundEvents.BLOCK_GRINDSTONE_USE;
-            case HAY, TARGET, FIELD -> station.getSoundGroup().getHitSound();
+            case STONECUTTER -> SoundEvents.UI_STONECUTTER_TAKE_RESULT;
+            case FURNACE -> SoundEvents.BLOCK_FURNACE_FIRE_CRACKLE;
+            case HAY, TARGET, FIELD, WORKBENCH, FLETCHING, ARTISAN_TABLE, DRYING_RACK -> station.getSoundGroup().getHitSound();
         };
     }
 }

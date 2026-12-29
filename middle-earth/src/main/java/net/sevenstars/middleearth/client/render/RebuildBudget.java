@@ -61,6 +61,11 @@ public final class RebuildBudget {
         return frame;
     }
 
+    /** Background rebuilds queued or running at the start of this frame's rebuild pass. */
+    public static int inFlight() {
+        return inFlight;
+    }
+
     /** Whether a section flagged for rebuild may be considered this frame; the rest keep their flag. */
     public static boolean admit(ChunkBuilder.BuiltChunk chunk, Camera camera) {
         if (slots > 0 || chunk.needsImportantRebuild()) return true;

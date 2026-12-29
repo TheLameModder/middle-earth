@@ -8,5 +8,61 @@
       "spawns": []
     }
   },
-  "terrain_adaptation": "none"
+  "terrain_adaptation": "none",
+  "ground": {
+    "inner_radius": 33,
+    "outer_radius": 66,
+    "terrace_drop": 3,
+    "raise": 2,
+    "run_per_block": 4.0,
+    "run_min": 24,
+    "run_max": 64,
+    "raggedness": 0.2,
+    "shore_fade": 4,
+    "clear_above": 16,
+    "fill_depth": 64,
+    "footing": "middle-earth:cobbled_gneiss"
+  },
+  "layout": {
+    "core": "middle-earth:himring/core",
+    "outbuildings": "middle-earth:himring/outbuildings",
+    "caps": "middle-earth:himring/caps",
+    "door": "middle-earth:himring_door",
+    "stair_foot": "middle-earth:himring_stair_foot",
+    "center": "middle-earth:himring_center",
+    "levels": [
+      {
+        "rooms": "middle-earth:himring/l1_rooms",
+        "corridors": "middle-earth:himring/l1_corridors",
+        "onward": "middle-earth:himring/l1_down",
+        "radius": 60,
+        "min_rooms": 8,
+        "max_rooms": 14
+      },
+      {
+        "rooms": "middle-earth:himring/l2_rooms",
+        "corridors": "middle-earth:himring/l2_corridors",
+        "onward": "middle-earth:himring/l2_down",
+        "radius": 68,
+        "min_rooms": 8,
+        "max_rooms": 14
+      },
+      {
+        "rooms": "middle-earth:himring/l3_rooms",
+        "corridors": "middle-earth:himring/l3_corridors",
+        "onward": "middle-earth:himring/vault",
+        "radius": 76,
+        "min_rooms": 8,
+        "max_rooms": 14
+      }
+    ],
+    "level_tries": 6,
+    "max_pieces": 70,
+    "same_room_max": 2,
+    "wall_clearance": 3,
+    "room_chance": 0.5,
+    "onward_reach": 18,
+    "breakthroughs": 2,
+    "overlap_min": 5
+  }
 }

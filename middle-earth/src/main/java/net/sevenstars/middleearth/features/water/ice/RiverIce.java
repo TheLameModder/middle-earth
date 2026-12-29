@@ -32,9 +32,8 @@ public final class RiverIce {
     public static Water classify(int x, int z) {
         if (!RiverFlow.ready()) return null;
         if (RiverFlow.seaWater(x, z)) return Water.SEA;
-        float[] f = RiverFlow.at(x, z);
-        if (f == null) return Water.POND;
-        float speed = (float) Math.hypot(f[0], f[1]);
+        float speed = RiverFlow.speed(x, z);
+        if (speed == 0) return Water.POND;
         if (speed >= WeatherConfigME.RAPIDS_MIN_SPEED) return Water.RAPIDS;
         return speed <= WeatherConfigME.CALM_REACH_MAX_SPEED ? Water.CALM : Water.RIVER;
     }

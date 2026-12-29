@@ -1,0 +1,8 @@
+{
+  "items": [
+    {"item": "minecraft:iron_sword", "weight": 3},
+    {"item": "minecraft:stone_axe", "weight": 2},
+    {"item": "minecraft:dirt", "weight": 1}
+  ],
+  "chance": 0.5
+}

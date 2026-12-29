@@ -62,7 +62,6 @@ public class BlockDrops {
             add(DecorativeBlockRegistryME.AMPHORA);
             add(DecorativeBlockRegistryME.BROWN_AMPHORA);
             add(DecorativeBlockRegistryME.GRAY_VASE);
-            add(DecorativeBlockRegistryME.DWARVEN_VASE);
 
             add(DecorativeBlockRegistryME.BROWN_JAR);
             add(DecorativeBlockRegistryME.CLAY_JAR);

@@ -82,6 +82,7 @@ public final class HiZ {
     private static final float[][] MIPS = new float[LEVELS][];
     private static final float[][] NEAREST = new float[LEVELS][];
     private static final float[] READ = new float[W * H], READ_NEAREST = new float[W * H];
+    private static final byte[] RAW = new byte[W * 2 * H * 4];
     private static final int[] MIP_W = new int[LEVELS], MIP_H = new int[LEVELS];
     private static final Matrix4f VIEW = new Matrix4f(), PROJECTION = new Matrix4f();
     private static final Vector4f CORNER = new Vector4f();
@@ -202,22 +203,15 @@ public final class HiZ {
         if (gen != generation) return;
         slot.busy = false;
         if (slot.buffer == null || slot.buffer.isClosed() || slot.frame <= testFrame) return;
-        boolean any = false;
+        int read;
         try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder().mapBuffer(slot.buffer, true, false)) {
             ByteBuffer data = view.data().order(ByteOrder.LITTLE_ENDIAN);
-            for (int y = 0; y < H; y++)
-                for (int x = 0; x < W; x++) {
-                    int row = y * W * 2;
-                    float far = Float.intBitsToFloat(data.getInt((row + x) * 4));
-                    float near = Float.intBitsToFloat(data.getInt((row + W + x) * 4));
-                    // a depth outside 0..1 means the image is not what it should be: drop it
-                    if (!(far >= 0f && far <= 1f && near >= 0f && near <= far)) return;
-                    READ[y * W + x] = far;
-                    READ_NEAREST[y * W + x] = near;
-                    any |= far > 0f;
-                }
+            // one bulk copy off the mapping, then the floats from the heap copy
+            data.get(0, RAW);
+            read = HiZRead.unpack(RAW, data.order(), W, H, READ, READ_NEAREST);
         }
-        if (!any) return;
+        // a depth outside 0..1 means the image is not what it should be, and an empty one hides nothing: drop either
+        if (read != HiZRead.READY) return;
         System.arraycopy(READ, 0, MIPS[0], 0, W * H);
         System.arraycopy(READ_NEAREST, 0, NEAREST[0], 0, W * H);
         for (int l = 1; l < LEVELS; l++) {
@@ -293,6 +287,19 @@ public final class HiZ {
 
     public static boolean testing() {
         return testing;
+    }
+
+    /** What the current frame has hidden so far (the whole frame once its world pass is done). */
+    public static int hiddenSections() {
+        return sections;
+    }
+
+    public static int hiddenEntities() {
+        return entities;
+    }
+
+    public static int hiddenBlockEntities() {
+        return blockEntities;
     }
 
     private static boolean visible(double x0, double y0, double z0, double x1, double y1, double z1) {

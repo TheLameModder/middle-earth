@@ -96,7 +96,7 @@ public final class GrapeRegions {
         region("dorwinion", "dorwinion", "dorwinion_hills", "dorwinion_lavender_field");
         region("tol_fuin", "tol_fuin_highlands", "taur_nu_fuin", "beleriand_island");
         region("tol_morwen", "tol_morwen");
-        region("himling", "himling_slopes", "himling_crown");
+        region("himring", "himring_slopes", "himring_crown");
     }
 
     /** The region of the land at {@code pos}: its own biome's, or for water and caves the nearest land biome's around it. */

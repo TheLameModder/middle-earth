@@ -23,6 +23,7 @@ import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
 import net.sevenstars.middleearth.registries.RegistryAliasesME;
 import net.sevenstars.middleearth.block.special.beamlamp.BeamLampBlockEntity;
+import net.sevenstars.middleearth.block.special.lapidarytable.GemStudyBenchBlockEntity;
 import net.sevenstars.middleearth.block.special.lapidarytable.LapidaryTableBlockEntity;
 import net.sevenstars.middleearth.block.special.refinery.RefineryHearthBlockEntity;
 import net.sevenstars.middleearth.block.special.ringlore.RingLoreGroundTomeBlockEntity;
@@ -30,6 +31,8 @@ import net.sevenstars.middleearth.block.special.ringlore.RingLoreGroundTomeBlock
 public class BlockEntityRegistryME {
     public static BlockEntityType<LapidaryTableBlockEntity> LAPIDARY_TABLE = register("lapidary_table",
             LapidaryTableBlockEntity::new, DecorativeBlockRegistryME.LAPIDARY_TABLE);
+    public static BlockEntityType<GemStudyBenchBlockEntity> GEM_STUDY_BENCH = register("gem_study_bench",
+            GemStudyBenchBlockEntity::new, DecorativeBlockRegistryME.GEM_STUDY_BENCH);
     public static BlockEntityType<BeamLampBlockEntity> BEAM_LAMP = register("beam_lamp",
             BeamLampBlockEntity::new,
             DecorativeBlockRegistryME.CITRINE_BULLSEYE_LAMP, DecorativeBlockRegistryME.MIRDAIN_BEAM_LAMP);

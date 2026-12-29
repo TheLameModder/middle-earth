@@ -24,7 +24,8 @@ import java.util.Map;
 
 /**
  * Client side of the Stoutsnout: the assets repo model and skins, a fitted saddle drawn over the same bones, and the
- * trim overlay. The mane crest along the spine is hidden while a saddle sits on it.
+ * trim overlay. The mane crest along the spine is hidden while a saddle sits on it. The Great Stoutsnout is the same
+ * boar drawn larger.
  */
 public class StoutsnoutRenderer extends MobEntityRenderer<StoutsnoutEntity, StoutsnoutRenderer.State, StoutsnoutRenderer.Model> {
     public static final EntityModelLayer LAYER = new EntityModelLayer(MiddleEarth.id("stoutsnout_boar"), "main");
@@ -41,15 +42,24 @@ public class StoutsnoutRenderer extends MobEntityRenderer<StoutsnoutEntity, Stou
             if (trim != StoutsnoutTrim.NONE) TRIMS.put(trim, MiddleEarth.id(PATH + "customization/stoutsnout_boar_" + trim.id() + ".png"));
     }
 
+    private static final float SHADOW = 0.8F;
+    private final float scale;
+
     public StoutsnoutRenderer(EntityRendererFactory.Context context) {
-        super(context, new Model(context.getPart(LAYER)), 0.8F);
+        this(context, 1.0F);
+    }
+
+    public StoutsnoutRenderer(EntityRendererFactory.Context context, float scale) {
+        super(context, new Model(context.getPart(LAYER)), SHADOW * scale);
+        this.scale = scale;
         addFeature(new TrimFeature(this));
         addFeature(new SaddleFeature(this));
     }
 
     @Override
     public void render(State state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState camera) {
-        if (state.baby) matrices.scale(0.5F, 0.5F, 0.5F);
+        float size = state.baby ? scale * 0.5F : scale;
+        if (size != 1.0F) matrices.scale(size, size, size);
         super.render(state, matrices, queue, camera);
     }
 
@@ -70,11 +80,16 @@ public class StoutsnoutRenderer extends MobEntityRenderer<StoutsnoutEntity, Stou
         state.trim = boar.getTrim();
         state.saddled = !boar.getEquippedStack(EquipmentSlot.SADDLE).isEmpty();
         state.saddleGlint = boar.getEquippedStack(EquipmentSlot.SADDLE).hasGlint();
-        state.running = boar.isSprinting() || boar.getControllingPassenger() != null && boar.getControllingPassenger().isSprinting();
+        state.running = running(boar);
         state.sleep.copyFrom(boar.startSittingAnimationState);
         state.wake.copyFrom(boar.stopSittingAnimationState);
         state.sniff.copyFrom(boar.sniffAnimationState);
         state.dig.copyFrom(boar.digAnimationState);
+    }
+
+    /** Whether it moves at the run, its own sprint or its rider's. */
+    static boolean running(StoutsnoutEntity boar) {
+        return boar.isSprinting() || boar.getControllingPassenger() != null && boar.getControllingPassenger().isSprinting();
     }
 
     public static class State extends LivingEntityRenderState {

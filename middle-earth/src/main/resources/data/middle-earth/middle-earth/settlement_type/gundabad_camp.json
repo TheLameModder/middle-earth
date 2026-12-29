@@ -16,5 +16,5 @@
     "ends": ["nakh", "gûl", "dush", "ûk", "bagh", "rûn", "grûz", "dum", "lug", "rakh",
              "gash", "dûrz", "nar", "bûr", "gor", "ish", "rûk", "mog", "zug", "shûn"]
   },
-  "default_residents": { "lord": 1, "hunter": 2, "guard": 3, "labourer": 2 }
+  "default_residents": { "lord": 1, "hunter": 2, "guard": 3, "villager": 2 }
 }

@@ -16,7 +16,7 @@ public class ShireBiomeEventPool {
     static {
         DEFAULT = new BiomeEventData(false, List.of(
             new WildSpawnEventData(NpcRegistry.SHIRE_PEASANT).withWeight(8).withSameNpcClass(3, 256),
-            new WildSpawnEventData(NpcRegistry.SHIRE_PEASANT).withWeight(3).withSameNpcClass(3, 256).lightShouldBeAtLeast(8).withParty(PartyData.create().ledBy(NpcJobs.SWINEHERD).addAnimals(EntityType.PIG, 2, 3)),
+            new WildSpawnEventData(NpcRegistry.SHIRE_PEASANT).withWeight(3).withSameNpcClass(3, 256).lightShouldBeAtLeast(8).withParty(PartyData.create().ledBy(NpcJobs.HERDSMAN).addAnimals(EntityType.PIG, 2, 3)),
             new WildSpawnEventData(NpcRegistry.SHIRE_PEASANT).withWeight(2).withSameNpcClass(3, 256).lightShouldBeAtLeast(8).withParty(PartyData.create().ledBy(NpcJobs.FARMER).addAnimals(EntityType.WOLF, 1, 1)),
             new WildSpawnEventData(NpcRegistry.SHIRE_MILITIA).withWeight(2).withSameNpcClass(1, 256).withParty(PartyData.create().add(NpcRegistry.SHIRE_MILITIA, 1, 2)),
             new WildSpawnEventData(NpcRegistry.SHIRE_SHIRRIFF).withSameNpcClass(0, 256)
@@ -24,7 +24,7 @@ public class ShireBiomeEventPool {
 
         EDGE = new BiomeEventData(false, List.of(
             new WildSpawnEventData(NpcRegistry.SHIRE_PEASANT).withWeight(6).withSameNpcClass(3, 256),
-            new WildSpawnEventData(NpcRegistry.SHIRE_PEASANT).withWeight(2).withSameNpcClass(3, 256).lightShouldBeAtLeast(8).withParty(PartyData.create().ledBy(NpcJobs.SWINEHERD).addAnimals(EntityType.PIG, 2, 3)),
+            new WildSpawnEventData(NpcRegistry.SHIRE_PEASANT).withWeight(2).withSameNpcClass(3, 256).lightShouldBeAtLeast(8).withParty(PartyData.create().ledBy(NpcJobs.HERDSMAN).addAnimals(EntityType.PIG, 2, 3)),
             new WildSpawnEventData(NpcRegistry.SHIRE_BOUNDER).withWeight(5).withSameNpcClass(2, 256).withParty(PartyData.create().add(NpcRegistry.SHIRE_BOUNDER, 1, 1)),
             new WildSpawnEventData(NpcRegistry.SHIRE_MILITIA).withWeight(1).withSameNpcClass(1, 256).withParty(PartyData.create().add(NpcRegistry.SHIRE_MILITIA, 1, 2)),
             new WildSpawnEventData(NpcRegistry.EREBOR_PEASANT).withJob(NpcJobs.TRAVELLER).withWeight(1).withSameNpcClass(1, 512).lightShouldBeAtLeast(8).withParty(PartyData.create().add(NpcRegistry.EREBOR_PEASANT, NpcJobs.TRAVELLER, 1, 2))

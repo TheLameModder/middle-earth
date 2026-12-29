@@ -28,17 +28,22 @@ public final class WorldProfiler {
     private static int npcsThisTick = 0;
     private static final int[] kindsThisTick = new int[NPC_KINDS];
     private static int refusedThisTick = 0;
+    private static int overdueThisTick = 0;
     private static final long[][] window = new long[WINDOW_TICKS][SYSTEMS];
     private static final long[] tickNanos = new long[WINDOW_TICKS];
     private static final int[] npcs = new int[WINDOW_TICKS];
     private static final int[][] kinds = new int[WINDOW_TICKS][NPC_KINDS];
     private static final int[] refused = new int[WINDOW_TICKS];
+    private static final int[] overdue = new int[WINDOW_TICKS];
     private static int slot = 0;
     private static int filled = 0;
     private static long tickStart = 0;
 
-    /** npcKinds are averages per tick; refusedPerSecond counts path searches the shared queue turned away. */
-    public record Report(int ticks, double tickMs, double[] systemMs, double activeNpcs, double[] npcKinds, double refusedPerSecond) {}
+    /**
+     * npcKinds are averages per tick; refusedPerSecond counts path searches the shared queue turned away, and
+     * overduePerSecond the starts it let past the cap for NPCs refused too often.
+     */
+    public record Report(int ticks, double tickMs, double[] systemMs, double activeNpcs, double[] npcKinds, double refusedPerSecond, double overduePerSecond) {}
 
     private WorldProfiler() {}
 
@@ -75,6 +80,10 @@ public final class WorldProfiler {
         refusedThisTick++;
     }
 
+    public static void countOverdueStart() {
+        overdueThisTick++;
+    }
+
     private static void roll(long nanos) {
         depth = 0;
         System.arraycopy(thisTick, 0, window[slot], 0, SYSTEMS);
@@ -86,6 +95,8 @@ public final class WorldProfiler {
         java.util.Arrays.fill(kindsThisTick, 0);
         refused[slot] = refusedThisTick;
         refusedThisTick = 0;
+        overdue[slot] = overdueThisTick;
+        overdueThisTick = 0;
         slot = (slot + 1) % WINDOW_TICKS;
         filled = Math.min(filled + 1, WINDOW_TICKS);
     }
@@ -94,7 +105,7 @@ public final class WorldProfiler {
         int n = Math.max(filled, 1);
         double[] systemMs = new double[SYSTEMS];
         double[] npcKinds = new double[NPC_KINDS];
-        long tickTotal = 0, npcTotal = 0, refusedTotal = 0;
+        long tickTotal = 0, npcTotal = 0, refusedTotal = 0, overdueTotal = 0;
         for (int i = 0; i < filled; i++) {
             for (int s = 0; s < SYSTEMS; s++)
                 systemMs[s] += window[i][s];
@@ -103,11 +114,12 @@ public final class WorldProfiler {
             tickTotal += tickNanos[i];
             npcTotal += npcs[i];
             refusedTotal += refused[i];
+            overdueTotal += overdue[i];
         }
         for (int s = 0; s < SYSTEMS; s++)
             systemMs[s] = systemMs[s] / n / 1_000_000.0;
         for (int k = 0; k < NPC_KINDS; k++)
             npcKinds[k] /= n;
-        return new Report(filled, tickTotal / (double) n / 1_000_000.0, systemMs, npcTotal / (double) n, npcKinds, refusedTotal * 20.0 / n);
+        return new Report(filled, tickTotal / (double) n / 1_000_000.0, systemMs, npcTotal / (double) n, npcKinds, refusedTotal * 20.0 / n, overdueTotal * 20.0 / n);
     }
 }

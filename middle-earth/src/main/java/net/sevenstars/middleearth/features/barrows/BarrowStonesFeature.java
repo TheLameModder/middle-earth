@@ -16,7 +16,7 @@ import net.sevenstars.middleearth.features.generation.ruins.RuinRemnants;
 /**
  * The standing stones of the Barrow-downs, only ever on the crown of a down: most often a single stone
  * "like a pillar" on a hilltop, sometimes a ring of stones like jagged teeth round a crown (FR, Fog on the Barrow-downs).
- * Grave goods of the Dúnedain lie near the stones: dig spots in the turf, and now and then a heap of bones or a broken urn.
+ * Grave goods of the Dúnedain lie buried in the turf near the stones, as dig spots.
  */
 public class BarrowStonesFeature extends Feature<DefaultFeatureConfig> {
     private static final String SITE = "barrow_downs";
@@ -82,23 +82,13 @@ public class BarrowStonesFeature extends Feature<DefaultFeatureConfig> {
 
     private static void graveGoods(StructureWorldAccess world, Random random, int cx, int cz, int radius) {
         int digs = random.nextInt(4);
-        for (int i = 0; i < digs + 2; i++) {
+        for (int i = 0; i < digs; i++) {
             int x = cx + random.nextBetween(-radius, radius), z = cz + random.nextBetween(-radius, radius);
             BlockPos turf = new BlockPos(x, ground(world, x, z) - 1, z);
             BlockState state = world.getBlockState(turf);
             if (!state.isOf(Blocks.GRASS_BLOCK) && !state.isOf(Blocks.DIRT) && !state.isOf(Blocks.COARSE_DIRT)) continue;
-            if (i < digs) {
-                RuinRemnants.place(world, turf, RuinTrapBlocks.BURIED_DIRT, RuinRemnants.groundTable(SITE), random.nextLong());
-            } else if (random.nextFloat() < 0.35f && singleHigh(world.getBlockState(turf.up()))) {
-                RuinRemnants.Kind kind = RuinRemnants.heap(SITE, random.nextDouble());
-                if (kind != null) RuinRemnants.place(world, turf.up(), kind.block(), RuinRemnants.heapTable(SITE, kind), random.nextLong());
-            }
+            RuinRemnants.place(world, turf, RuinTrapBlocks.BURIED_DIRT, RuinRemnants.groundTable(SITE), random.nextLong());
         }
-    }
-
-    // open air or a short plant, never half of a tall one
-    private static boolean singleHigh(BlockState state) {
-        return state.isAir() || state.isReplaceable() && !state.contains(net.minecraft.state.property.Properties.DOUBLE_BLOCK_HALF);
     }
 
     // grey weathered stone, lichen-green low down where the turf meets it

@@ -82,9 +82,14 @@ public record BrewContents(Identifier brew, int age, Optional<String> name, Opti
         return age < GameplayConfigME.BREW_FINE_DAYS ? 0 : age < GameplayConfigME.BREW_AGED_DAYS ? 1 : 2;
     }
 
+    /** The grade ageing gives this drink; always young for a brew that doesn't age. */
+    public static int grade(BrewContents drink, Brew brew) {
+        return brew.ages() ? grade(drink.age()) : 0;
+    }
+
     /** The grade a drink's own effects are stretched by: alcoholic brews, and any brew with its own aging. */
     public static int effectGrade(World world, BrewContents drink, Brew brew) {
-        return strength(world, drink, brew) > 0 || brew.aging() > 0 ? grade(drink.age()) : 0;
+        return strength(world, drink, brew) > 0 || brew.aging() > 0 ? grade(drink, brew) : 0;
     }
 
     /** Fine brews' own effects last a quarter longer, aged ones half again, unless the brew sets its own aging. */

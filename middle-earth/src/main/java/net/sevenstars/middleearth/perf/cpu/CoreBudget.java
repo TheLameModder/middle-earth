@@ -5,8 +5,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.sevenstars.middleearth.MiddleEarth;
+import net.sevenstars.middleearth.perf.ChunkWait;
 import net.sevenstars.middleearth.perf.GenTraffic;
 import net.sevenstars.middleearth.perf.PerfSettings;
+import net.sevenstars.middleearth.perf.SaveLanes;
 import net.sevenstars.middleearth.perf.pregen.Pregen;
 
 import java.util.ArrayList;
@@ -62,7 +64,6 @@ public final class CoreBudget {
     // world generation's counts, read once at the start of each step so busy and waiting come from one snapshot
     private static volatile int[] gen = new int[11];
     // the same size as the chunk saver pool (see ServerChunkLoadingManagerMixin)
-    private static final int SAVER_THREADS = Math.max(2, Math.min(16, CORES / 2));
 
     /** Chunk saves and cold packing take a permit here before they start. */
     public static final Gate SAVES = new Gate(), PACKING = new Gate();
@@ -125,7 +126,7 @@ public final class CoreBudget {
         genFar = add(new Consumer("gen far", Allocation.IDLE, 0, GenTraffic::maxLanes,
                 () -> gen[5 + GenTraffic.FAR], () -> gen[8 + GenTraffic.FAR], true));
         // saves always keep one permit, and once three quarters of the save limit is queued they count as urgent
-        saves = add(new Consumer("saves", Allocation.CATCH_UP, 1, () -> SAVER_THREADS, SAVES::running,
+        saves = add(new Consumer("saves", Allocation.CATCH_UP, 1, () -> SaveLanes.SAVER_THREADS, SAVES::running,
                 () -> Math.max(0, gen[3] - SAVES.running()), true));
         saves.urgentWhen = () -> gen[4] > 0 && gen[3] > gen[4] * 3 / 4;
         packing = add(new Consumer("packing", Allocation.IDLE, 0, () -> 1, PACKING::running, PACKING::waiting, true));
@@ -144,7 +145,9 @@ public final class CoreBudget {
             tickMs = -1;
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (server.getTicks() % 10 == 0) tickMs = server.getAverageNanosPerTick() / 1_000_000.0;
+            // time parked in chunk waits isn't lag (see ChunkWait)
+            if (server.getTicks() % 10 == 0) tickMs = GenTraffic.WIDE && ChunkWait.effectiveTickMs() >= 0
+                    ? ChunkWait.effectiveTickMs() : server.getAverageNanosPerTick() / 1_000_000.0;
         });
 
         ticker = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -269,11 +272,11 @@ public final class CoreBudget {
         if (control) {
             GenTraffic.permits(new int[]{genNear.grant, genAhead.grant, genFar.grant});
             // saves never stop entirely: on a 2-core machine the whole budget can go to world generation
-            SAVES.limit(Math.max(1, saves.grant));
+            SaveLanes.budget(Math.max(1, saves.grant));
             PACKING.limit(packing.grant);
         } else {
             GenTraffic.permits(null);
-            SAVES.limit(Integer.MAX_VALUE);
+            SaveLanes.budget(Integer.MAX_VALUE);
             PACKING.limit(Integer.MAX_VALUE);
         }
     }

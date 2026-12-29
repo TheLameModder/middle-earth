@@ -271,7 +271,7 @@ public class MerelsGame implements CellGame {
 
     @Override
     public void load(int[] data) {
-        if (data == null || data.length != 9 + POINTS || data[0] != VERSION) {
+        if (data == null || data.length != 9 + POINTS || data[0] != VERSION || !valid(data)) {
             reset();
             return;
         }
@@ -283,5 +283,12 @@ public class MerelsGame implements CellGame {
         inHand[0] = data[6];
         inHand[1] = data[7];
         System.arraycopy(data, 9, board, 0, POINTS);
+    }
+
+    /** Men are 1 (seat 0) or 2 (seat 1) on a point; each seat holds at most {@link #MEN} in hand. */
+    private static boolean valid(int[] data) {
+        return SavedValues.outcome(data[2]) && SavedValues.cellOrNone(data[3], POINTS)
+            && SavedValues.within(data[5], 0, QUIET_LIMIT) && SavedValues.allWithin(data, 6, 2, 0, MEN)
+            && SavedValues.allWithin(data, 9, POINTS, 0, 2);
     }
 }

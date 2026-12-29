@@ -1,0 +1,7 @@
+{
+  "parent": "middle-earth:block/tuff_statue_top",
+  "textures": {
+    "0": "middle-earth:block/tuff_statue_cracked",
+    "particle": "middle-earth:block/tuff_statue_cracked"
+  }
+}

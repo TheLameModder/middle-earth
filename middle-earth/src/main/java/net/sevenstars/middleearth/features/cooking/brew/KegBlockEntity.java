@@ -25,6 +25,7 @@ import net.minecraft.util.math.BlockPos;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.features.cooking.CookingBlockEntities;
 import net.sevenstars.middleearth.features.cooking.cheese.Cheese;
+import net.sevenstars.middleearth.features.cooking.cheese.CheeseCurdItem;
 import net.sevenstars.middleearth.item.DataComponentTypesME;
 import net.sevenstars.middleearth.wheel.HudView;
 import org.jetbrains.annotations.Nullable;
@@ -35,7 +36,8 @@ import java.util.Optional;
 /**
  * A keg's brew. Bases go in while it is empty or still fermenting the same brew; it ferments for the brew's time
  * (only while loaded), then ages by the game clock, so it keeps aging anywhere, even picked up. Drinks are drawn into
- * empty vessels once it ages. Signing gives the brew a name, its artisan and the biome it was signed in.
+ * empty vessels once it ages. Signing gives the brew a name, its artisan and the biome it was signed in. Pouring,
+ * drawing and signing are public for any brewer (a settlement brewer as well as a player's click).
  */
 public class KegBlockEntity extends BlockEntity {
     private static final String LANG = "message." + MiddleEarth.MOD_ID + ".keg.", HUD = "hud." + MiddleEarth.MOD_ID + ".keg.";
@@ -85,40 +87,82 @@ public class KegBlockEntity extends BlockEntity {
     /** A click with a base, an empty vessel or nothing useful; true when the keg took it. Server side only. */
     boolean click(PlayerEntity player, ItemStack held) {
         if (world == null) return false;
-        BrewContents base = held.get(DataComponentTypesME.BREW);
-        if (held.getItem() instanceof BrewBaseItem baseItem && base != null) {
-            if (Brew.isHot(world, base.brew())) return message(player, "hot");
-            if (aging()) return message(player, "aging");
-            Identifier poured = Dorwinion.resolve(held, base.brew(), wood);
-            if (brew != null && !brew.equals(poured)) return message(player, "other_brew");
-            if (servings + baseItem.servings > capacity()) return message(player, "full");
-            // a regional wine keeps its grapes' region while every pouring shares it
-            Optional<String> region = Dorwinion.regional(poured) ? Optional.ofNullable(held.get(Dorwinion.GRAPES)) : Optional.empty();
-            grapes = brew == null ? region : grapes.isPresent() && region.isPresent()
-                ? Optional.ofNullable(GrapeRegions.common(java.util.List.of(grapes.get(), region.get()))) : Optional.empty();
-            brew = poured;
-            servings += baseItem.servings;
-            boolean curd = held.getItem() instanceof net.sevenstars.middleearth.features.cooking.cheese.CheeseCurdItem;
-            exchange(player, held, curd ? ItemStack.EMPTY : new ItemStack(baseItem.servings > 1 ? Items.BUCKET : Items.GLASS_BOTTLE));
-            changed(SoundEvents.ITEM_BUCKET_EMPTY);
+        ItemStack from = player.isCreative() ? held.copy() : held;
+        if (isBase(held)) {
+            ItemStack left = emptied(held);
+            String refusal = pour(from);
+            if (refusal != null) return message(player, refusal);
+            give(player, left);
             return true;
         }
         if (held.getItem() instanceof DrinkVesselItem && !DrinkVesselItem.isFull(held)) {
-            if (brew == null) return message(player, "empty");
-            if (Cheese.isCheese(world, brew)) return message(player, "cheese");
-            if (!aging()) return message(player, "fermenting");
-            ItemStack drink = DrinkVesselItem.fill(held, world, contents().drink(world.getTime()));
-            exchange(player, held, drink);
-            if (--servings <= 0) set(null);
-            changed(SoundEvents.ITEM_BOTTLE_FILL);
+            String refusal = drawRefusal();
+            if (refusal != null) return message(player, refusal);
+            give(player, draw(from));
             return true;
         }
         return false;
     }
 
-    private void exchange(PlayerEntity player, ItemStack held, ItemStack into) {
-        if (!player.isCreative()) held.decrement(1);
-        if (!into.isEmpty() && !player.getInventory().insertStack(into)) player.dropItem(into, false);
+    private static void give(PlayerEntity player, ItemStack stack) {
+        if (!stack.isEmpty() && !player.getInventory().insertStack(stack)) player.dropItem(stack, false);
+    }
+
+    /** A base that pours into a keg: a bottle, bucket or curd from the pot carrying its brew. */
+    public static boolean isBase(ItemStack stack) {
+        return stack.getItem() instanceof BrewBaseItem && stack.contains(DataComponentTypesME.BREW);
+    }
+
+    /** What a base leaves once poured: its bottle or bucket, nothing for a curd. */
+    public static ItemStack emptied(ItemStack base) {
+        if (!(base.getItem() instanceof BrewBaseItem baseItem) || base.getItem() instanceof CheeseCurdItem) return ItemStack.EMPTY;
+        return new ItemStack(baseItem.servings > 1 ? Items.BUCKET : Items.GLASS_BOTTLE);
+    }
+
+    /**
+     * Pours one base from the stack in, taking it from the stack: null when it went in, otherwise why not (a message
+     * key's last part). It goes in while the keg is empty or still fermenting the same brew. Server side.
+     */
+    public @Nullable String pour(ItemStack bases) {
+        if (world == null || !isBase(bases)) return "other_brew";
+        BrewBaseItem baseItem = (BrewBaseItem) bases.getItem();
+        BrewContents base = bases.get(DataComponentTypesME.BREW);
+        if (Brew.isHot(world, base.brew())) return "hot";
+        if (aging()) return "aging";
+        Identifier poured = Dorwinion.resolve(bases, base.brew(), wood);
+        if (brew != null && !brew.equals(poured)) return "other_brew";
+        if (servings + baseItem.servings > capacity()) return "full";
+        // a regional wine keeps its grapes' region while every pouring shares it
+        Optional<String> region = Dorwinion.regional(poured) ? Optional.ofNullable(bases.get(Dorwinion.GRAPES)) : Optional.empty();
+        grapes = brew == null ? region : grapes.isPresent() && region.isPresent()
+            ? Optional.ofNullable(GrapeRegions.common(List.of(grapes.get(), region.get()))) : Optional.empty();
+        brew = poured;
+        servings += baseItem.servings;
+        bases.decrement(1);
+        changed(SoundEvents.ITEM_BUCKET_EMPTY);
+        return null;
+    }
+
+    /** Why no drink can be drawn now (a message key's last part), or null when one can. */
+    public @Nullable String drawRefusal() {
+        if (brew == null || world == null) return "empty";
+        if (Cheese.isCheese(world, brew)) return "cheese";
+        return aging() ? null : "fermenting";
+    }
+
+    /**
+     * Draws one serving into an empty drinking vessel taken from the stack: the filled drink, or EMPTY when none can be
+     * drawn. Server side.
+     */
+    public ItemStack draw(ItemStack vessels) {
+        if (drawRefusal() != null || !(vessels.getItem() instanceof DrinkVesselItem) || DrinkVesselItem.isFull(vessels)) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack drink = DrinkVesselItem.fill(vessels, world, contents().drink(world.getTime()));
+        vessels.decrement(1);
+        if (--servings <= 0) set(null);
+        changed(SoundEvents.ITEM_BOTTLE_FILL);
+        return drink;
     }
 
     /** True when it holds a cheese, which comes out by the wheel to an empty hand. */
@@ -144,11 +188,16 @@ public class KegBlockEntity extends BlockEntity {
         return false;
     }
 
-    /** Signs the brew; false when there is nothing in it to sign. */
+    /** A player signs the brew; false when there is nothing in it to sign. */
     public boolean sign(PlayerEntity player, String brewName) {
+        return sign(player.getName().getString(), brewName);
+    }
+
+    /** Signs the brew with its maker's name (a player's or a settlement brewer's); false when there is nothing to sign. */
+    public boolean sign(String maker, String brewName) {
         if (brew == null || world == null) return false;
         name = brewName.isBlank() ? Optional.empty() : Optional.of(brewName.strip());
-        artisan = Optional.of(player.getName().getString());
+        artisan = Optional.of(maker);
         origin = world.getBiome(pos).getKey().map(key -> "biome." + key.getValue().getNamespace() + "." + key.getValue().getPath());
         changed(SoundEvents.ITEM_BOOK_PAGE_TURN);
         return true;
@@ -192,6 +241,12 @@ public class KegBlockEntity extends BlockEntity {
         if (fermenting()) {
             float progress = Brew.get(world, brew).map(b -> Math.min(1F, fermented / (float) b.ferment())).orElse(-1F);
             return new HudView(List.of(shown), List.of(), null, progress, Text.translatable(HUD + "fermenting", drink, servings, capacity()));
+        }
+        // a brew drunk young is simply ready once fermented; it shows no days aged
+        if (!Brew.get(world, brew).map(Brew::ages).orElse(true)) {
+            Text ready = artisan.isPresent() ? Text.translatable(HUD + "ready_signed", drink, artisan.get(), servings)
+                : Text.translatable(HUD + "ready", drink, servings);
+            return new HudView(List.of(), List.of(shown), null, -1F, ready);
         }
         int days = contents().ageDays(world.getTime());
         Text text = artisan.isPresent() ? Text.translatable(HUD + "aging_signed", drink, days, artisan.get(), servings)

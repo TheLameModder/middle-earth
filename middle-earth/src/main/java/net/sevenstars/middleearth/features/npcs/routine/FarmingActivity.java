@@ -99,7 +99,7 @@ class FarmingActivity extends RoutineActivity {
             endFarming(world);
             return;
         }
-        if(npc.getRandom().nextInt(FARM_ACT_ONE_IN) != 0)
+        if(!routine.cue(random, FARM_ACT_ONE_IN))
             return;
         if(fieldCell != null && fieldCell.isWithinDistance(npc.getEntityPos(), FIELD_REACH)) {
             if(!routine.canSee(world, fieldCell.up()))

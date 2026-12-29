@@ -39,6 +39,7 @@ public class KnucklebonesBlockEntity extends BlockEntity {
     private final Seats seats = new Seats(KnucklebonesGame.MAX_SEATS);
     private @Nullable UUID resetArmedBy;
     private long resetArmedAt;
+    private int revision = BoardGames.nextRevision();
 
     public KnucklebonesBlockEntity(BlockPos pos, BlockState state) {
         super(BoardGames.KNUCKLEBONES_ENTITY, pos, state);
@@ -50,6 +51,11 @@ public class KnucklebonesBlockEntity extends BlockEntity {
 
     public Seats seats() {
         return seats;
+    }
+
+    /** Changes each time synced data arrives, so client views can cache what they draw from it. */
+    public int revision() {
+        return revision;
     }
 
     void use(PlayerEntity player) {
@@ -203,7 +209,7 @@ public class KnucklebonesBlockEntity extends BlockEntity {
                 if ((freed & (1 << s)) != 0) mat.game.leave(s);
             }
             mat.changed();
-        } else if (mat.seats.anyHeld()) {
+        } else if (mat.seats.timersChanged()) {
             mat.markDirty();
         }
     }
@@ -225,6 +231,7 @@ public class KnucklebonesBlockEntity extends BlockEntity {
         super.readData(view);
         game.load(view.getOptionalIntArray("game").orElse(null));
         seats.read(view.getReadView("seats"));
+        revision = BoardGames.nextRevision();
     }
 
     @Override

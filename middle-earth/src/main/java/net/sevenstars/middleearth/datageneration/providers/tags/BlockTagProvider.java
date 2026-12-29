@@ -470,6 +470,7 @@ public class BlockTagProvider extends FabricTagProvider.BlockTagProvider {
         mineableAxe.add(ArtisanBlocks.ORCISH_ARTISAN_TABLE);
         mineableAxe.add(InscriptionBlocks.INSCRIPTION_TABLE);
         mineableAxe.add(DecorativeBlockRegistryME.LAPIDARY_TABLE);
+        mineableAxe.add(DecorativeBlockRegistryME.GEM_STUDY_BENCH);
         mineableAxe.add(net.sevenstars.middleearth.features.boardgames.BoardGames.NOLDORIN_KINGS_BOARD);
 
         mineablePickaxe.add(BlockRegistryME.BRICK_VERTICAL_SLAB);

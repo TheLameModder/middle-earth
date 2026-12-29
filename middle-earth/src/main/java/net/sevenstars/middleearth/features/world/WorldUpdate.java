@@ -11,6 +11,7 @@ import net.sevenstars.middleearth.features.world.fellowship.Fellowships;
 import net.sevenstars.middleearth.features.world.performance.CommandWorldPerformance;
 import net.sevenstars.middleearth.features.world.performance.Performance;
 import net.sevenstars.middleearth.features.world.performance.WorldProfiler;
+import net.sevenstars.middleearth.features.world.placed.PlacedBlocks;
 import net.sevenstars.middleearth.features.world.player.PendingChanges;
 import net.sevenstars.middleearth.features.world.player.WorldPlayerData;
 import net.sevenstars.middleearth.features.world.registry.Regions;
@@ -23,9 +24,13 @@ import net.sevenstars.middleearth.features.world.settlement.CommandSettlement;
 import net.sevenstars.middleearth.features.world.settlement.SettlementDays;
 import net.sevenstars.middleearth.features.world.settlement.SettlementTicks;
 import net.sevenstars.middleearth.features.world.settlement.Settlements;
+import net.sevenstars.middleearth.features.world.structure.RackFill;
 import net.sevenstars.middleearth.features.world.structure.RegionalStone;
+import net.sevenstars.middleearth.features.world.structure.StandFill;
+import net.sevenstars.middleearth.features.world.structure.StructureStores;
+import net.sevenstars.middleearth.features.world.structure.build.BuildProjects;
 
-/** The World Update feature: registers its data, saves, player data, events, performance tools, settlements and prices, and fellowships. */
+/** The World Update feature: registers its data, saves, player data, events, performance tools, settlements and prices, the placed-block record, and fellowships. */
 public class WorldUpdate implements Feature {
     @Override
     public void register() {
@@ -39,7 +44,12 @@ public class WorldUpdate implements Feature {
         PathQueue.register();
         CommandRegistrationCallback.EVENT.register(CommandWorldPerformance::register);
         Settlements.register();
+        PlacedBlocks.register();
         RegionalStone.register();
+        BuildProjects.register();
+        StructureStores.register();
+        RackFill.register();
+        StandFill.register();
         SettlementTicks.register();
         SettlementDays.register();
         NameFilter.register();

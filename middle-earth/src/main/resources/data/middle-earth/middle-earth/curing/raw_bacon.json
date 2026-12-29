@@ -1,0 +1,10 @@
+{
+  "input": "middle-earth:raw_bacon",
+  "look": "pork",
+  "air": {
+    "id": "middle-earth:salt_pork"
+  },
+  "smoke": {
+    "id": "middle-earth:smoked_pork"
+  }
+}

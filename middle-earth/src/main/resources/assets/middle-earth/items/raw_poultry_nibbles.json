@@ -1,6 +1,15 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "middle-earth:item/raw_poultry_nibbles"
+    "type": "minecraft:condition",
+    "property": "minecraft:has_component",
+    "component": "middle-earth:salted",
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "middle-earth:item/salted/raw_poultry_nibbles"
+    },
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "middle-earth:item/raw_poultry_nibbles"
+    }
   }
 }

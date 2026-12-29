@@ -13,5 +13,8 @@ public interface ChunkDistanceLimit {
 
     interface Distances {
         Long2ByteMap middleearth$distances();
+
+        // drops one entry through the tracker, so its change reaches tickets as any other would
+        void middleearth$forget(long pos);
     }
 }

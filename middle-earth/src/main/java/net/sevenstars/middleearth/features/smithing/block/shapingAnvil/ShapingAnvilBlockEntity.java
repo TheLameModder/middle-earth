@@ -5,7 +5,9 @@ import net.sevenstars.middleearth.features.smithing.SmithingBlockEntities;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ExperienceOrbEntity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.equipment.trim.ArmorTrim;
 import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
 import net.minecraft.item.equipment.trim.ArmorTrimPattern;
@@ -58,7 +60,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
@@ -133,21 +134,11 @@ public class ShapingAnvilBlockEntity extends BlockEntity implements ExtendedScre
         };
     }
 
-    public static void updateIndex(int index, Vec3d coords, ServerPlayerEntity player){
-        BlockPos pos = new BlockPos((int) coords.getX(), (int) coords.getY(), (int) coords.getZ());
-        BlockEntity shapingAnvilBlockEntity = player.getEntityWorld().getBlockEntity(pos);
-
-        if(shapingAnvilBlockEntity instanceof ShapingAnvilBlockEntity entity){
-            if(index >= 0) {
-                List<RecipeEntry<AnvilShapingRecipe>> shapes = entity.shapes(player.getEntityWorld());
-                if (index < shapes.size()) {
-                    entity.choose(player.getEntityWorld(), shapes.get(index).id().getValue());
-                } else {
-                    entity.outputIndex = index;
-                    entity.update();
-                }
-            }
-        }
+    /** Picks the shape at this place in the anvil's shape list; false, changing nothing, when there is none there. */
+    public boolean chooseShape(ServerWorld world, int index) {
+        List<RecipeEntry<AnvilShapingRecipe>> shapes = shapes(world);
+        if (index < 0 || index >= shapes.size()) return false;
+        return choose(world, shapes.get(index).id().getValue());
     }
 
     public ItemStack getRenderStack(ShapingAnvilBlockEntity entity) {
@@ -158,6 +149,20 @@ public class ShapingAnvilBlockEntity extends BlockEntity implements ExtendedScre
     public @Nullable PlayerEntity striker;
     /** The shape picked for the pieces on the anvil (an anvil_shaping recipe), until the first strike locks it in. */
     private @Nullable Identifier chosen;
+
+    /**
+     * One hammer blow from any smith, a player or a settlement smith: the hammer in the main hand wears by one, then the
+     * piece is worked. Pacing the blows is the caller's (a player's charged swing, a smith's own rhythm).
+     */
+    public void strikeAs(ServerWorld world, LivingEntity smith, ItemStack hammer) {
+        hammer.damage(1, smith, EquipmentSlot.MAINHAND);
+        striker = smith instanceof PlayerEntity player ? player : null;
+        try {
+            bonk(this, world, hammer);
+        } finally {
+            striker = null;
+        }
+    }
 
     public void bonk(ShapingAnvilBlockEntity entity, ServerWorld world, ItemStack tool){
         ItemStack input = entity.getStack(0);

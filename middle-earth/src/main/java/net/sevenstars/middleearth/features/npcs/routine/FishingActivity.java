@@ -84,7 +84,7 @@ class FishingActivity extends RoutineActivity {
             } else
                 routine.abandoned("caught nothing");
             routine.startReturn(world);
-        } else if(routine.lookTarget() != null && random.nextInt(FISH_SPLASH_ONE_IN) == 0) {
+        } else if(routine.lookTarget() != null && routine.cue(random, FISH_SPLASH_ONE_IN)) {
             npc.swingHand(Hand.MAIN_HAND);
             world.spawnParticles(ParticleTypes.SPLASH, routine.lookTarget().x, routine.lookTarget().y + SPLASH_HEIGHT, routine.lookTarget().z, SPLASH_PARTICLES, SPLASH_SPREAD, 0, SPLASH_SPREAD, 0);
             world.playSound(null, routine.lookTarget().x, routine.lookTarget().y, routine.lookTarget().z, SoundEvents.ENTITY_FISHING_BOBBER_SPLASH, SoundCategory.NEUTRAL, SPLASH_SOUND_VOLUME, 1f);

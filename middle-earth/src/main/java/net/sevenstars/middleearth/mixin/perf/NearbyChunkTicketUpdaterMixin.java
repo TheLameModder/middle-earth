@@ -32,10 +32,14 @@ public abstract class NearbyChunkTicketUpdaterMixin implements ChunkDistanceLimi
         middleearth$oldLimit = middleearth$limit();
     }
 
-    // a larger view distance spreads on from the old edge
+    // a larger view distance spreads on from the old edge; a smaller one drops what now lies past the limit
     @Inject(method = "setWatchDistance", at = @At("TAIL"))
     private void middleearth$widen(int distance, CallbackInfo ci) {
-        if (middleearth$limit() <= middleearth$oldLimit) return;
+        if (middleearth$limit() < middleearth$oldLimit) {
+            middleearth$narrow();
+            return;
+        }
+        if (middleearth$limit() == middleearth$oldLimit) return;
         Long2ByteMap distances = ((ChunkDistanceLimit.Distances) this).middleearth$distances();
         LongArrayList edge = new LongArrayList();
         for (Long2ByteMap.Entry entry : distances.long2ByteEntrySet()) {
@@ -45,5 +49,15 @@ public abstract class NearbyChunkTicketUpdaterMixin implements ChunkDistanceLimi
             long pos = edge.getLong(i);
             ((ChunkDistanceLimit.Spreader) this).middleearth$spread(pos, distances.get(pos));
         }
+    }
+
+    @Unique
+    private void middleearth$narrow() {
+        ChunkDistanceLimit.Distances tracker = (ChunkDistanceLimit.Distances) this;
+        LongArrayList past = new LongArrayList();
+        for (Long2ByteMap.Entry entry : tracker.middleearth$distances().long2ByteEntrySet()) {
+            if (entry.getByteValue() > middleearth$limit()) past.add(entry.getLongKey());
+        }
+        for (int i = 0; i < past.size(); i++) tracker.middleearth$forget(past.getLong(i));
     }
 }

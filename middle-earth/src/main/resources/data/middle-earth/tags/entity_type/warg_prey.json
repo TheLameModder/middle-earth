@@ -2,7 +2,6 @@
   "replace": false,
   "values": [
     { "id": "wild-things:deer", "required": false },
-    "middle-earth:wild_boar",
     "minecraft:rabbit",
     "minecraft:sheep",
     "minecraft:goat",

@@ -32,9 +32,9 @@ import java.util.function.Supplier;
 
 /**
  * Cold-chunk packing on the test world, each test in a region of its own:
- *  - packed chunks read back identical apart from the light and heightmaps packing strips, load into the world relit
- *    (sky and block light), take an edit that survives unloading, and expand back into a region file;
- *  - the rule for leaving unfinished chunks out of a pack, at the region's edges and the write reach;
+ *  - packed chunks read back identical apart from the light packing strips, load into the world relit (sky and block
+ *    light), take an edit that survives unloading, and expand back into a region file (unfinished chunks are covered
+ *    by SaveFidelityTests);
  *  - a read or save of the region while it is being packed calls the packing off;
  *  - a save that fails leaves the packed copy in place;
  *  - a world that stopped with a chunk in both the region file and the pack, and a half-written pack, starts cleanly
@@ -64,31 +64,44 @@ public class ColdSaveTests {
                     NbtCompound after = r.read(pos);
                     context.assertTrue(after != null, "chunk " + pos + " reads back");
                     context.assertFalse(after.getBoolean("isLightOn", true), "chunk " + pos + " is saved to be relit");
-                    context.assertEquals(withoutStripped(e.getValue()), withoutStripped(after), "everything but light and heightmaps of " + pos);
+                    context.assertEquals(withoutStripped(e.getValue()), withoutStripped(after), "everything but light of " + pos);
                 }
 
-                // load packed chunks into the world: relit as they load, then one edited and saved
+                // load packed chunks into the world: relit as they load, then one edited and saved. They are forced
+                // while checked, since a plain getChunk ticket lets them unload again within a couple of ticks.
+                r.world.setChunkForced(edited.x, edited.z, true);
+                r.world.setChunkForced(lit.x, lit.z, true);
                 r.world.getChunk(edited.x, edited.z);
                 r.world.getChunk(lit.x, lit.z);
                 BlockPos top = r.surface(edited);
                 context.waitAndRun(20, () -> {
-                    context.assertEquals(15, r.world.getLightLevel(LightType.SKY, top.up(2)), "open sky over a packed chunk is relit");
-                    context.assertEquals(14, r.world.getLightLevel(LightType.BLOCK, glow.up()), "glowstone in a packed chunk lights again");
-                    r.world.setBlockState(top, Blocks.GOLD_BLOCK.getDefaultState());
-                    r.world.getChunkManager().save(true);
-                    r.worker.completeAll(true).join();
-                    context.assertFalse(ColdSaves.has(r.dir, edited), "an edited chunk leaves the pack once saved");
+                    try {
+                        context.assertEquals(15, r.world.getLightLevel(LightType.SKY, top.up(2)), "open sky over a packed chunk is relit");
+                        context.assertEquals(14, r.world.getLightLevel(LightType.BLOCK, glow.up()), "glowstone in a packed chunk lights again");
+                        r.world.setBlockState(top, Blocks.GOLD_BLOCK.getDefaultState());
+                        r.world.getChunkManager().save(true);
+                        r.worker.completeAll(true).join();
+                        context.assertFalse(ColdSaves.has(r.dir, edited), "an edited chunk leaves the pack once saved");
+                    } finally {
+                        r.world.setChunkForced(edited.x, edited.z, false);
+                        r.world.setChunkForced(lit.x, lit.z, false);
+                    }
 
                     // after it unloads, it loads again from the region file with the edit
                     r.afterUnload(() -> {
+                        r.world.setChunkForced(edited.x, edited.z, true);
                         r.world.getChunk(edited.x, edited.z);
                         context.waitAndRun(20, () -> {
-                            context.assertTrue(r.world.getBlockState(top).isOf(Blocks.GOLD_BLOCK), "the edit survives unloading and reloading");
-                            context.assertEquals(15, r.world.getLightLevel(LightType.SKY, top.up(2)), "sky light after reloading");
+                            try {
+                                context.assertTrue(r.world.getBlockState(top).isOf(Blocks.GOLD_BLOCK), "the edit survives unloading and reloading");
+                                context.assertEquals(15, r.world.getLightLevel(LightType.SKY, top.up(2)), "sky light after reloading");
+                            } finally {
+                                r.world.setChunkForced(edited.x, edited.z, false);
+                            }
 
                             // expanding writes the rest back into the region file and removes the pack
                             r.afterUnload(() -> {
-                                ColdCompactor.expandAll(r.world).join();
+                                ColdCompactor.expandRegion(r.world, r.rx, RZ).join();
                                 r.worker.completeAll(true).join();
                                 context.assertFalse(Files.exists(r.mcz()), "pack removed once expanded");
                                 for (Map.Entry<ChunkPos, NbtCompound> e : before.entrySet()) {
@@ -103,55 +116,6 @@ public class ColdSaveTests {
                 });
             });
         });
-    }
-
-    @GameTest
-    public void unfinishedChunkDropRule(TestContext context) {
-        int reach = ColdCompactor.writeReach();
-        ChunkStatus first = ColdCompactor.firstWritingStatus();
-        ChunkStatus before = ChunkStatus.BIOMES.isEarlierThan(first) ? ChunkStatus.BIOMES : ChunkStatus.EMPTY;
-        context.assertTrue(reach >= 1, "write reach is at least one chunk");
-        context.assertTrue(before.isEarlierThan(first), "some status comes before the first block-writing step");
-        int mid = 16 + 16 * 32;
-
-        ChunkStatus[] stage = new ChunkStatus[1024];
-        boolean[] starts = new boolean[1024];
-        stage[mid] = before;
-        context.assertTrue(ColdCompactor.droppable(mid, stage, starts), "a lone unwritten chunk in the middle of a region goes");
-        context.assertFalse(ColdCompactor.droppable(mid + 1, stage, starts), "an empty slot is never dropped");
-        starts[mid] = true;
-        context.assertFalse(ColdCompactor.droppable(mid, stage, starts), "a chunk holding a structure start stays");
-        starts[mid] = false;
-        stage[mid] = first;
-        context.assertFalse(ColdCompactor.droppable(mid, stage, starts), "a chunk with blocks stays");
-        stage[mid] = before;
-
-        stage[mid + reach] = first;
-        context.assertFalse(ColdCompactor.droppable(mid, stage, starts), "a chunk with blocks within the write reach keeps it");
-        stage[mid + reach] = null;
-        stage[mid + reach * 32] = ChunkStatus.FULL;
-        context.assertFalse(ColdCompactor.droppable(mid, stage, starts), "so does a finished (or earlier packed) one");
-        stage[mid + reach * 32] = null;
-        stage[mid + reach + 1] = ChunkStatus.FULL;
-        context.assertTrue(ColdCompactor.droppable(mid, stage, starts), "one just past the write reach doesn't");
-        stage[mid + reach + 1] = before;
-        stage[mid - 1] = before;
-        context.assertTrue(ColdCompactor.droppable(mid, stage, starts), "unwritten neighbours don't");
-
-        ChunkStatus[] edge = new ChunkStatus[1024];
-        int nearWest = (reach - 1) + 16 * 32, clearWest = reach + 16 * 32;
-        edge[nearWest] = before;
-        edge[clearWest] = before;
-        context.assertFalse(ColdCompactor.droppable(nearWest, edge, new boolean[1024]), "within the reach of the west edge stays");
-        context.assertTrue(ColdCompactor.droppable(clearWest, edge, new boolean[1024]), "just clear of it goes");
-        int east = (31 - reach + 1) + 16 * 32, south = 16 + (31 - reach + 1) * 32, north = 16 + (reach - 1) * 32;
-        edge[east] = before;
-        edge[south] = before;
-        edge[north] = before;
-        context.assertFalse(ColdCompactor.droppable(east, edge, new boolean[1024]), "within the reach of the east edge stays");
-        context.assertFalse(ColdCompactor.droppable(south, edge, new boolean[1024]), "within the reach of the south edge stays");
-        context.assertFalse(ColdCompactor.droppable(north, edge, new boolean[1024]), "within the reach of the north edge stays");
-        context.complete();
     }
 
     @GameTest(maxTicks = 8000)
@@ -312,6 +276,7 @@ public class ColdSaveTests {
             this.io = (StorageIoWorkerAccessor) worker;
             this.storage = (RegionBasedStorageAccessor) (Object) io.middleearth$coldStorage();
             this.dir = storage.middleearth$coldDirectory();
+            TestRegions.clear(context, world, rx, RZ);
         }
 
         Path mca() {
@@ -410,13 +375,12 @@ public class ColdSaveTests {
         }
     }
 
-    // the chunk without what packing strips (light, heightmaps, the lit flag) and the two clocks a reload moves on
+    // the chunk without what packing strips (light and the lit flag) and the two clocks a reload moves on
     // (LastUpdate, InhabitedTime): everything else must be unchanged
     private static NbtCompound withoutStripped(NbtCompound chunk) {
         NbtCompound out = chunk.copy();
         out.remove("LastUpdate");
         out.remove("InhabitedTime");
-        out.remove("Heightmaps");
         out.remove("isLightOn");
         NbtList sections = out.getListOrEmpty("sections");
         for (int i = 0; i < sections.size(); i++) {

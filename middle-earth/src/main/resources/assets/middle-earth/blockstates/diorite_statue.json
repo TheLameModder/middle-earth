@@ -1,64 +1,663 @@
 {
   "variants": {
-    "facing=east,half=upper,flip=false": {
-      "model": "middle-earth:block/diorite_statue_top",
-      "y": 90
-    },
-    "facing=north,half=upper,flip=false": {
+    "aged=false,condition=intact,facing=north,half=upper,mossy=false,flip=false": {
       "model": "middle-earth:block/diorite_statue_top"
     },
-    "facing=south,half=upper,flip=false": {
-      "model": "middle-earth:block/diorite_statue_top",
-      "y": 180
-    },
-    "facing=west,half=upper,flip=false": {
-      "model": "middle-earth:block/diorite_statue_top",
-      "y": 270
-    },
-    "facing=east,half=lower,flip=false": {
-      "model": "middle-earth:block/diorite_statue_bottom",
-      "y": 90
-    },
-    "facing=north,half=lower,flip=false": {
-      "model": "middle-earth:block/diorite_statue_bottom"
-    },
-    "facing=south,half=lower,flip=false": {
-      "model": "middle-earth:block/diorite_statue_bottom",
-      "y": 180
-    },
-    "facing=west,half=lower,flip=false": {
-      "model": "middle-earth:block/diorite_statue_bottom",
-      "y": 270
-    },
-
-    "facing=east,half=upper,flip=true": {
-      "model": "middle-earth:block/diorite_statue_flip_top",
-      "y": 90
-    },
-    "facing=north,half=upper,flip=true": {
+    "aged=false,condition=intact,facing=north,half=upper,mossy=false,flip=true": {
       "model": "middle-earth:block/diorite_statue_flip_top"
     },
-    "facing=south,half=upper,flip=true": {
-      "model": "middle-earth:block/diorite_statue_flip_top",
-      "y": 180
+    "aged=true,condition=intact,facing=north,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_aged"
     },
-    "facing=west,half=upper,flip=true": {
-      "model": "middle-earth:block/diorite_statue_flip_top",
-      "y": 270
+    "aged=true,condition=intact,facing=north,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_aged"
     },
-    "facing=east,half=lower,flip=true": {
+    "aged=false,condition=intact,facing=north,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_mossy"
+    },
+    "aged=false,condition=intact,facing=north,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_mossy"
+    },
+    "aged=true,condition=intact,facing=north,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_aged_mossy"
+    },
+    "aged=true,condition=intact,facing=north,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_aged_mossy"
+    },
+    "aged=false,condition=intact,facing=north,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom"
+    },
+    "aged=false,condition=intact,facing=north,half=lower,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom"
+    },
+    "aged=true,condition=intact,facing=north,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_aged"
+    },
+    "aged=true,condition=intact,facing=north,half=lower,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_aged"
+    },
+    "aged=false,condition=intact,facing=north,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_mossy"
+    },
+    "aged=false,condition=intact,facing=north,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_mossy"
+    },
+    "aged=true,condition=intact,facing=north,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_aged_mossy"
+    },
+    "aged=true,condition=intact,facing=north,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_aged_mossy"
+    },
+    "aged=false,condition=cracked,facing=north,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked"
+    },
+    "aged=false,condition=cracked,facing=north,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked"
+    },
+    "aged=true,condition=cracked,facing=north,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked_aged"
+    },
+    "aged=true,condition=cracked,facing=north,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked_aged"
+    },
+    "aged=false,condition=cracked,facing=north,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked_mossy"
+    },
+    "aged=false,condition=cracked,facing=north,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked_mossy"
+    },
+    "aged=true,condition=cracked,facing=north,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked_aged_mossy"
+    },
+    "aged=true,condition=cracked,facing=north,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked_aged_mossy"
+    },
+    "aged=false,condition=cracked,facing=north,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked"
+    },
+    "aged=false,condition=cracked,facing=north,half=lower,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked"
+    },
+    "aged=true,condition=cracked,facing=north,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked_aged"
+    },
+    "aged=true,condition=cracked,facing=north,half=lower,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked_aged"
+    },
+    "aged=false,condition=cracked,facing=north,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked_mossy"
+    },
+    "aged=false,condition=cracked,facing=north,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked_mossy"
+    },
+    "aged=true,condition=cracked,facing=north,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked_aged_mossy"
+    },
+    "aged=true,condition=cracked,facing=north,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked_aged_mossy"
+    },
+    "aged=false,condition=ruined,facing=north,half=upper,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_top"
+    },
+    "aged=true,condition=ruined,facing=north,half=upper,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_top_aged"
+    },
+    "aged=false,condition=ruined,facing=north,half=upper,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_top_mossy"
+    },
+    "aged=true,condition=ruined,facing=north,half=upper,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_top_aged_mossy"
+    },
+    "aged=false,condition=ruined,facing=north,half=lower,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom"
+    },
+    "aged=true,condition=ruined,facing=north,half=lower,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom_aged"
+    },
+    "aged=false,condition=ruined,facing=north,half=lower,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom_mossy"
+    },
+    "aged=true,condition=ruined,facing=north,half=lower,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom_aged_mossy"
+    },
+    "aged=false,condition=broken,facing=north,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_broken"
+    },
+    "aged=true,condition=broken,facing=north,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_broken_aged"
+    },
+    "aged=false,condition=broken,facing=north,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_broken_mossy"
+    },
+    "aged=true,condition=broken,facing=north,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_broken_aged_mossy"
+    },
+    "aged=false,condition=intact,facing=east,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top",
+      "y": 90
+    },
+    "aged=false,condition=intact,facing=east,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top",
+      "y": 90
+    },
+    "aged=true,condition=intact,facing=east,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_aged",
+      "y": 90
+    },
+    "aged=true,condition=intact,facing=east,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_aged",
+      "y": 90
+    },
+    "aged=false,condition=intact,facing=east,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_mossy",
+      "y": 90
+    },
+    "aged=false,condition=intact,facing=east,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_mossy",
+      "y": 90
+    },
+    "aged=true,condition=intact,facing=east,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_aged_mossy",
+      "y": 90
+    },
+    "aged=true,condition=intact,facing=east,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_aged_mossy",
+      "y": 90
+    },
+    "aged=false,condition=intact,facing=east,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom",
+      "y": 90
+    },
+    "aged=false,condition=intact,facing=east,half=lower,mossy=false,flip=true": {
       "model": "middle-earth:block/diorite_statue_flip_bottom",
       "y": 90
     },
-    "facing=north,half=lower,flip=true": {
-      "model": "middle-earth:block/diorite_statue_flip_bottom"
+    "aged=true,condition=intact,facing=east,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_aged",
+      "y": 90
     },
-    "facing=south,half=lower,flip=true": {
+    "aged=true,condition=intact,facing=east,half=lower,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_aged",
+      "y": 90
+    },
+    "aged=false,condition=intact,facing=east,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_mossy",
+      "y": 90
+    },
+    "aged=false,condition=intact,facing=east,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_mossy",
+      "y": 90
+    },
+    "aged=true,condition=intact,facing=east,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_aged_mossy",
+      "y": 90
+    },
+    "aged=true,condition=intact,facing=east,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_aged_mossy",
+      "y": 90
+    },
+    "aged=false,condition=cracked,facing=east,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked",
+      "y": 90
+    },
+    "aged=false,condition=cracked,facing=east,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked",
+      "y": 90
+    },
+    "aged=true,condition=cracked,facing=east,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked_aged",
+      "y": 90
+    },
+    "aged=true,condition=cracked,facing=east,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked_aged",
+      "y": 90
+    },
+    "aged=false,condition=cracked,facing=east,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked_mossy",
+      "y": 90
+    },
+    "aged=false,condition=cracked,facing=east,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked_mossy",
+      "y": 90
+    },
+    "aged=true,condition=cracked,facing=east,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked_aged_mossy",
+      "y": 90
+    },
+    "aged=true,condition=cracked,facing=east,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked_aged_mossy",
+      "y": 90
+    },
+    "aged=false,condition=cracked,facing=east,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked",
+      "y": 90
+    },
+    "aged=false,condition=cracked,facing=east,half=lower,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked",
+      "y": 90
+    },
+    "aged=true,condition=cracked,facing=east,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked_aged",
+      "y": 90
+    },
+    "aged=true,condition=cracked,facing=east,half=lower,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked_aged",
+      "y": 90
+    },
+    "aged=false,condition=cracked,facing=east,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked_mossy",
+      "y": 90
+    },
+    "aged=false,condition=cracked,facing=east,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked_mossy",
+      "y": 90
+    },
+    "aged=true,condition=cracked,facing=east,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked_aged_mossy",
+      "y": 90
+    },
+    "aged=true,condition=cracked,facing=east,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked_aged_mossy",
+      "y": 90
+    },
+    "aged=false,condition=ruined,facing=east,half=upper,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_top",
+      "y": 90
+    },
+    "aged=true,condition=ruined,facing=east,half=upper,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_top_aged",
+      "y": 90
+    },
+    "aged=false,condition=ruined,facing=east,half=upper,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_top_mossy",
+      "y": 90
+    },
+    "aged=true,condition=ruined,facing=east,half=upper,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_top_aged_mossy",
+      "y": 90
+    },
+    "aged=false,condition=ruined,facing=east,half=lower,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom",
+      "y": 90
+    },
+    "aged=true,condition=ruined,facing=east,half=lower,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom_aged",
+      "y": 90
+    },
+    "aged=false,condition=ruined,facing=east,half=lower,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom_mossy",
+      "y": 90
+    },
+    "aged=true,condition=ruined,facing=east,half=lower,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom_aged_mossy",
+      "y": 90
+    },
+    "aged=false,condition=broken,facing=east,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_broken",
+      "y": 90
+    },
+    "aged=true,condition=broken,facing=east,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_broken_aged",
+      "y": 90
+    },
+    "aged=false,condition=broken,facing=east,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_broken_mossy",
+      "y": 90
+    },
+    "aged=true,condition=broken,facing=east,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_broken_aged_mossy",
+      "y": 90
+    },
+    "aged=false,condition=intact,facing=south,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top",
+      "y": 180
+    },
+    "aged=false,condition=intact,facing=south,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top",
+      "y": 180
+    },
+    "aged=true,condition=intact,facing=south,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_aged",
+      "y": 180
+    },
+    "aged=true,condition=intact,facing=south,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_aged",
+      "y": 180
+    },
+    "aged=false,condition=intact,facing=south,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_mossy",
+      "y": 180
+    },
+    "aged=false,condition=intact,facing=south,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_mossy",
+      "y": 180
+    },
+    "aged=true,condition=intact,facing=south,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_aged_mossy",
+      "y": 180
+    },
+    "aged=true,condition=intact,facing=south,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_aged_mossy",
+      "y": 180
+    },
+    "aged=false,condition=intact,facing=south,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom",
+      "y": 180
+    },
+    "aged=false,condition=intact,facing=south,half=lower,mossy=false,flip=true": {
       "model": "middle-earth:block/diorite_statue_flip_bottom",
       "y": 180
     },
-    "facing=west,half=lower,flip=true": {
+    "aged=true,condition=intact,facing=south,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_aged",
+      "y": 180
+    },
+    "aged=true,condition=intact,facing=south,half=lower,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_aged",
+      "y": 180
+    },
+    "aged=false,condition=intact,facing=south,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_mossy",
+      "y": 180
+    },
+    "aged=false,condition=intact,facing=south,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_mossy",
+      "y": 180
+    },
+    "aged=true,condition=intact,facing=south,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_aged_mossy",
+      "y": 180
+    },
+    "aged=true,condition=intact,facing=south,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_aged_mossy",
+      "y": 180
+    },
+    "aged=false,condition=cracked,facing=south,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked",
+      "y": 180
+    },
+    "aged=false,condition=cracked,facing=south,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked",
+      "y": 180
+    },
+    "aged=true,condition=cracked,facing=south,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked_aged",
+      "y": 180
+    },
+    "aged=true,condition=cracked,facing=south,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked_aged",
+      "y": 180
+    },
+    "aged=false,condition=cracked,facing=south,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked_mossy",
+      "y": 180
+    },
+    "aged=false,condition=cracked,facing=south,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked_mossy",
+      "y": 180
+    },
+    "aged=true,condition=cracked,facing=south,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked_aged_mossy",
+      "y": 180
+    },
+    "aged=true,condition=cracked,facing=south,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked_aged_mossy",
+      "y": 180
+    },
+    "aged=false,condition=cracked,facing=south,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked",
+      "y": 180
+    },
+    "aged=false,condition=cracked,facing=south,half=lower,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked",
+      "y": 180
+    },
+    "aged=true,condition=cracked,facing=south,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked_aged",
+      "y": 180
+    },
+    "aged=true,condition=cracked,facing=south,half=lower,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked_aged",
+      "y": 180
+    },
+    "aged=false,condition=cracked,facing=south,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked_mossy",
+      "y": 180
+    },
+    "aged=false,condition=cracked,facing=south,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked_mossy",
+      "y": 180
+    },
+    "aged=true,condition=cracked,facing=south,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked_aged_mossy",
+      "y": 180
+    },
+    "aged=true,condition=cracked,facing=south,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked_aged_mossy",
+      "y": 180
+    },
+    "aged=false,condition=ruined,facing=south,half=upper,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_top",
+      "y": 180
+    },
+    "aged=true,condition=ruined,facing=south,half=upper,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_top_aged",
+      "y": 180
+    },
+    "aged=false,condition=ruined,facing=south,half=upper,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_top_mossy",
+      "y": 180
+    },
+    "aged=true,condition=ruined,facing=south,half=upper,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_top_aged_mossy",
+      "y": 180
+    },
+    "aged=false,condition=ruined,facing=south,half=lower,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom",
+      "y": 180
+    },
+    "aged=true,condition=ruined,facing=south,half=lower,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom_aged",
+      "y": 180
+    },
+    "aged=false,condition=ruined,facing=south,half=lower,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom_mossy",
+      "y": 180
+    },
+    "aged=true,condition=ruined,facing=south,half=lower,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom_aged_mossy",
+      "y": 180
+    },
+    "aged=false,condition=broken,facing=south,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_broken",
+      "y": 180
+    },
+    "aged=true,condition=broken,facing=south,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_broken_aged",
+      "y": 180
+    },
+    "aged=false,condition=broken,facing=south,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_broken_mossy",
+      "y": 180
+    },
+    "aged=true,condition=broken,facing=south,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_broken_aged_mossy",
+      "y": 180
+    },
+    "aged=false,condition=intact,facing=west,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top",
+      "y": 270
+    },
+    "aged=false,condition=intact,facing=west,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top",
+      "y": 270
+    },
+    "aged=true,condition=intact,facing=west,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_aged",
+      "y": 270
+    },
+    "aged=true,condition=intact,facing=west,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_aged",
+      "y": 270
+    },
+    "aged=false,condition=intact,facing=west,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_mossy",
+      "y": 270
+    },
+    "aged=false,condition=intact,facing=west,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_mossy",
+      "y": 270
+    },
+    "aged=true,condition=intact,facing=west,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_aged_mossy",
+      "y": 270
+    },
+    "aged=true,condition=intact,facing=west,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_aged_mossy",
+      "y": 270
+    },
+    "aged=false,condition=intact,facing=west,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom",
+      "y": 270
+    },
+    "aged=false,condition=intact,facing=west,half=lower,mossy=false,flip=true": {
       "model": "middle-earth:block/diorite_statue_flip_bottom",
+      "y": 270
+    },
+    "aged=true,condition=intact,facing=west,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_aged",
+      "y": 270
+    },
+    "aged=true,condition=intact,facing=west,half=lower,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_aged",
+      "y": 270
+    },
+    "aged=false,condition=intact,facing=west,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_mossy",
+      "y": 270
+    },
+    "aged=false,condition=intact,facing=west,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_mossy",
+      "y": 270
+    },
+    "aged=true,condition=intact,facing=west,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_aged_mossy",
+      "y": 270
+    },
+    "aged=true,condition=intact,facing=west,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_aged_mossy",
+      "y": 270
+    },
+    "aged=false,condition=cracked,facing=west,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked",
+      "y": 270
+    },
+    "aged=false,condition=cracked,facing=west,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked",
+      "y": 270
+    },
+    "aged=true,condition=cracked,facing=west,half=upper,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked_aged",
+      "y": 270
+    },
+    "aged=true,condition=cracked,facing=west,half=upper,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked_aged",
+      "y": 270
+    },
+    "aged=false,condition=cracked,facing=west,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked_mossy",
+      "y": 270
+    },
+    "aged=false,condition=cracked,facing=west,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked_mossy",
+      "y": 270
+    },
+    "aged=true,condition=cracked,facing=west,half=upper,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_top_cracked_aged_mossy",
+      "y": 270
+    },
+    "aged=true,condition=cracked,facing=west,half=upper,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_top_cracked_aged_mossy",
+      "y": 270
+    },
+    "aged=false,condition=cracked,facing=west,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked",
+      "y": 270
+    },
+    "aged=false,condition=cracked,facing=west,half=lower,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked",
+      "y": 270
+    },
+    "aged=true,condition=cracked,facing=west,half=lower,mossy=false,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked_aged",
+      "y": 270
+    },
+    "aged=true,condition=cracked,facing=west,half=lower,mossy=false,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked_aged",
+      "y": 270
+    },
+    "aged=false,condition=cracked,facing=west,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked_mossy",
+      "y": 270
+    },
+    "aged=false,condition=cracked,facing=west,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked_mossy",
+      "y": 270
+    },
+    "aged=true,condition=cracked,facing=west,half=lower,mossy=true,flip=false": {
+      "model": "middle-earth:block/diorite_statue_bottom_cracked_aged_mossy",
+      "y": 270
+    },
+    "aged=true,condition=cracked,facing=west,half=lower,mossy=true,flip=true": {
+      "model": "middle-earth:block/diorite_statue_flip_bottom_cracked_aged_mossy",
+      "y": 270
+    },
+    "aged=false,condition=ruined,facing=west,half=upper,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_top",
+      "y": 270
+    },
+    "aged=true,condition=ruined,facing=west,half=upper,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_top_aged",
+      "y": 270
+    },
+    "aged=false,condition=ruined,facing=west,half=upper,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_top_mossy",
+      "y": 270
+    },
+    "aged=true,condition=ruined,facing=west,half=upper,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_top_aged_mossy",
+      "y": 270
+    },
+    "aged=false,condition=ruined,facing=west,half=lower,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom",
+      "y": 270
+    },
+    "aged=true,condition=ruined,facing=west,half=lower,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom_aged",
+      "y": 270
+    },
+    "aged=false,condition=ruined,facing=west,half=lower,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom_mossy",
+      "y": 270
+    },
+    "aged=true,condition=ruined,facing=west,half=lower,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_ruined_bottom_aged_mossy",
+      "y": 270
+    },
+    "aged=false,condition=broken,facing=west,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_broken",
+      "y": 270
+    },
+    "aged=true,condition=broken,facing=west,mossy=false": {
+      "model": "middle-earth:block/diorite_statue_broken_aged",
+      "y": 270
+    },
+    "aged=false,condition=broken,facing=west,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_broken_mossy",
+      "y": 270
+    },
+    "aged=true,condition=broken,facing=west,mossy=true": {
+      "model": "middle-earth:block/diorite_statue_broken_aged_mossy",
       "y": 270
     }
   }

@@ -1,0 +1,30 @@
+{
+  "values": [
+    "middle-earth:apple_log",
+    "middle-earth:apple_wood",
+    "middle-earth:pear_log",
+    "middle-earth:pear_wood",
+    "middle-earth:plum_log",
+    "middle-earth:plum_wood",
+    "middle-earth:almond_log",
+    "middle-earth:almond_wood",
+    "middle-earth:olive_log",
+    "middle-earth:olive_wood",
+    "middle-earth:apricot_log",
+    "middle-earth:apricot_wood",
+    "middle-earth:fig_log",
+    "middle-earth:fig_wood",
+    "middle-earth:lemon_log",
+    "middle-earth:lemon_wood",
+    "middle-earth:pomegranate_log",
+    "middle-earth:pomegranate_wood",
+    "middle-earth:walnut_log",
+    "middle-earth:walnut_wood",
+    "middle-earth:mulberry_log",
+    "middle-earth:mulberry_wood",
+    "middle-earth:palm_log",
+    "middle-earth:palm_wood",
+    "minecraft:cherry_log",
+    "minecraft:cherry_wood"
+  ]
+}

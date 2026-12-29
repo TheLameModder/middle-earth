@@ -1,18 +1,29 @@
 package net.sevenstars.middleearth.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.ChunkRegion;
+import net.sevenstars.middleearth.features.generation.chunkgen.HoldDecorationGuard;
 import net.sevenstars.middleearth.features.generation.chunkgen.StructureShield;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ChunkRegion.class)
-public class ChunkRegionMixin implements StructureShield.Holder {
+public class ChunkRegionMixin implements StructureShield.Holder, HoldDecorationGuard.Cache {
     // set while this region's chunk is decorated, see StructureShield.around
     @Unique private StructureShield.State middleearth$shield;
+    @Unique private byte middleearth$holdsNear;
+
+    @Override
+    public byte middleearth$holdsNear() {
+        return middleearth$holdsNear;
+    }
+
+    @Override
+    public void middleearth$setHoldsNear(byte answer) {
+        middleearth$holdsNear = answer;
+    }
 
     @Override
     public StructureShield.State middleearth$getShield() {
@@ -24,11 +35,10 @@ public class ChunkRegionMixin implements StructureShield.Holder {
         middleearth$shield = state;
     }
 
-    // setBlockState and the ores ask this before writing
-    @Inject(method = "isValidForSetBlock", at = @At("HEAD"), cancellable = true)
-    private void shieldStructures(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
-        if (StructureShield.blocks(middleearth$shield, pos)) {
-            cir.setReturnValue(false);
-        }
+    // setBlockState and the ores ask this before writing; a return-value hook, as a cancellable one built a callback
+    // object on every block written during generation. The answer is the same: false where vanilla or the shield says no
+    @ModifyReturnValue(method = "isValidForSetBlock", at = @At("RETURN"), require = 1)
+    private boolean shieldStructures(boolean valid, BlockPos pos) {
+        return valid && !StructureShield.blocks(middleearth$shield, pos);
     }
 }

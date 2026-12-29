@@ -6,7 +6,7 @@ import net.minecraft.client.texture.Sprite;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** Read access to a render layer's display transform and particle sprite, for TongsGrip. */
+/** Read access to a render layer's display transform and particle sprite, for TongsGrip and the weapon rack. */
 @Mixin(ItemRenderState.LayerRenderState.class)
 public interface LayerRenderStateAccessor {
     @Accessor("transform")

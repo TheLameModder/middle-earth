@@ -119,15 +119,15 @@ public class InscriptionTableScreen extends HandledScreen<InscriptionTableScreen
                         String word = available.get(wordIndex);
                         if (!wordButton.selected){
                             if (this.selectedWords.size() == 3){
-                                ClientPlayNetworking.send(new InscriptionWordUpdatePacket(false, this.selectedWords.removeLast()));
+                                ClientPlayNetworking.send(new InscriptionWordUpdatePacket(this.handler.syncId, false, this.selectedWords.removeLast()));
                                 this.selectedButtons.removeLast();
                             }
                             this.selectedWords.add(word);
-                            ClientPlayNetworking.send(new InscriptionWordUpdatePacket(true, word));
+                            ClientPlayNetworking.send(new InscriptionWordUpdatePacket(this.handler.syncId, true, word));
                             this.selectedButtons.add(wordIndex);
                         } else {
                             this.selectedWords.remove(word);
-                            ClientPlayNetworking.send(new InscriptionWordUpdatePacket(false, word));
+                            ClientPlayNetworking.send(new InscriptionWordUpdatePacket(this.handler.syncId, false, word));
                             this.selectedButtons.remove(wordIndex);
                         }
                     }
@@ -139,7 +139,7 @@ public class InscriptionTableScreen extends HandledScreen<InscriptionTableScreen
 
         this.confirmationButton = new WidgetArrowButtonPage(i + 204, j + 50, button -> {
             if (button instanceof WidgetArrowButtonPage){
-                ClientPlayNetworking.send(new InscriptionConfirmationPacket());
+                ClientPlayNetworking.send(new InscriptionConfirmationPacket(this.handler.syncId));
                 this.enchantText = Text.of(this.enchant);
             }
         });

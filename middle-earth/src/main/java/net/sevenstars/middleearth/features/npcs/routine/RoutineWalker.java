@@ -180,8 +180,22 @@ class RoutineWalker {
         // A bed up a stair round the back is further than the usual search looks
         if(goal.bedding())
             mover().getNavigation().setRangeMultiplier(BED_SEARCH);
-        boolean moving = destination != null && mover().getNavigation().startMovingTo(destination.x, destination.y, destination.z, goal.bedding() || goal.working() || goal.storing() ? 0 : 1, routine.speed);
+        int reach = goal.bedding() || goal.working() || goal.storing() ? 0 : 1;
+        boolean moving = destination != null && mover().getNavigation().startMovingTo(destination.x, destination.y, destination.z, reach, routine.speed);
         mover().getNavigation().resetRangeMultiplier();
+        // A short hop dead-ends where the way goes round a wall or river, so reduced detail searches the full length,
+        // waiting its turn in the queue, before counting a failure
+        if(destination != null && (!moving || stalled) && npc.getDetail() == NpcDetail.Band.REDUCED && mover().getNavigation() instanceof NpcNavigation navigation) {
+            // A refused start isn't a stretch walked
+            if(!PathQueue.take(npc)) {
+                legs--;
+                return;
+            }
+            // Stopped first, or the game hands back the stalled path for the same target without searching
+            navigation.stop();
+            navigation.searchFullLength();
+            moving = navigation.startMovingTo(destination.x, destination.y, destination.z, reach, routine.speed);
+        }
         Path leg = mover().getNavigation().getCurrentPath();
         lastLegEnd = moving && leg != null && leg.reachesTarget() && leg.getEnd() != null ? leg.getEnd().getBlockPos() : null;
         lastLegMoved = moving;
@@ -198,8 +212,8 @@ class RoutineWalker {
     }
 
     private boolean planWay(ServerWorld world, BlockPos target, boolean covered) {
-        // Reduced detail never plans a whole route; its short hops chain towards the target instead
-        if(failures > 0 && !planned && npc.getDetail() == NpcDetail.Band.FULL && (covered || failures >= MAXIMUM_FAILURES - 1)
+        // Every band plans the whole route; the search uses the start the queue granted this walk
+        if(failures > 0 && !planned && (covered || failures >= MAXIMUM_FAILURES - 1)
                 && mover().getNavigation() instanceof NpcNavigation navigation) {
             planned = true;
             Path whole = navigation.plan(target);

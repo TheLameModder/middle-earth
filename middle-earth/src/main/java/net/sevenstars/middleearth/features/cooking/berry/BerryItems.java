@@ -16,7 +16,8 @@ import net.sevenstars.middleearth.common.registration.ItemRegistrar;
 import net.sevenstars.middleearth.item.utils.ItemGroupsME;
 
 /**
- * Berry foods: three berries that plant their own bushes, their jams (spooned from glass bottles, which come back), Bread and
+ * Berry foods: three berries that plant their own bushes, their jams (spooned from glass bottles, which come back), myrtle
+ * berries (picked from myrtle leaves, for myrtle wine) and rowan jelly (rowan berries are a herb, in HerbItems), Bread and
  * Jam, bacon (pigs drop it; a dagger cuts a porkchop into two) and Farmer Maggot's Mushrooms and Bacon. The berry wines
  * and juices are brews in the data files (juices are "hot" brews: served straight from the pot, never kegged).
  */
@@ -30,6 +31,8 @@ public class BerryItems {
     public static final Item RASPBERRY_JAM = jam("raspberry_jam");
     public static final Item BLACKBERRY_JAM = jam("blackberry_jam");
     public static final Item BLUEBERRY_JAM = jam("blueberry_jam");
+    public static final Item ROWAN_JELLY = jam("rowan_jelly");
+    public static final Item MYRTLE_BERRIES = FOOD.register("myrtle_berries", Item::new, new Item.Settings());
     public static final Item BREAD_AND_JAM = FOOD.register("bread_and_jam", Item::new, food(8, 9.6F));
 
     public static final Item RAW_BACON = FOOD.register("raw_bacon", Item::new, food(2, 0.6F));
@@ -40,8 +43,7 @@ public class BerryItems {
     static {
         // "and" stays lower case: named by hand in TranslationEntries
         net.sevenstars.middleearth.datageneration.content.TranslationEntries.itemEntries.removeAll(java.util.List.of(BREAD_AND_JAM, MUSHROOMS_AND_BACON));
-        for (Item berry : new Item[]{RASPBERRIES, BLACKBERRIES, BLUEBERRIES}) CompostingChanceRegistry.INSTANCE.add(berry, 0.3F);
-        CompostingChanceRegistry.INSTANCE.add(BerryBlocks.FIELD_MUSHROOM, 0.65F);
+        for (Item berry : new Item[]{RASPBERRIES, BLACKBERRIES, BLUEBERRIES, MYRTLE_BERRIES}) CompostingChanceRegistry.INSTANCE.add(berry, 0.3F);
         CompostingChanceRegistry.INSTANCE.add(BREAD_AND_JAM, 0.85F);
     }
 

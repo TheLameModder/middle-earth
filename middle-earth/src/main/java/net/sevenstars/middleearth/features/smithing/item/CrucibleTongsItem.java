@@ -8,7 +8,6 @@ import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
 import net.minecraft.entity.player.PlayerEntity;
 import net.sevenstars.middleearth.features.smithing.block.crucible.CrucibleVesselBlockEntity;
 import net.minecraft.item.BlockItem;
@@ -23,6 +22,7 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
@@ -39,9 +39,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Locking Crucible Tongs: they lift a crucible out of a Foundry with all it holds and set one in (CrucibleClicks), pick
  * up a Crucible standing on the ground with what it holds, and set one down. Held on a Casting Bench or a standing
- * Crucible (PourTarget) with molten metal,
- * a click starts a {@link CruciblePour} from the nearest free side (PourStance), which runs on by itself while the smith
- * is held still. What they carry is their CrucibleLoad component.
+ * Crucible (PourTarget) with molten metal, a click starts a {@link CruciblePour} from the nearest free side
+ * (PourStance), which runs on by itself as the tongs tick in the smith's main hand, a player's or a creature's; a player
+ * is held still through it. What they carry is their CrucibleLoad component.
  */
 public class CrucibleTongsItem extends Item {
     // the load changing mid-carry (the pour landing, heat) must not replay the equip dip
@@ -50,7 +50,6 @@ public class CrucibleTongsItem extends Item {
         return false;
     }
 
-    private static final String LANG = "message." + MiddleEarth.MOD_ID + ".crucible.";
     private static final double SLOW = 0.3;
     private static final Identifier POUR_LOCK = MiddleEarth.id("pour_lock");
 
@@ -98,22 +97,13 @@ public class CrucibleTongsItem extends Item {
         PlayerEntity player = context.getPlayer();
         CrucibleLoad held = load(tongs);
         if (held != null && held.storage() > 0 && PourTarget.accepts(world, pos) && player != null) {
-            Text refused = PourTarget.refusal(world, pos, held);
-            if (refused != null) {
-                if (!world.isClient()) player.sendMessage(refused, true);
-                return ActionResult.FAIL;
+            if (!(world instanceof ServerWorld server)) {
+                return PourTarget.refusal(world, pos, held) == null ? ActionResult.CONSUME : ActionResult.FAIL;
             }
-            if (tongs.contains(DataComponentTypesME.CRUCIBLE_POUR)) return ActionResult.CONSUME;
-            if (!world.isClient()) {
-                Direction side = PourStance.side(world, player, pos, PourTarget.land(world, pos));
-                if (side == null) {
-                    player.sendMessage(Text.translatable(LANG + "no_room"), true);
-                    return ActionResult.FAIL;
-                }
-                tongs.set(DataComponentTypesME.CRUCIBLE_POUR, new CruciblePour(pos.toImmutable(), world.getTime(), side));
-                lock(player, true);
-            }
-            return ActionResult.CONSUME;
+            Text refused = PourTarget.startPour(server, player, tongs, pos);
+            if (refused == null) return ActionResult.CONSUME;
+            player.sendMessage(refused, true);
+            return ActionResult.FAIL;
         }
         if (held == null) {
             if (!world.getBlockState(pos).isOf(SmithingBlocks.CRUCIBLE)) return ActionResult.PASS;
@@ -146,8 +136,13 @@ public class CrucibleTongsItem extends Item {
         });
     }
 
-    // the smith stands still through a pour, as in an anvil grip
-    private static void lock(PlayerEntity player, boolean on) {
+    /** Whether these tongs are running a pour. */
+    public static boolean pouring(ItemStack tongs) {
+        return tongs.contains(DataComponentTypesME.CRUCIBLE_POUR);
+    }
+
+    // a player smith stands still through a pour, as in an anvil grip
+    static void lock(PlayerEntity player, boolean on) {
         for (var attribute : java.util.List.of(EntityAttributes.MOVEMENT_SPEED, EntityAttributes.JUMP_STRENGTH)) {
             EntityAttributeInstance instance = player.getAttributeInstance(attribute);
             if (instance == null) continue;
@@ -156,21 +151,21 @@ public class CrucibleTongsItem extends Item {
         }
     }
 
-    // runs a pour begun by a click: the metal lands as the stream starts, sparks and smoke while it runs; a pour whose
-    // tongs leave the main hand, or whose bench refuses it, stops
+    // runs a pour begun by PourTarget.startPour: the metal lands as the stream starts, sparks and smoke while it runs; a
+    // pour whose tongs leave the smith's main hand, or whose target refuses it, stops
     @Override
     public void inventoryTick(ItemStack stack, ServerWorld world, Entity entity, @Nullable EquipmentSlot slot) {
         CruciblePour pour = stack.get(DataComponentTypesME.CRUCIBLE_POUR);
         if (pour == null) return;
         long age = world.getTime() - pour.start();
-        if (!(entity instanceof PlayerEntity player) || player.getMainHandStack() != stack || age < 0 || age >= CruciblePour.TICKS) {
+        if (!(entity instanceof LivingEntity smith) || smith.getMainHandStack() != stack || age < 0 || age >= CruciblePour.TICKS) {
             stack.remove(DataComponentTypesME.CRUCIBLE_POUR);
             return;
         }
         BlockPos bench = pour.bench();
         if (age == CruciblePour.POUR_AT) {
             CrucibleLoad held = load(stack);
-            CrucibleLoad after = held == null || !PourTarget.accepts(world, bench) ? held : PourTarget.pour(world, player, bench, held);
+            CrucibleLoad after = held == null || !PourTarget.accepts(world, bench) ? held : PourTarget.pour(world, smith, bench, held);
             if (after == held) {
                 stack.remove(DataComponentTypesME.CRUCIBLE_POUR);
                 return;

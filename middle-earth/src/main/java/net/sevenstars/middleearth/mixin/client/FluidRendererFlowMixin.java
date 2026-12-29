@@ -14,6 +14,7 @@ import net.minecraft.world.BlockRenderView;
 import net.minecraft.world.BlockView;
 import net.sevenstars.middleearth.client.settings.MeOptions;
 import net.sevenstars.middleearth.features.water.RiverFlow;
+import net.sevenstars.middleearth.features.water.client.WaterMeshing;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,7 +25,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 // draws the shore waves from it): 254/255 at the waterline, one step less per quarter block out.
 @Mixin(FluidRenderer.class)
 public abstract class FluidRendererFlowMixin {
-    private static final ThreadLocal<int[]> middleEarth$section = new ThreadLocal<>();
+    // per thread: 1 while the block being meshed is sea with waves on, then its section's x and z
+    private static final ThreadLocal<int[]> middleEarth$section = ThreadLocal.withInitial(() -> new int[3]);
 
     @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/fluid/FluidState;getVelocity(Lnet/minecraft/world/BlockView;Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/util/math/Vec3d;"))
     private Vec3d middleEarth$flowLever(FluidState state, BlockView view, BlockPos pos, Operation<Vec3d> original) {
@@ -39,21 +41,24 @@ public abstract class FluidRendererFlowMixin {
 
     @Inject(method = "render", at = @At("HEAD"))
     private void middleEarth$waveStart(BlockRenderView world, BlockPos pos, VertexConsumer consumer, BlockState block, FluidState fluid, CallbackInfo ci) {
-        boolean waves = RiverFlow.clientInMiddleEarth && MeOptions.riverFlowLook() >= 2 && fluid.isIn(FluidTags.WATER) && RiverFlow.seaWater(pos.getX(), pos.getZ());
-        middleEarth$section.set(waves ? new int[]{pos.getX() & ~15, pos.getZ() & ~15} : null);
+        boolean waves = RiverFlow.clientInMiddleEarth && MeOptions.riverFlowLook() >= 2 && fluid.isIn(FluidTags.WATER) && WaterMeshing.seaAt(world, pos);
+        int[] section = middleEarth$section.get();
+        section[0] = waves ? 1 : 0;
+        section[1] = pos.getX() & ~15;
+        section[2] = pos.getZ() & ~15;
     }
 
     @Inject(method = "render", at = @At("RETURN"))
     private void middleEarth$waveEnd(BlockRenderView world, BlockPos pos, VertexConsumer consumer, BlockState block, FluidState fluid, CallbackInfo ci) {
-        middleEarth$section.remove();
+        middleEarth$section.get()[0] = 0;
     }
 
     @WrapOperation(method = "vertex", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/VertexConsumer;color(FFFF)Lnet/minecraft/client/render/VertexConsumer;"))
     private VertexConsumer middleEarth$shoreDistance(VertexConsumer consumer, float r, float g, float b, float a, Operation<VertexConsumer> original,
                                                      @Local(argsOnly = true, ordinal = 0) float x, @Local(argsOnly = true, ordinal = 2) float z) {
         int[] section = middleEarth$section.get();
-        if (section != null) {
-            float d = Math.min(RiverFlow.WAVE_REACH, RiverFlow.shoreField(section[0] + x, section[1] + z));
+        if (section[0] != 0) {
+            float d = Math.min(RiverFlow.WAVE_REACH, RiverFlow.shoreField(section[1] + x, section[2] + z));
             a = (254 - Math.round(d * 4)) / 255f;
         }
         return original.call(consumer, r, g, b, a);

@@ -1,0 +1,106 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "middle-earth:blocks/ruined_elven_forge",
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:stone_bricks",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 3
+              }
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "middle-earth:ruined_elven_forge",
+          "properties": {
+            "upper": "false",
+            "stage": "cracked"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "middle-earth:edhel_steel_nugget"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "middle-earth:ruined_elven_forge",
+          "properties": {
+            "upper": "false",
+            "stage": "cracked"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:stone_bricks",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 4,
+                "max": 6
+              }
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "middle-earth:ruined_elven_forge",
+          "properties": {
+            "upper": "false",
+            "stage": "patched"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "middle-earth:edhel_steel_nugget"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "middle-earth:ruined_elven_forge",
+          "properties": {
+            "upper": "false",
+            "stage": "patched"
+          }
+        }
+      ]
+    }
+  ]
+}

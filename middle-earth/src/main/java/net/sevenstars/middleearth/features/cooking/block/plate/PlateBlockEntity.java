@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.inventory.SingleStackInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.LootTable;
@@ -24,9 +25,13 @@ import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.sevenstars.middleearth.common.food.TableEvents;
+import net.sevenstars.middleearth.common.food.TablePlace;
 import org.jetbrains.annotations.Nullable;
 
-public class PlateBlockEntity extends BlockEntity implements SingleStackInventory.SingleStackBlockEntityInventory {
+import java.util.List;
+
+public class PlateBlockEntity extends BlockEntity implements SingleStackInventory.SingleStackBlockEntityInventory, TablePlace {
     private ItemStack food = ItemStack.EMPTY;
     private RegistryKey lootTable;
     private long lootTableSeed;
@@ -130,6 +135,37 @@ public class PlateBlockEntity extends BlockEntity implements SingleStackInventor
     public void setStack(ItemStack stack) {
         this.food = stack;
         update();
+        tableChanged();
+    }
+
+    @Override
+    public List<ItemStack> tableDishes() {
+        return food == null || food.isEmpty() ? List.of() : List.of(food);
+    }
+
+    @Override
+    public List<ItemStack> tableDrinks() {
+        return List.of();
+    }
+
+    @Override
+    public void clearTable() {
+        if (food != null && food.contains(DataComponentTypes.FOOD)) setStack(ItemStack.EMPTY);
+    }
+
+    @Override
+    public void tableTouched() {
+        update();
+    }
+
+    @Override
+    public void onBlockReplaced(BlockPos pos, BlockState oldState) {
+        if (world instanceof ServerWorld server) TableEvents.REMOVED.invoker().changed(server, pos);
+        super.onBlockReplaced(pos, oldState);
+    }
+
+    private void tableChanged() {
+        if (world instanceof ServerWorld server) TableEvents.CHANGED.invoker().changed(server, pos);
     }
 
     public void generateItem(ServerWorld world) {
@@ -145,6 +181,7 @@ public class PlateBlockEntity extends BlockEntity implements SingleStackInventor
             this.lootTable = null;
             blockPlaced = false;
             update();
+            tableChanged();
         }
     }
 

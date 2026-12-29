@@ -34,8 +34,8 @@ import static net.sevenstars.middleearth.features.generation.biomes.BiomeKeyRegi
  */
 public class ShirePonies {
     public static final EntityType<ShirePonyEntity> SHIRE_PONY = register("shire_pony",
-        EntityType.Builder.create(ShirePonyEntity::new, SpawnGroup.CREATURE).dimensions(1.1F, 1.1F).eyeHeight(1.05F)
-            .passengerAttachments(1.13F).maxTrackingRange(10));
+        EntityType.Builder.create(ShirePonyEntity::new, SpawnGroup.CREATURE).dimensions(1.1F, 1.5F).eyeHeight(1.4F)
+            .passengerAttachments(1.19F).maxTrackingRange(10));
     public static final Item SHIRE_PONY_SPAWN_EGG = ItemRegistrar.register("shire_pony_spawn_egg", SpawnEggItem::new,
         new Item.Settings().spawnEgg(SHIRE_PONY), ItemGroupsME.SPAWN_EGGS_CONTENTS);
 

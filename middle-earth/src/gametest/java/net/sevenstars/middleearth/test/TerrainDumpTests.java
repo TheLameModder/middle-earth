@@ -97,7 +97,7 @@ public class TerrainDumpTests {
     }
 
     // the runtime frees regions only as server ticks pass, and none pass during the dump
-    private static void dropRegions(MiddleEarthMapRuntime map) {
+    static void dropRegions(MiddleEarthMapRuntime map) {
         try {
             java.lang.reflect.Field regions = MiddleEarthMapRuntime.class.getDeclaredField("regions");
             regions.setAccessible(true);

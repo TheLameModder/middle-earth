@@ -1,0 +1,7 @@
+{
+  "parent": "middle-earth:block/galonn_statue_top",
+  "textures": {
+    "0": "middle-earth:block/galonn_statue_cracked_mossy",
+    "particle": "middle-earth:block/galonn_statue_cracked_mossy"
+  }
+}

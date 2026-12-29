@@ -18,8 +18,8 @@ import java.util.Map;
 
 /**
  * What each herb does in a remedy. The pot-herbs clear the effect they clear in food; yarrow adds to the instant heal,
- * comfrey strengthens Mending Wounds, chamomile also clears Hallucination, meadowsweet eases Weakness and Mining Fatigue, and
- * athelas clears the shadow and poisons and turns a grind into the salve.
+ * comfrey strengthens Mending Wounds, chamomile also clears Hallucination, meadowsweet eases Weakness and Mining Fatigue, rowan
+ * berries clear Dread, and athelas clears the shadow and poisons and turns a grind into the salve.
  */
 public final class RemedyHerbs {
     public record Role(List<RegistryEntry<StatusEffect>> clears, float heal, int mending) {
@@ -42,7 +42,7 @@ public final class RemedyHerbs {
         if (roles != null) return roles;
         Map<Item, Role> map = new HashMap<>();
         for (Herb herb : Herb.values()) {
-            List<RegistryEntry<StatusEffect>> clears = herb.cure == null ? List.of() : List.of(herb.cure);
+            List<RegistryEntry<StatusEffect>> clears = herb.cure() == null ? List.of() : List.of(herb.cure());
             Role role = switch (herb) {
                 case YARROW -> new Role(clears, 4, 0);
                 case COMFREY -> new Role(clears, 0, 1);
@@ -50,7 +50,7 @@ public final class RemedyHerbs {
                 default -> new Role(clears, 0, 0);
             };
             map.put(HerbItems.FRESH.get(herb), role);
-            map.put(HerbItems.DRIED.get(herb), role);
+            if (herb.dries) map.put(HerbItems.DRIED.get(herb), role);
         }
         map.put(NatureBlockRegistryME.ATHELAS.asItem(), new Role(List.of(StatusEffects.POISON, StatusEffects.WITHER, StatusEffects.DARKNESS,
             DeepCreatures.DREAD, StatusEffectRegistryME.ENSHROUDED), 0, 0));

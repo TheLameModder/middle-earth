@@ -4,6 +4,8 @@ import net.sevenstars.middleearth.features.building.GenericBlockSetRegistryME;
 import net.sevenstars.middleearth.features.building.StoneBlockSetRegistryME;
 
 import net.sevenstars.middleearth.features.farming.FarmingBlocks;
+import net.sevenstars.middleearth.features.smithing.ithildin.IthildinDoorBlock;
+import net.sevenstars.middleearth.features.smithing.ithildin.IthildinDoors;
 
 import net.sevenstars.middleearth.features.farming.block.crop.BellpepperCropBlock;
 import net.sevenstars.middleearth.features.farming.block.crop.CucumberCropBlock;
@@ -819,6 +821,8 @@ public class BlockModelProvider extends FabricModelProvider {
         registerLargeDoor(blockStateModelGenerator, (LargeDoorBlock) DecorativeBlockRegistryME.VARNISHED_DWARVEN_DOOR, LargeDoor4x2.PART);
         registerLargeDoor(blockStateModelGenerator, (LargeDoorBlock) DecorativeBlockRegistryME.RUINED_DWARVEN_DOOR, LargeDoor4x2.PART);
         registerThickLargeDoor(blockStateModelGenerator, (LargeDoorBlock) DecorativeBlockRegistryME.HIDDEN_DWARVEN_DOOR, LargeThickDoor3x2.PART);
+        registerLitThickLargeDoor(blockStateModelGenerator, (LargeDoorBlock) IthildinDoors.DOORS_OF_DURIN, IthildinDoorBlock.PART);
+        registerLitThickLargeDoor(blockStateModelGenerator, (LargeDoorBlock) IthildinDoors.HIDDEN_ITHILDIN_DOOR, IthildinDoorBlock.PART);
 
         registerLargeDoor(blockStateModelGenerator, (LargeDoorBlock) DecorativeBlockRegistryME.GREAT_ELVEN_GATE, LargeDoor6x2.PART);
 
@@ -1413,6 +1417,44 @@ public class BlockModelProvider extends FabricModelProvider {
         VariantsBlockModelDefinitionCreator blockstate = VariantsBlockModelDefinitionCreator.of(largeDoor).with(statesMap);
         blockStateModelGenerator.blockStateCollector.accept(blockstate);
         blockStateModelGenerator.registerItemModel(largeDoor.asItem());
+    }
+
+    /** A thick large door with a lit state: lit parts add the full-bright <name>_glow_<i> layer over both faces. */
+    public final void registerLitThickLargeDoor(BlockStateModelGenerator gen, LargeDoorBlock door, IntProperty part) {
+        String name = Registries.BLOCK.getId(door).getPath();
+        var statesMap = BlockStateVariantMap.models(Properties.HORIZONTAL_FACING, Properties.OPEN, Properties.DOOR_HINGE, part, Properties.LIT);
+        Model[] unlit = {ModelsME.LARGE_THICK_DOOR_LEFT, ModelsME.LARGE_THICK_DOOR_LEFT_OPEN, ModelsME.LARGE_THICK_DOOR_RIGHT, ModelsME.LARGE_THICK_DOOR_RIGHT_OPEN};
+        Model[] lit = {ModelsME.LARGE_THICK_DOOR_LEFT_LIT, ModelsME.LARGE_THICK_DOOR_LEFT_OPEN_LIT, ModelsME.LARGE_THICK_DOOR_RIGHT_LIT, ModelsME.LARGE_THICK_DOOR_RIGHT_OPEN_LIT};
+        String[] suffix = {"_left_", "_left_open_", "_right_", "_right_open_"};
+        for (int i = 0; i < door.getDoorWidth() * door.getDoorHeight(); i++) {
+            Identifier face = Identifier.of(MiddleEarth.MOD_ID, "block/" + name + "_" + i);
+            TextureMap dark = new TextureMap().put(TextureKey.ALL, face).put(TextureKey.PARTICLE, face);
+            TextureMap glowing = new TextureMap().put(TextureKey.ALL, face).put(TextureKey.PARTICLE, face)
+                .put(ModelsME.GLOW, Identifier.of(MiddleEarth.MOD_ID, "block/" + name + "_glow_" + i));
+            for (int m = 0; m < suffix.length; m++) {
+                boolean open = m == 1 || m == 3;
+                DoorHinge hinge = m < 2 ? DoorHinge.LEFT : DoorHinge.RIGHT;
+                Identifier darkModel = unlit[m].upload(door, suffix[m] + i, dark, gen.modelCollector);
+                Identifier litModel = lit[m].upload(door, suffix[m] + "lit_" + i, glowing, gen.modelCollector);
+                for (Direction facing : Direction.Type.HORIZONTAL) {
+                    var rotation = ModelVariantOperator.ROTATION_Y.withValue(AxisRotation.valueOf("R" + doorRotation(facing)));
+                    statesMap.register(facing, open, hinge, i, false, createWeightedVariant(darkModel).apply(rotation));
+                    statesMap.register(facing, open, hinge, i, true, createWeightedVariant(litModel).apply(rotation));
+                }
+            }
+        }
+        gen.blockStateCollector.accept(VariantsBlockModelDefinitionCreator.of(door).with(statesMap));
+        gen.registerItemModel(door.asItem());
+    }
+
+    // the door models are drawn facing north
+    private static int doorRotation(Direction facing) {
+        return switch (facing) {
+            case SOUTH -> 180;
+            case WEST -> 270;
+            case EAST -> 90;
+            default -> 0;
+        };
     }
 
 

@@ -16,7 +16,6 @@ import net.sevenstars.middleearth.exceptions.FactionIdentifierException;
 import net.sevenstars.middleearth.exceptions.IdenticalFactionException;
 import net.sevenstars.middleearth.exceptions.NoFactionException;
 import net.sevenstars.middleearth.exceptions.SpawnIdentifierException;
-import net.sevenstars.middleearth.resources.datas.factions.data.SpawnData;
 import net.sevenstars.middleearth.resources.datas.factions.data.SpawnDataHandler;
 import net.sevenstars.middleearth.resources.persistent_datas.PlayerDataService;
 import net.sevenstars.middleearth.utils.ColorsME;
@@ -63,22 +62,17 @@ public class FactionUtil {
     }
 
     private static boolean assertUpdateFactionValues(ServerPlayerEntity player, Faction faction, Identifier spawnId) throws IdenticalFactionException, SpawnIdentifierException {
-        // Verify player
         if(player == null) return false;
+        // A null faction clears the player's faction
+        if(faction == null) return true;
 
-        // Verify faction
-        // Fetch player datas
         Faction previousFaction = PlayerDataService.getPlayerFaction(player, player.getEntityWorld());
-
         if(previousFaction == null)
             return true;
 
-        // If there is no faction update, return true
-        if(previousFaction.getId() == faction.getId()) {
-            SpawnData spawnData = PlayerDataService.getPlayerSpawnData(player, player.getEntityWorld());
-            if(spawnData != null && spawnId != spawnData.getIdentifier())
-                throw new IdenticalFactionException();
-        };
+        // Re-picking the same faction is no change, whatever the spawn: the leave and join commands don't run again
+        if(previousFaction.getId().equals(faction.getId()))
+            throw new IdenticalFactionException();
 
         // Verify spawnId
         if(getSpawnId(faction, spawnId) == null)

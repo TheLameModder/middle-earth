@@ -9,10 +9,6 @@ import net.sevenstars.middleearth.features.generation.biomes.SlopeMap;
 import net.sevenstars.middleearth.common.weather.Climate;
 import net.sevenstars.middleearth.common.weather.ClimateData;
 import net.sevenstars.middleearth.config.WeatherConfigME;
-import net.sevenstars.middleearth.features.generation.biomes.surface.MapBasedCustomBiome;
-import net.sevenstars.middleearth.features.generation.map.MiddleEarthMapRuntime;
-
-import java.util.concurrent.ConcurrentHashMap;
 
 // Where snow lies, from the climate's mean temperature at the ground (latitude, region, height), not from the biome.
 // Below the snow line temperature snow lasts; between it and the patchy temperature lie patchy snow and snowy grass,
@@ -26,67 +22,24 @@ public final class Snowline {
     // 0 none, 1 snow cover, 2 rock with snow on the ledge, 3 snowy grass, 4 too warm for any snow
     public static final int BARE = 0, SNOW = 1, LEDGE = 2, SNOWY_GRASS = 3, WARM = 4;
 
-    private static final int CELL = 512;
-    private static final ConcurrentHashMap<Long, Float> BIAS = new ConcurrentHashMap<>();
-
     private Snowline() {}
 
     // the range lines move snow on the ranges themselves only: a plain beside a range keeps the climate's own snow,
     // so no edge is drawn across it where the range's correction fades out
     private static float temperature(RegistryKey<Biome> key, int x, int z, float y) {
         double waver = valueNoise(x / 170.0, z / 170.0) * 0.7 + valueNoise(x / 47.0, z / 47.0) * 0.3;
-        float b = corrected(ClimateData.of(key)) ? bias(x, z) : 0;
+        float b = ClimateData.of(key).snowCorrected() ? Climate.snowBias(x, z) : 0;
         return Climate.mean(x, y, z) + b + (float) (waver * 3 - 1.5);
     }
 
-    // a range with its own snow_line or snow_lift in the climate data
-    private static boolean corrected(ClimateData.Entry e) {
-        return !Float.isNaN(e.snowLine()) || e.snowLift() != null;
+    /** whether snow lies at least patchily here: the cover class is snow, ledge snow or snowy grass, never bare */
+    public static boolean patchy(RegistryKey<Biome> key, int x, int z, float y) {
+        return !ClimateData.of(key).ashLand() && temperature(key, x, z, y) < WeatherConfigME.PATCHY_SNOW_TEMP;
     }
 
-    // degrees added to the climate's mean so its lasting line falls on the range's own, blended over 3x3 cells of 512
-    private static float bias(int x, int z) {
-        int cx = Math.floorDiv(x, CELL), cz = Math.floorDiv(z, CELL);
-        double fx = (double) x / CELL - cx, fz = (double) z / CELL - cz;
-        float a = cell(cx, cz), b = cell(cx + 1, cz), c = cell(cx, cz + 1), d = cell(cx + 1, cz + 1);
-        return (float) ((a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz);
-    }
-
-    private static float cell(int cx, int cz) {
-        long key = it.unimi.dsi.fastutil.HashCommon.mix(((long) cx << 32) ^ (cz & 0xFFFFFFFFL));
-        Float v = BIAS.get(key);
-        if (v != null) return v;
-        MiddleEarthMapRuntime map = MiddleEarthMapRuntime.getInstance();
-        if (map == null) return 0;
-        float sum = 0;
-        for (int i = -1; i <= 1; i++)
-            for (int j = -1; j <= 1; j++) {
-                int x = cx * CELL + i * CELL, z = cz * CELL + j * CELL;
-                MapBasedCustomBiome biome = map.getBiome(x, z);
-                if (biome == null || biome.getBiomeKey() == null) continue;
-                sum += sampleBias(ClimateData.of(biome.getBiomeKey()), x, z);
-            }
-        v = sum / 9;
-        BIAS.put(key, v);
-        return v;
-    }
-
-    private static float sampleBias(ClimateData.Entry e, int x, int z) {
-        if (!Float.isNaN(e.snowLine())) return toLine(e.snowLine(), x, z);
-        ClimateData.Lift lift = e.snowLift();
-        if (lift == null) return 0;
-        // the climate's own line raised by as much as the relief lifted the range, blending into a fixed line to the north
-        float w = smooth((z - lift.northFromZ()) / (lift.northToZ() - lift.northFromZ()));
-        return (1 - w) * toLine(lift.northLine(), x, z) + w * lift.at(z) * WeatherConfigME.HEIGHT_COOLING;
-    }
-
-    private static float toLine(float y, int x, int z) {
-        return WeatherConfigME.SNOW_LINE_TEMP + (y - Climate.SEA_Y) * WeatherConfigME.HEIGHT_COOLING - Climate.mean(x, Climate.SEA_Y, z);
-    }
-
-    /** drops the cached range corrections after the config or climate data changes */
-    public static void clearCache() {
-        BIAS.clear();
+    /** whether snow lasts all year here */
+    public static boolean lasting(RegistryKey<Biome> key, int x, int z, float y) {
+        return !ClimateData.of(key).ashLand() && temperature(key, x, z, y) < WeatherConfigME.SNOW_LINE_TEMP;
     }
 
     public static int at(RegistryKey<Biome> key, int x, int z, float y, float angle) {

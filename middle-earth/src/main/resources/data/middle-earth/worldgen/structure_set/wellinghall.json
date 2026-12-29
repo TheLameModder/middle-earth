@@ -6,9 +6,11 @@
     }
   ],
   "placement": {
-    "type": "minecraft:random_spread",
-    "spacing": 1,
-    "separation": 0,
-    "salt": 530712969
+    "type": "middle-earth:sited_spread",
+    "salt": 530712969,
+    "site": {
+      "x": 46928,
+      "z": 45584
+    }
   }
 }

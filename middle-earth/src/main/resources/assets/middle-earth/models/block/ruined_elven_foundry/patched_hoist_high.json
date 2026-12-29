@@ -1,0 +1,146 @@
+{
+  "textures": {
+    "foundry": "middle-earth:block/ruined_elven_foundry/patched_elven_foundry",
+    "particle": "middle-earth:block/ruined_elven_foundry/patched_elven_foundry"
+  },
+  "elements": [
+    {
+      "name": "crown",
+      "from": [
+        -0.5,
+        14,
+        -0.5
+      ],
+      "to": [
+        16.5,
+        23,
+        16.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.71429,
+            0,
+            5.14286,
+            1.125
+          ],
+          "texture": "#foundry"
+        },
+        "south": {
+          "uv": [
+            2.71429,
+            0,
+            5.14286,
+            1.125
+          ],
+          "texture": "#foundry"
+        },
+        "east": {
+          "uv": [
+            2.71429,
+            0,
+            5.14286,
+            1.125
+          ],
+          "texture": "#foundry"
+        },
+        "west": {
+          "uv": [
+            2.71429,
+            0,
+            5.14286,
+            1.125
+          ],
+          "texture": "#foundry"
+        },
+        "up": {
+          "uv": [
+            12.71429,
+            11.375,
+            15.14286,
+            13.5
+          ],
+          "texture": "#foundry"
+        },
+        "down": {
+          "uv": [
+            4.57143,
+            11.5,
+            7,
+            13.625
+          ],
+          "texture": "#foundry"
+        }
+      }
+    },
+    {
+      "name": "axle",
+      "from": [
+        7,
+        13,
+        0
+      ],
+      "to": [
+        9,
+        15,
+        17
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.14286,
+            0,
+            5.42857,
+            0.25
+          ],
+          "texture": "#foundry"
+        },
+        "south": {
+          "uv": [
+            6.42857,
+            0,
+            6.71429,
+            0.25
+          ],
+          "texture": "#foundry"
+        },
+        "east": {
+          "uv": [
+            10.14286,
+            0.125,
+            12.57143,
+            0.375
+          ],
+          "texture": "#foundry"
+        },
+        "west": {
+          "uv": [
+            10.14286,
+            0.375,
+            12.57143,
+            0.625
+          ],
+          "texture": "#foundry"
+        },
+        "up": {
+          "uv": [
+            6.71429,
+            0,
+            7,
+            2.125
+          ],
+          "texture": "#foundry"
+        },
+        "down": {
+          "uv": [
+            14.28571,
+            0,
+            14.57143,
+            2.125
+          ],
+          "texture": "#foundry"
+        }
+      }
+    }
+  ]
+}

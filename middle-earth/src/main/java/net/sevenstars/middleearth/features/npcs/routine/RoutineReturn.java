@@ -1,8 +1,6 @@
 package net.sevenstars.middleearth.features.npcs.routine;
 
 import net.minecraft.block.CampfireBlock;
-import net.minecraft.block.entity.HopperBlockEntity;
-import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
@@ -53,14 +51,14 @@ class RoutineReturn {
             routine.setCarried(null);
             return;
         }
-        Inventory inventory = RoutineStores.inventoryAt(world, store);
-        if(inventory == null) {
+        StoreView view = RoutineStores.storeAt(world, store, routine.site.goodsAt(store));
+        if(view == null) {
             routine.abandoned("its store " + store.toShortString() + " cannot hold anything");
             return;
         }
         RoutineStores.rollLoot(world, store);
-        ItemStack left = HopperBlockEntity.transfer(null, inventory, routine.carriedStack(world), null);
-        putExtras(inventory);
+        ItemStack left = view.deposit(routine.carriedStack(world));
+        putExtras(view);
         routine.site.getStock().changed();
         // A full store still counts as the work done
         routine.did("deliver", left.isEmpty() ? "stored " + itemName(routine.carried()) + " in the store at " + store.toShortString()
@@ -72,10 +70,10 @@ class RoutineReturn {
     }
 
     // A kill's hide and bone go in beside the meat; what doesn't fit is dropped when the task ends
-    private void putExtras(Inventory inventory) {
+    private void putExtras(StoreView view) {
         List<ItemStack> extras = routine.carriedExtras();
         for(int i = extras.size() - 1; i >= 0; i--) {
-            ItemStack left = HopperBlockEntity.transfer(null, inventory, extras.get(i), null);
+            ItemStack left = view.deposit(extras.get(i));
             if(left.isEmpty())
                 extras.remove(i);
             else

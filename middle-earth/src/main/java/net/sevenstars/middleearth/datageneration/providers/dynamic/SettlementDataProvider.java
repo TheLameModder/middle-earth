@@ -13,6 +13,7 @@ import net.sevenstars.middleearth.datageneration.content.ItemValueEntries;
 import net.sevenstars.middleearth.datageneration.content.JobOutputEntries;
 import net.sevenstars.middleearth.datageneration.content.NameFilterEntries;
 import net.sevenstars.middleearth.datageneration.content.SettlementTypeEntries;
+import net.sevenstars.middleearth.datageneration.content.StandingEntries;
 import net.sevenstars.middleearth.features.world.registry.WorldRegistries;
 import net.sevenstars.middleearth.features.world.settlement.SettlementRules;
 
@@ -20,7 +21,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
-/** Settlement and economy data: settlement types and rules, each job's daily output, faction trade, item values and the name filter. */
+/** Settlement and economy data: settlement types and rules, each job's daily output, faction trade, item values, the name filter, and the standing rules and faction standing. */
 public class SettlementDataProvider extends FabricDynamicRegistryProvider {
     public SettlementDataProvider(FabricDataOutput output, CompletableFuture<RegistryWrapper.WrapperLookup> registriesFuture) {
         super(output, registriesFuture);
@@ -33,6 +34,8 @@ public class SettlementDataProvider extends FabricDynamicRegistryProvider {
         add(builder, WorldRegistries.FACTION_TRADE, FactionTradeEntries::entries);
         add(builder, WorldRegistries.ITEM_VALUE, ItemValueEntries::entries);
         add(builder, WorldRegistries.NAME_FILTER, NameFilterEntries::entries);
+        add(builder, WorldRegistries.STANDING_RULES, StandingEntries::rules);
+        add(builder, WorldRegistries.FACTION_STANDING, StandingEntries::factions);
     }
 
     private static <T> void add(RegistryBuilder builder, RegistryKey<Registry<T>> registry, Supplier<Map<Identifier, T>> values) {
@@ -47,6 +50,8 @@ public class SettlementDataProvider extends FabricDynamicRegistryProvider {
         write(registries, entries, WorldRegistries.FACTION_TRADE);
         write(registries, entries, WorldRegistries.ITEM_VALUE);
         write(registries, entries, WorldRegistries.NAME_FILTER);
+        write(registries, entries, WorldRegistries.STANDING_RULES);
+        write(registries, entries, WorldRegistries.FACTION_STANDING);
     }
 
     private static <T> void write(RegistryWrapper.WrapperLookup registries, Entries entries, RegistryKey<Registry<T>> registry) {

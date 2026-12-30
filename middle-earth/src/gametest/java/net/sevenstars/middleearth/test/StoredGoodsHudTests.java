@@ -26,7 +26,7 @@ import net.sevenstars.middleearth.wheel.HudView;
 public class StoredGoodsHudTests {
     private static final BlockPos AT = new BlockPos(1, 1, 1);
     // more than any stack holds: a full goods crate
-    private static final int CRATE_FULL = 640;
+    private static final int CRATE_FULL = 3456;
 
     @GameTest
     public void aPotShowsItsGoodsByNameAndCount(TestContext context) {
@@ -43,7 +43,7 @@ public class StoredGoodsHudTests {
     @GameTest
     public void aCountPastAStackIsShownWhole(TestContext context) {
         HudView view = StoredGoodsHud.of(new ItemStack(Items.COAL), CRATE_FULL);
-        context.assertTrue(view.items().getFirst().getCount() == 1 && isCount(view.text(), CRATE_FULL), "640 coal reads as 640");
+        context.assertTrue(view.items().getFirst().getCount() == 1 && isCount(view.text(), CRATE_FULL), "3456 coal reads as 3456");
         context.complete();
     }
 

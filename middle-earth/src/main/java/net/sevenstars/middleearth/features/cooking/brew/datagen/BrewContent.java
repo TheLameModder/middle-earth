@@ -89,8 +89,6 @@ public final class BrewContent {
 
     // Meads, from honey.
     private static void meads(Registerable<Brew> context) {
-        brew(context, "athelas_mead", 0xC8B860).strength(2).food(3, 0.6F).effect(StatusEffects.REGENERATION, 200).hot()
-            .register();
         brew(context, "beorns_mead", 0xDBBA4C).strength(2).ferment(16000).food(3, 0.6F)
             .effect(StatusEffects.ABSORPTION, 600).aging(2.0F).register();
         brew(context, "juniper_mead", 0xC9B860).strength(2).ferment(8000).food(2, 0.5F).effect(Drinks.HEARTY, 600)

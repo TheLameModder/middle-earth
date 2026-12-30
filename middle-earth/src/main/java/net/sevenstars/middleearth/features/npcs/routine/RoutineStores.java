@@ -15,12 +15,43 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.sevenstars.middleearth.features.npcs.classes.data.StationKind;
+import net.sevenstars.middleearth.features.storage.goods.GoodsBoxes;
+import net.sevenstars.middleearth.features.world.placed.PlacedBlocks;
+import net.sevenstars.middleearth.features.world.placed.PlacedBy;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Set;
 import java.util.function.Predicate;
 
 public final class RoutineStores {
     private RoutineStores() {}
+
+    /** The store at pos for one use, or null when there is none or a player's own block stands there. */
+    public static @Nullable StoreView storeAt(ServerWorld world, BlockPos pos, StoreGoods goods) {
+        return storeAt(world, pos, goods, Set.of());
+    }
+
+    /** The same, where incoming is every item about to be put away, so an empty box waits for its template's item. */
+    public static @Nullable StoreView storeAt(ServerWorld world, BlockPos pos, StoreGoods goods, Set<Item> incoming) {
+        if(isPlayersOwn(world, pos))
+            return null;
+        if(GoodsBoxes.isGoodsBox(world, pos))
+            return new StoreView.Box(world, pos, goods, incoming);
+        Inventory inventory = inventoryAt(world, pos);
+        return inventory == null ? null : new StoreView.Slots(inventory);
+    }
+
+    /**
+     * Whether a player placed the block at pos, or the other half of a double chest there: a player's own chest or
+     * crate is never a settlement's store. The one place that decides it.
+     */
+    public static boolean isPlayersOwn(ServerWorld world, BlockPos pos) {
+        if(PlacedBlocks.is(world, pos, PlacedBy.PLAYER))
+            return true;
+        BlockState state = world.getBlockState(pos);
+        return state.getBlock() instanceof ChestBlock && state.get(ChestBlock.CHEST_TYPE) != ChestType.SINGLE
+                && PlacedBlocks.is(world, pos.offset(ChestBlock.getFacing(state)), PlacedBy.PLAYER);
+    }
 
     public static @Nullable Inventory inventoryAt(ServerWorld world, BlockPos pos) {
         BlockState state = world.getBlockState(pos);
@@ -53,19 +84,8 @@ public final class RoutineStores {
     }
 
     public static @Nullable Item takeFrom(ServerWorld world, BlockPos place, Predicate<ItemStack> wanted) {
-        Inventory inventory = inventoryAt(world, place);
-        if(inventory == null)
-            return null;
-        for(int slot = 0; slot < inventory.size(); slot++) {
-            ItemStack stack = inventory.getStack(slot);
-            if(wanted.test(stack)) {
-                Item taken = stack.getItem();
-                inventory.removeStack(slot, 1);
-                inventory.markDirty();
-                return taken;
-            }
-        }
-        return null;
+        StoreView store = storeAt(world, place, StoreGoods.none(place));
+        return store == null ? null : store.takeFirst(wanted);
     }
 
     /** Whether some of the stack would go in, by the slot rules a hopper's insert follows: a free slot that takes it, or a matching stack with space. */
@@ -81,16 +101,8 @@ public final class RoutineStores {
 
     // All or nothing, since someone else may have got there first
     public static boolean take(ServerWorld world, BlockPos place, Item item, int count) {
-        Inventory inventory = inventoryAt(world, place);
-        if(inventory == null || inventory.count(item) < count)
-            return false;
-        int left = count;
-        for(int slot = 0; slot < inventory.size() && left > 0; slot++) {
-            if(inventory.getStack(slot).isOf(item))
-                left -= inventory.removeStack(slot, left).getCount();
-        }
-        inventory.markDirty();
-        return true;
+        StoreView store = storeAt(world, place, StoreGoods.none(place));
+        return store != null && store.take(item, count);
     }
 
     // Sound of working the block itself, like a hammer on iron at a forge or rustling hay in a stable

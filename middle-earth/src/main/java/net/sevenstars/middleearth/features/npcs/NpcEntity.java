@@ -2,6 +2,7 @@ package net.sevenstars.middleearth.features.npcs;
 
 import net.sevenstars.middleearth.features.world.performance.Performance;
 import net.sevenstars.middleearth.features.world.performance.WorldProfiler;
+import net.sevenstars.middleearth.features.world.settlement.NpcSettlementLink;
 
 import net.sevenstars.middleearth.block.special.structureManager.features.NestHost;
 import com.mojang.serialization.Dynamic;
@@ -68,8 +69,10 @@ import net.sevenstars.middleearth.features.npcs.initializer.NpcEntityInitializer
 import net.sevenstars.middleearth.features.npcs.initializer.NpcSpawnEggHelper;
 import net.sevenstars.middleearth.features.npcs.relations.NpcAlarm;
 import net.sevenstars.middleearth.features.npcs.relations.NpcRelations;
+import net.sevenstars.middleearth.features.npcs.relations.StandingCache;
 import net.sevenstars.middleearth.features.npcs.routine.NpcRoutine;
 import net.sevenstars.middleearth.features.npcs.routine.PrisonCell;
+import net.sevenstars.middleearth.features.npcs.routine.StationFuel;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJobs;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcTier;
 import net.sevenstars.middleearth.features.npcs.renderer.NpcRenderedPart;
@@ -120,6 +123,7 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser, Activati
         public static final String CONFISCATED_MAIN = "ConfiscatedMainHand";
         public static final String CONFISCATED_OFF = "ConfiscatedOffHand";
         public static final String ROUTINE_STOWED_MAIN_HAND = "RoutineStowedMainHand";
+        public static final String STATION_FUEL = "StationFuel";
     }
 
     // [TRACKED DATA AND CONSTANTS]
@@ -227,6 +231,8 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser, Activati
     private final NpcPrison prison = new NpcPrison(this);
     private final NpcAlarm alarm = new NpcAlarm(this);
     private final HatchOpener hatches = new HatchOpener(this);
+    private final StandingCache standingCache = new StandingCache();
+    private final NpcSettlementLink settlementLink = new NpcSettlementLink();
 
     private boolean onOuting = false;
     private boolean farming = false;
@@ -234,6 +240,7 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser, Activati
     private long invitedUntil = 0;
     private @Nullable ItemStack routineStowedItem = null;
     private boolean routineStowedMainHand = false;
+    private StationFuel stationFuel = new StationFuel();
     private @Nullable Vec3d sleptFrom = null;
     // Age it fell silent (server) and last changed activity (client)
     private int talkUntil;
@@ -422,6 +429,7 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser, Activati
         view.put(KeyStrings.TIER, NpcTier.CODEC, this.getTier());
         view.putNullable(KeyStrings.ROUTINE_STOWED_ITEM, ItemStack.OPTIONAL_CODEC, this.routineStowedItem);
         view.putBoolean(KeyStrings.ROUTINE_STOWED_MAIN_HAND, this.routineStowedMainHand);
+        view.put(KeyStrings.STATION_FUEL, StationFuel.CODEC, this.stationFuel);
     }
 
     @Override
@@ -438,6 +446,7 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser, Activati
         this.setTier(view.read(KeyStrings.TIER, NpcTier.CODEC).orElse(NpcTier.NOVICE));
         this.routineStowedItem = view.read(KeyStrings.ROUTINE_STOWED_ITEM, ItemStack.OPTIONAL_CODEC).orElse(null);
         this.routineStowedMainHand = view.getBoolean(KeyStrings.ROUTINE_STOWED_MAIN_HAND, false);
+        this.stationFuel = view.read(KeyStrings.STATION_FUEL, StationFuel.CODEC).orElseGet(StationFuel::new);
         clearRoutineProp();
 
         LegacyNpcSave.Saved saved = LegacyNpcSave.migrate(this, view, found);
@@ -791,6 +800,11 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser, Activati
         return household.getRoutineHome();
     }
 
+    // What it has left to burn at an oven or forge
+    public StationFuel getStationFuel() {
+        return stationFuel;
+    }
+
     public void setRoutineHome(@Nullable BlockPos routineHome) {
         household.setRoutineHome(routineHome);
     }
@@ -928,6 +942,14 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser, Activati
 
     public void callGuards(@Nullable LivingEntity threat) {
         alarm.callGuards(threat);
+    }
+
+    public StandingCache getStandingCache() {
+        return standingCache;
+    }
+
+    public NpcSettlementLink getSettlementLink() {
+        return settlementLink;
     }
 
     public NpcAlarm getAlarm() {
@@ -1115,6 +1137,7 @@ public class NpcEntity extends PathAwareEntity implements CrossbowUser, Activati
     protected void mobTick(ServerWorld world) {
         long profileStart = WorldProfiler.begin();
         tryToInitializeData();
+        settlementLink.tick(world, getHostPos(), getId());
         updateDetail(world);
         WorldProfiler.countNpc(detail.ordinal(), isSleeping());
         if(detail == NpcDetail.Band.HELD && !isSleeping()) {

@@ -244,6 +244,15 @@ public class RoutineSite {
         layout.setStores(stores);
     }
 
+    /** What the store at pos is for, as its template and overlay name it. */
+    public StoreGoods goodsAt(BlockPos store) {
+        return layout.goodsAt(store);
+    }
+
+    void setStoreGoods(List<StoreGoods> goods) {
+        layout.setStoreGoods(goods);
+    }
+
     public List<StructureFeatureData.Bed> getBeds() {
         return layout.getBeds();
     }

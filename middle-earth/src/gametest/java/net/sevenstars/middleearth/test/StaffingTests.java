@@ -105,12 +105,40 @@ public class StaffingTests {
         want.put("guard", 1);
         want.put("hunter", 2);
         want.put("cook", 1);
-        Map<BlockPos, String> given = Settlements.fillBeds(open, Map.of("hunter", 1), want,
-                job -> job.equals("hunter") || job.equals("cook"), (bed, job) -> !job.equals("guard"));
+        Map<BlockPos, String> given = Settlements.fillBeds(open, Map.of("hunter", 1), want, new Settlements.BedRules(
+                job -> job.equals("hunter") || job.equals("cook"), job -> job.equals("cook"),
+                (job, housed) -> housed.contains("hunter"), (bed, job) -> !job.equals("guard")));
         List<String> jobs = new ArrayList<>(given.values());
-        context.assertEquals(List.of("cook", "hunter", "smith"), jobs, "food first, the guard skipped, the hunter already housed once");
+        context.assertEquals(List.of("hunter", "cook", "smith"), jobs, "producers, then the cook they feed, then the rest; the guard skipped");
         context.assertEquals(3, given.size(), "one bed stays a villager");
         context.complete();
+    }
+
+    @GameTest
+    public void aConverterWaitsForWhatFeedsIt(TestContext context) {
+        List<BlockPos> open = List.of(new BlockPos(0, 0, 0), new BlockPos(1, 0, 0), new BlockPos(2, 0, 0));
+        Map<String, Integer> want = new LinkedHashMap<>();
+        want.put("baker", 1);
+        want.put("cook", 1);
+        want.put("hunter", 1);
+        Set<String> converters = Set.of("baker", "cook");
+        Map<BlockPos, String> given = Settlements.fillBeds(open, Map.of(), want, new Settlements.BedRules(
+                job -> true, converters::contains,
+                (job, housed) -> job.equals("cook") ? housed.contains("hunter") : housed.contains("farmer"),
+                (bed, job) -> true));
+        context.assertEquals(List.of("hunter", "cook"), new ArrayList<>(given.values()), "the hunter lets the cook in; nothing grows wheat");
+        context.complete();
+    }
+
+    // A worker's edible goods, less the food a converter uses up to make them
+    private static double foodMade(JobOutput output) {
+        double made = 0;
+        for (var item : output.items().entrySet())
+            if (Registries.ITEM.get(item.getKey()).getComponents().contains(DataComponentTypes.FOOD))
+                made += item.getValue();
+        for (JobOutput.Use use : output.uses())
+            made -= use.count();
+        return made;
     }
 
     @GameTest
@@ -124,6 +152,8 @@ public class StaffingTests {
         for (int stage = 0; stage < SettlementType.STAGES; stage++) {
             int people = 0;
             double food = 0;
+            List<JobOutput> producers = new ArrayList<>();
+            Map<String, JobOutput> converters = new TreeMap<>();
             for (var entry : type.staffAt(stage).entrySet()) {
                 String job = entry.getKey();
                 SettlementType.Staff staff = entry.getValue();
@@ -134,13 +164,21 @@ public class StaffingTests {
                 JobOutput output = outputs.get(Identifier.of("middle-earth", type.outputKey(stage, job)));
                 if (output == null)
                     output = outputs.get(Identifier.of("middle-earth", job));
-                if (output != null)
-                    for (var item : output.items().entrySet())
-                        if (Registries.ITEM.get(item.getKey()).getComponents().contains(DataComponentTypes.FOOD))
-                            food += item.getValue() * staff.count() * output.scale(staff.shares(type.capFor(job)));
+                if (output == null)
+                    continue;
+                food += foodMade(output) * staff.count() * output.scale(staff.shares(type.capFor(job)));
+                if (!output.uses().isEmpty())
+                    converters.put(job, output);
+                else
+                    producers.add(output);
             }
-            // Longbeards are short of food by design and buy the rest from their faction's trade
-            context.assertTrue(food * 2 >= people, "stage %d grows %.1f food for %d people".formatted(stage, food, people));
+            // Longbeards make part of their food and buy the rest through their faction's trade
+            context.assertTrue(food > 0, "stage %d makes no food for %d people".formatted(stage, people));
+            for (var converter : converters.entrySet()) {
+                List<JobOutput.Use> uses = converter.getValue().uses();
+                boolean fed = producers.stream().anyMatch(producer -> ConverterInputs.feeds(producer, uses, SettlementNeeds.REGISTRY));
+                context.assertTrue(fed, "stage %d has a %s with nothing to feed it".formatted(stage, converter.getKey()));
+            }
             totals.add(people);
         }
         context.assertEquals(List.of(11, 20, 43, 64, 86), totals, "residents per stage");

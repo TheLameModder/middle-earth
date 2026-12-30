@@ -3,7 +3,6 @@ package net.sevenstars.middleearth.features.world.settlement;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ChestBlock;
 import net.minecraft.block.enums.ChestType;
-import net.minecraft.inventory.Inventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
@@ -11,6 +10,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.sevenstars.middleearth.features.npcs.routine.RoutineStores;
+import net.sevenstars.middleearth.features.npcs.routine.StoreView;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -22,14 +22,19 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Keeps a settlement's stores copy and its real store chests in step. While the chests are loaded they are the
- * truth: changes the daily tick made to the copy are carried into them, up to ITEMS_PER_STEP items a step, and once
- * none are left the copy is recounted from them. Whole stacks made with components (a named brew) go in as they are.
- * Removals the chests can no longer cover are dropped, and so are goods a full chest cannot take.
+ * Keeps a settlement's stores copy and its real stores in step. While the stores are loaded they are the truth:
+ * changes the daily tick made to the copy are carried into them, up to ITEMS_PER_STEP items a step, and once none are
+ * left the copy is recounted from them. Goods go first to crates already holding them, then to an empty crate meant for
+ * them, then to chests, then to any empty crate whose goods allow them. Whole stacks made with components (a named
+ * brew) go in as they are, so only into chests. What a store takes only part of moves on to the next store, and the
+ * rest of a change some store took part of waits for the next step. Removals the stores can no longer cover are
+ * dropped, and so are goods no store has room for.
  */
 public final class StoreSync {
     public static final int ITEMS_PER_STEP = 256;
     private static final int MIN_GAP_TICKS = 100;
+    // where goods go, in order: a crate holding them, an empty crate meant for them, a chest, any empty crate they suit
+    private static final int RANKS = 4;
     private static final Map<UUID, Integer> LAST_SYNC = new HashMap<>();
 
     private StoreSync() {}
@@ -49,7 +54,7 @@ public final class StoreSync {
             Settlements.markChanged(world, record);
     }
 
-    /** Returns false, doing nothing, unless every store chest's chunk is loaded. */
+    /** Returns false, doing nothing, unless every store's chunk is loaded. */
     public static boolean sync(ServerWorld world, SettlementRecord record) {
         SettlementEconomy economy = record.economy();
         if (economy == null || record.storeChests().isEmpty())
@@ -57,104 +62,106 @@ public final class StoreSync {
         for (BlockPos pos : record.storeChests())
             if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4))
                 return false;
-        List<Inventory> chests = chests(world, record.storeChests());
+        List<StoreView> stores = stores(world, record, incoming(economy));
         int budget = ITEMS_PER_STEP;
         for (Identifier id : new ArrayList<>(economy.pending.keySet())) {
             if (budget <= 0)
                 break;
             int delta = economy.pending.get(id);
             Item item = Registries.ITEM.containsId(id) ? Registries.ITEM.get(id) : null;
-            int done = 0;
             if (item != null) {
                 int wanted = Math.min(Math.abs(delta), budget);
-                done = delta < 0 ? remove(chests, item, wanted) : insert(chests, new ItemStack(item), wanted);
+                int done = delta < 0 ? remove(stores, item, wanted) : insert(stores, new ItemStack(item), wanted);
                 budget -= done;
-                if (done == wanted && wanted < Math.abs(delta)) {
+                if (delta < 0 ? done == wanted && wanted < -delta : done > 0 && done < delta) {
                     economy.pending.put(id, delta < 0 ? delta + done : delta - done);
                     continue;
                 }
             }
             economy.pending.remove(id);
         }
-        insertLots(chests, economy.work.lots(), budget);
+        insertLots(stores, economy.work.lots(), budget);
         if (economy.pending.isEmpty() && economy.work.lots().isEmpty()) {
             economy.stores.clear();
-            for (Inventory chest : chests)
-                for (int slot = 0; slot < chest.size(); slot++) {
-                    ItemStack stack = chest.getStack(slot);
-                    if (!stack.isEmpty())
-                        economy.stores.merge(Registries.ITEM.getId(stack.getItem()), stack.getCount(), Integer::sum);
-                }
+            for (StoreView store : stores)
+                store.forEachHeld((stack, count) -> economy.stores.merge(Registries.ITEM.getId(stack.getItem()), count, Integer::sum));
         }
         return true;
     }
 
-    // Both halves of a double chest give the same inventory, so only the first half seen is kept
-    private static List<Inventory> chests(ServerWorld world, List<BlockPos> places) {
-        List<Inventory> chests = new ArrayList<>();
+    // Everything about to be put away, so an empty crate waits for its own goods while they are among it
+    private static Set<Item> incoming(SettlementEconomy economy) {
+        Set<Item> incoming = new HashSet<>();
+        economy.pending.forEach((id, delta) -> {
+            if (delta > 0 && Registries.ITEM.containsId(id))
+                incoming.add(Registries.ITEM.get(id));
+        });
+        for (SettlementWork.Lot lot : economy.work.lots())
+            incoming.add(lot.stack().getItem());
+        return incoming;
+    }
+
+    // Both halves of a double chest give the same inventory, so only the first half seen is kept; a player's own block is no store
+    private static List<StoreView> stores(ServerWorld world, SettlementRecord record, Set<Item> incoming) {
+        List<StoreView> stores = new ArrayList<>();
         Set<BlockPos> seen = new HashSet<>();
-        for (BlockPos pos : places) {
+        for (BlockPos pos : record.storeChests()) {
             BlockState state = world.getBlockState(pos);
             if (state.getBlock() instanceof ChestBlock && state.get(ChestBlock.CHEST_TYPE) != ChestType.SINGLE
                     && seen.contains(pos.offset(ChestBlock.getFacing(state))))
                 continue;
             seen.add(pos);
+            if (RoutineStores.isPlayersOwn(world, pos))
+                continue;
             RoutineStores.rollLoot(world, pos);
-            Inventory inventory = RoutineStores.inventoryAt(world, pos);
-            if (inventory != null)
-                chests.add(inventory);
+            StoreView store = RoutineStores.storeAt(world, pos, record.goodsAt(pos), incoming);
+            if (store != null)
+                stores.add(store);
         }
-        return chests;
+        return stores;
     }
 
-    private static int remove(List<Inventory> chests, Item item, int count) {
+    private static int remove(List<StoreView> stores, Item item, int count) {
         int removed = 0;
-        for (Inventory chest : chests)
-            for (int slot = 0; slot < chest.size() && removed < count; slot++) {
-                ItemStack stack = chest.getStack(slot);
-                if (stack.isOf(item)) {
-                    int take = Math.min(stack.getCount(), count - removed);
-                    stack.decrement(take);
-                    removed += take;
-                    chest.markDirty();
-                }
-            }
+        for (StoreView store : stores) {
+            if (removed >= count)
+                break;
+            removed += store.takeUpTo(item, count - removed);
+        }
         return removed;
     }
 
-    // Stacks with components go in as they are; what a full chest can't take is dropped, as for plain items
-    private static void insertLots(List<Inventory> chests, List<SettlementWork.Lot> lots, int budget) {
+    private static void insertLots(List<StoreView> stores, List<SettlementWork.Lot> lots, int budget) {
         for (ListIterator<SettlementWork.Lot> it = lots.listIterator(); it.hasNext() && budget > 0; ) {
             SettlementWork.Lot lot = it.next();
             int wanted = Math.min(lot.count(), budget);
-            int done = insert(chests, lot.stack(), wanted);
+            int done = insert(stores, lot.stack(), wanted);
             budget -= done;
-            if (done == wanted && wanted < lot.count())
+            if (done > 0 && done < lot.count())
                 it.set(new SettlementWork.Lot(lot.stack(), lot.count() - done));
             else
                 it.remove();
         }
     }
 
-    // Only tops up stacks that match the template exactly, so plain goods never merge into a named brew
-    private static int insert(List<Inventory> chests, ItemStack template, int count) {
+    // Each store takes what it can and passes the rest on
+    private static int insert(List<StoreView> stores, ItemStack template, int count) {
         int added = 0;
-        int max = template.getMaxCount();
-        for (Inventory chest : chests)
-            for (int slot = 0; slot < chest.size() && added < count; slot++) {
-                ItemStack stack = chest.getStack(slot);
-                if (stack.isEmpty()) {
-                    int put = Math.min(max, count - added);
-                    chest.setStack(slot, template.copyWithCount(put));
-                    added += put;
-                    chest.markDirty();
-                } else if (ItemStack.areItemsAndComponentsEqual(stack, template) && stack.getCount() < max) {
-                    int put = Math.min(max - stack.getCount(), count - added);
-                    stack.increment(put);
-                    added += put;
-                    chest.markDirty();
-                }
+        for (int rank = 0; rank < RANKS && added < count; rank++)
+            for (StoreView store : stores) {
+                if (added >= count)
+                    break;
+                if (rank(store, template.getItem()) == rank)
+                    added += store.insert(template, count - added);
             }
         return added;
+    }
+
+    private static int rank(StoreView store, Item item) {
+        if (!(store instanceof StoreView.Box box))
+            return 2;
+        if (box.count(item) > 0)
+            return 0;
+        return box.goods().preferredItem() == item ? 1 : 3;
     }
 }

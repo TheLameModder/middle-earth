@@ -21,6 +21,10 @@ import net.sevenstars.middleearth.resources.datas.races.Race;
 import net.sevenstars.middleearth.resources.datas.races.RaceLookup;
 import net.sevenstars.middleearth.features.generation.dimension.DimensionRegistryME;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+
 /**
  * Reads and changes players' Middle-earth records. Reads never create a record; changes mark the saved state dirty
  * only when a value actually changed.
@@ -34,9 +38,19 @@ public class PlayerDataService {
         return StateSaverAndLoader.getOrCreatePlayerState(player);
     }
 
+    private static final List<Consumer<PlayerEntity>> CHANGE_LISTENERS = new CopyOnWriteArrayList<>();
+
+    /** Called on the server thread after a player's faction, race, spawn or origin actually changed. */
+    public static void onChanged(Consumer<PlayerEntity> listener){
+        CHANGE_LISTENERS.add(listener);
+    }
+
     private static void changed(PlayerEntity player, boolean changed){
-        if(changed)
-            StateSaverAndLoader.markChanged(player);
+        if(!changed)
+            return;
+        StateSaverAndLoader.markChanged(player);
+        for(Consumer<PlayerEntity> listener : CHANGE_LISTENERS)
+            listener.accept(player);
     }
 
     public static boolean clearPlayerData(PlayerEntity player){

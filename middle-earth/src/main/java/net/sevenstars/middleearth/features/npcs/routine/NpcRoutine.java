@@ -2,8 +2,6 @@ package net.sevenstars.middleearth.features.npcs.routine;
 
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.block.entity.HopperBlockEntity;
-import net.minecraft.inventory.Inventory;
 import net.minecraft.item.FishingRodItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -809,9 +807,10 @@ public class NpcRoutine {
         if(carried != null) {
             ItemStack left = carriedStack(world);
             BlockPos source = carriedFromStore ? dropOff() : null;
-            Inventory inventory = source != null && isLoaded(world, source) ? RoutineStores.inventoryAt(world, source) : null;
-            if(inventory != null) {
-                left = HopperBlockEntity.transfer(null, inventory, left, null);
+            StoreView store = source != null && isLoaded(world, source)
+                    ? RoutineStores.storeAt(world, source, site != null ? site.goodsAt(source) : StoreGoods.none(source)) : null;
+            if(store != null) {
+                left = store.deposit(left);
                 if(site != null)
                     site.getStock().changed();
             }

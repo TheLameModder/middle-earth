@@ -21,7 +21,7 @@ import java.util.function.BiPredicate;
  * Finds the wood of one standing tree from a cut block, for Tree Feller and for woodcutters.
  * The search spreads through every touching log or generated tree piece (corners included, plus a 2-block reach
  * upward for sparse trunks), so sideways and drooping branches are found too. The stump stays: nothing below the
- * cut within 2 blocks of it is taken. A caller's check can refuse blocks (a player's beam, a settlement's post):
+ * cut within 2 blocks of it is taken. A caller's check can refuse blocks (a player's beam, a structure's post):
  * those are neither taken nor spread through, and the result says one was met. A block in an unloaded chunk counts
  * as refused, so the search never loads one.
  */
@@ -47,6 +47,12 @@ public final class TreeFelling {
      * @param refused a tree block the caller's check refused, or an unloaded chunk, touches the tree
      */
     public record Fell(List<BlockPos> blocks, boolean capped, boolean refused) {
+    }
+
+    /** The fell for Tree Feller and woodcutters: nothing when the guard refuses the cut, else the tree, leaving built wood standing. */
+    public static Fell guarded(WorldView world, BlockPos cut, int limit, BuiltWoodGuard guard) {
+        if (guard.refuses(cut)) return new Fell(List.of(), false, true);
+        return connected(world, cut, limit, guard);
     }
 
     public static Fell connected(WorldView world, BlockPos cut, int limit, BiPredicate<BlockPos, BlockState> mayTake) {

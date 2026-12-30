@@ -90,12 +90,10 @@ public final class SettlementTypeEntries {
                         .staff("guard", 3)
                         .tiered("miner", 3, 60, 40, 0, 0)
                         .tiered("woodcutter", 2, 70, 30, 0, 0)
-                        .tiered("hunter", 2, 70, 30, 0, 0)
-                        .herd("herdsman", "goats", 1, 100, 0, 0, 0)
-                        .tiered("farmer", 1, 100, 0, 0, 0)
-                        .staff("villager", 3)
-                        .tiered("cook", 1, 60, 40, 0, 0)
-                        .tiered("baker", 1, 100, 0, 0, 0)
+                        .tiered("hunter", 1, 30, 50, 20, 0)
+                        .staff("villager", 6)
+                        .tiered("cook", 1, 30, 50, 20, 0)
+                        .tiered("merchant", 1, 30, 50, 20, 0)
                         .tiered("smith", 1, 0, 100, 0, 0)
                         .tiered("stonemason", 1, 100, 0, 0, 0))
                 .stage(new Staffing()
@@ -105,24 +103,20 @@ public final class SettlementTypeEntries {
                         .tiered("miner", 5, 30, 50, 20, 0)
                         .tiered("delver", 1, 0, 100, 0, 0)
                         .tiered("woodcutter", 2, 50, 50, 0, 0)
-                        .tiered("hunter", 3, 50, 50, 0, 0)
-                        .herd("herdsman", "goats", 2, 60, 40, 0, 0)
-                        .tiered("farmer", 1, 60, 40, 0, 0)
-                        .tiered("fisher", 1, 100, 0, 0, 0)
-                        .staff("villager", 4)
-                        .tiered("cook", 2, 30, 50, 20, 0)
-                        .tiered("baker", 1, 60, 40, 0, 0)
-                        .tiered("butcher", 1, 60, 40, 0, 0)
+                        .tiered("hunter", 2, 10, 40, 35, 15)
+                        .staff("villager", 10)
+                        .tiered("cook", 1, 10, 40, 35, 15)
+                        .tiered("butcher", 1, 10, 40, 35, 15)
                         .tiered("collier", 1, 100, 0, 0, 0)
                         .tiered("smith", 2, 40, 40, 20, 0)
                         .tiered("weaponsmith", 1, 0, 100, 0, 0)
                         .tiered("armourer", 1, 0, 100, 0, 0)
-                        .tiered("stonemason", 2, 50, 50, 0, 0)
-                        .tiered("builder", 1, 60, 40, 0, 0)
-                        .tiered("brewer", 1, 60, 40, 0, 0)
+                        .tiered("stonemason", 3, 53, 47, 0, 0)
+                        .tiered("brewer", 1, 10, 40, 35, 15)
                         .tiered("woodworker", 1, 100, 0, 0, 0)
                         .tiered("innkeeper", 1, 100, 0, 0, 0)
                         .tiered("potter", 1, 100, 0, 0, 0)
+                        .tiered("merchant", 1, 10, 40, 35, 15)
                         .tiered("goat_master", 1, 60, 40, 0, 0))
                 .stage(new Staffing()
                         .staff("lord", 1)
@@ -132,22 +126,17 @@ public final class SettlementTypeEntries {
                         .tiered("miner", 6, 20, 40, 30, 10)
                         .tiered("delver", 2, 0, 50, 50, 0)
                         .tiered("woodcutter", 3, 40, 60, 0, 0)
-                        .tiered("hunter", 3, 40, 60, 0, 0)
-                        .herd("herdsman", "goats", 2, 30, 50, 20, 0)
-                        .tiered("farmer", 2, 40, 60, 0, 0)
-                        .tiered("fisher", 1, 60, 40, 0, 0)
-                        .staff("villager", 5)
-                        .tiered("cook", 2, 20, 50, 30, 0)
-                        .tiered("baker", 2, 40, 60, 0, 0)
-                        .tiered("butcher", 1, 30, 50, 20, 0)
+                        .tiered("hunter", 3, 10, 40, 35, 15)
+                        .staff("villager", 12)
+                        .tiered("cook", 2, 10, 40, 35, 15)
+                        .tiered("butcher", 1, 10, 40, 35, 15)
                         .tiered("collier", 1, 50, 50, 0, 0)
                         .tiered("smith", 3, 20, 40, 30, 10)
                         .tiered("weaponsmith", 2, 30, 50, 20, 0)
                         .tiered("armourer", 2, 30, 50, 20, 0)
                         .tiered("light_master", 1, 0, 100, 0, 0)
-                        .tiered("stonemason", 2, 20, 50, 30, 0)
-                        .tiered("builder", 1, 30, 50, 20, 0)
-                        .tiered("brewer", 2, 30, 50, 20, 0)
+                        .tiered("stonemason", 3, 23, 50, 27, 0)
+                        .tiered("brewer", 1, 10, 40, 35, 15)
                         .tiered("woodworker", 1, 50, 50, 0, 0)
                         .tiered("bowyer", 1, 100, 0, 0, 0)
                         .tiered("innkeeper", 1, 40, 60, 0, 0)
@@ -156,7 +145,7 @@ public final class SettlementTypeEntries {
                         .tiered("fine_smith", 1, 0, 100, 0, 0)
                         .tiered("tanner", 1, 50, 50, 0, 0)
                         .tiered("weaver", 1, 50, 50, 0, 0)
-                        .tiered("merchant", 1, 40, 60, 0, 0)
+                        .tiered("merchant", 2, 10, 40, 35, 15)
                         .tiered("goat_master", 1, 30, 50, 20, 0))
                 .stage(new Staffing()
                         .staff("lord", 1)
@@ -166,22 +155,17 @@ public final class SettlementTypeEntries {
                         .tiered("miner", 8, 10, 30, 40, 20)
                         .tiered("delver", 3, 0, 20, 50, 30)
                         .tiered("woodcutter", 3, 20, 50, 25, 5)
-                        .tiered("hunter", 4, 20, 50, 25, 5)
-                        .herd("herdsman", "goats", 3, 20, 50, 30, 0)
-                        .tiered("farmer", 2, 20, 50, 25, 5)
-                        .tiered("fisher", 2, 40, 60, 0, 0)
-                        .staff("villager", 6)
-                        .tiered("cook", 3, 10, 40, 50, 0)
-                        .tiered("baker", 2, 30, 70, 0, 0)
-                        .tiered("butcher", 2, 20, 40, 30, 10)
+                        .tiered("hunter", 3, 0, 20, 40, 40)
+                        .staff("villager", 18)
+                        .tiered("cook", 2, 0, 20, 40, 40)
+                        .tiered("butcher", 2, 0, 20, 40, 40)
                         .tiered("collier", 2, 30, 50, 20, 0)
                         .tiered("smith", 4, 10, 30, 40, 20)
                         .tiered("weaponsmith", 3, 10, 40, 30, 20)
                         .tiered("armourer", 3, 10, 40, 30, 20)
                         .tiered("light_master", 1, 0, 40, 40, 20)
-                        .tiered("stonemason", 3, 10, 30, 40, 20)
-                        .tiered("builder", 2, 10, 40, 30, 20)
-                        .tiered("brewer", 2, 10, 40, 30, 20)
+                        .tiered("stonemason", 5, 10, 34, 36, 20)
+                        .tiered("brewer", 1, 0, 20, 40, 40)
                         .tiered("woodworker", 2, 30, 40, 30, 0)
                         .tiered("bowyer", 1, 50, 50, 0, 0)
                         .tiered("innkeeper", 1, 20, 50, 30, 0)
@@ -190,9 +174,8 @@ public final class SettlementTypeEntries {
                         .tiered("fine_smith", 1, 0, 40, 40, 20)
                         .tiered("tanner", 1, 30, 50, 20, 0)
                         .tiered("weaver", 1, 30, 70, 0, 0)
-                        .tiered("merchant", 2, 20, 50, 30, 0)
+                        .tiered("merchant", 2, 0, 20, 40, 40)
                         .tiered("goat_master", 1, 10, 40, 30, 20))
-                .tierCap("cook", NpcTier.JOURNEYMAN)
                 .tierCap("baker", NpcTier.APPRENTICE)
                 .tierCap("woodworker", NpcTier.JOURNEYMAN)
                 .tierCap("bowyer", NpcTier.JOURNEYMAN)
@@ -200,12 +183,13 @@ public final class SettlementTypeEntries {
                 .tierCap("potter", NpcTier.APPRENTICE)
                 .tierCap("tanner", NpcTier.JOURNEYMAN)
                 .tierCap("weaver", NpcTier.APPRENTICE)
-                .tierCap("merchant", NpcTier.JOURNEYMAN)
-                .needs(new Needs().goods("food", 11).goods("fuel", 1))
-                .needs(new Needs().goods("food", 20).goods("fuel", 3).goods("timber", 2).goods("stone", 4))
-                .needs(new Needs().goods("food", 43).goods("fuel", 8).goods("timber", 4).goods("stone", 8))
-                .needs(new Needs().goods("food", 64).goods("fuel", 15).goods("timber", 6).goods("stone", 12))
-                .needs(new Needs().goods("food", 86).goods("fuel", 19).goods("timber", 8).goods("stone", 16))
+                // Each resident eats 1 food and wears out a little stone and timber; a stage never needs less than its own list
+                .perHead("food", 1.0).perHead("stone", 0.2).perHead("timber", 0.1)
+                .needs(new Needs())
+                .needs(new Needs().goods("fuel", 3).goods("timber", 2).goods("stone", 4))
+                .needs(new Needs().goods("fuel", 8).goods("timber", 2).goods("stone", 4))
+                .needs(new Needs().goods("fuel", 15).goods("timber", 2).goods("stone", 4))
+                .needs(new Needs().goods("fuel", 19).goods("timber", 2).goods("stone", 4))
                 .output("brewer", "brewer_longbeard")
                 .build();
     }
@@ -237,6 +221,7 @@ public final class SettlementTypeEntries {
         private final Map<String, NpcTier> tierCaps = new LinkedHashMap<>();
         private final List<Map<Identifier, Integer>> needs = new ArrayList<>();
         private final Map<String, String> outputs = new LinkedHashMap<>();
+        private final Map<Identifier, Double> needsPerHead = new LinkedHashMap<>();
 
         private Builder(Identifier faction, List<Identifier> structures) {
             this.faction = faction;
@@ -303,6 +288,11 @@ public final class SettlementTypeEntries {
             return this;
         }
 
+        Builder perHead(String tag, double perResident) {
+            needsPerHead.put(MiddleEarth.id("goods/" + tag), perResident);
+            return this;
+        }
+
         Builder output(String job, String jobOutput) {
             outputs.put(job, jobOutput);
             return this;
@@ -312,7 +302,7 @@ public final class SettlementTypeEntries {
             SettlementType.NameParts parts = nameStarts.isEmpty() ? SettlementType.NameParts.NONE
                     : new SettlementType.NameParts(nameStarts, nameEnds);
             return new SettlementType(faction, kind, structures, stages, steward, names, parts, residents, stageBeds, structureStages,
-                    staffing, tierCaps, needs, outputs);
+                    staffing, tierCaps, needs, outputs, needsPerHead);
         }
     }
 

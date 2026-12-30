@@ -25,13 +25,15 @@ import net.sevenstars.middleearth.features.world.settlement.SettlementDays;
 import net.sevenstars.middleearth.features.world.settlement.SettlementProperty;
 import net.sevenstars.middleearth.features.world.settlement.SettlementTicks;
 import net.sevenstars.middleearth.features.world.settlement.Settlements;
+import net.sevenstars.middleearth.features.world.standing.CommandStanding;
+import net.sevenstars.middleearth.features.world.standing.Standing;
 import net.sevenstars.middleearth.features.world.structure.RackFill;
 import net.sevenstars.middleearth.features.world.structure.RegionalStone;
 import net.sevenstars.middleearth.features.world.structure.StandFill;
 import net.sevenstars.middleearth.features.world.structure.StructureStores;
 import net.sevenstars.middleearth.features.world.structure.build.BuildProjects;
 
-/** The World Update feature: registers its data, saves, player data, events, performance tools, settlements and prices, the placed-block record, and fellowships. */
+/** The World Update feature: registers its data, saves, player data, events, performance tools, settlements and prices, the placed-block record, fellowships, and players' standing. */
 public class WorldUpdate implements Feature {
     @Override
     public void register() {
@@ -60,6 +62,8 @@ public class WorldUpdate implements Feature {
         CommandRegistrationCallback.EVENT.register(CommandPrices::register);
         Fellowships.register();
         CommandRegistrationCallback.EVENT.register(FellowshipCommands::register);
+        Standing.register();
+        CommandRegistrationCallback.EVENT.register(CommandStanding::register);
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             WorldDataValidator.validateAndLog(server.getRegistryManager());

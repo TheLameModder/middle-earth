@@ -37,6 +37,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * and they rebuild the chunk mesh from the (item, step) render data.
  */
 public class GoodsBoxBlockEntity extends BlockEntity implements RenderDataBlockEntity {
+    /** The saved key of the item a box holds, which the template scan also reads. */
+    public static final String ITEM_KEY = "item";
     private static final String LANG = "message." + MiddleEarth.MOD_ID + ".goods_box.";
     // a second use within this many ticks of putting goods in puts in every matching stack the player carries
     private static final int DOUBLE_USE_TICKS = 10;
@@ -92,6 +94,12 @@ public class GoodsBoxBlockEntity extends BlockEntity implements RenderDataBlockE
         if (!isEmpty() && !stack.isOf(item())) return Text.translatable(LANG + "holds_only", item().getName());
         if (count() >= capacity() && !isEmpty()) return Text.translatable(LANG + "full");
         return null;
+    }
+
+    /** How many of the stack would go in, changing nothing. */
+    public int roomFor(ItemStack stack) {
+        if (stack.isEmpty() || refusal(stack) != null) return 0;
+        return Math.max(0, GoodsBoxRules.capacity(kind().stacks(), stack.getMaxCount()) - count());
     }
 
     /** Puts in as much of the stack as fits, returning how many went in. Server thread only. */
@@ -206,7 +214,7 @@ public class GoodsBoxBlockEntity extends BlockEntity implements RenderDataBlockE
     protected void writeData(WriteView view) {
         super.writeData(view);
         if (isEmpty()) return;
-        view.put("item", Registries.ITEM.getCodec(), item());
+        view.put(ITEM_KEY, Registries.ITEM.getCodec(), item());
         view.putInt("count", count());
     }
 
@@ -214,7 +222,7 @@ public class GoodsBoxBlockEntity extends BlockEntity implements RenderDataBlockE
     protected void readData(ReadView view) {
         super.readData(view);
         int count = view.getInt("count", 0);
-        Item goods = view.read("item", Registries.ITEM.getCodec()).orElse(null);
+        Item goods = view.read(ITEM_KEY, Registries.ITEM.getCodec()).orElse(null);
         if (goods == null && count > 0 && UNKNOWN_ITEM_LOGGED.compareAndSet(false, true)) {
             MiddleEarth.LOGGER.logError("A goods box held an unknown item and was emptied");
         }

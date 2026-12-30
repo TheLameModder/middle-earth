@@ -121,13 +121,15 @@ public class ProfessionTests {
     @GameTest
     public void jobsHaveTheirKinds(TestContext context) {
         Map<String, JobKind> expected = Map.of("miner", JobKind.GATHERER, "delver", JobKind.GATHERER, "beekeeper", JobKind.GATHERER,
-                "smith", JobKind.CRAFTER, "builder", JobKind.CRAFTER, "merchant", JobKind.TRADER, "innkeeper", JobKind.TRADER,
+                "smith", JobKind.CRAFTER, "stonemason", JobKind.CRAFTER, "merchant", JobKind.TRADER, "innkeeper", JobKind.TRADER,
                 "lord", JobKind.ADMIN, "quartermaster", JobKind.ADMIN, "guard", JobKind.DUTY);
         expected.forEach((job, kind) -> {
             NpcJob found = NpcJobs.get(context.getWorld().getRegistryManager(), Identifier.of("middle-earth", job));
             context.assertTrue(found != null, job + " is registered");
             context.assertEquals(kind, found.kind(), job + "'s kind");
         });
+        context.assertTrue(NpcJobs.get(context.getWorld().getRegistryManager(), Identifier.of("middle-earth", "builder")) == null,
+                "building is stonemasons' and woodworkers' work, not a job of its own");
         context.assertEquals(NpcJobs.HERDSMAN.getValue(), NpcJobs.current(Identifier.of("middle-earth", "swineherd")), "swineherds are herdsmen");
         context.assertEquals(NpcJobs.HERDSMAN.getValue(), NpcJobs.current(Identifier.of("middle-earth", "drover")), "and drovers");
         context.assertEquals(NpcJobs.VILLAGER.getValue(), NpcJobs.current(Identifier.of("middle-earth", "labourer")), "labourers are villagers");
@@ -157,7 +159,7 @@ public class ProfessionTests {
 
     private static SettlementType type(Map<String, SettlementType.Staff> stage, Map<String, NpcTier> caps) {
         return new SettlementType(EREBOR, SettlementType.Kind.SETTLEMENT, List.of(HALL), List.of(), Optional.empty(), List.of(),
-                SettlementType.NameParts.NONE, Map.of(), List.of(), Map.of(), List.of(stage), caps, List.of(), Map.of());
+                SettlementType.NameParts.NONE, Map.of(), List.of(), Map.of(), List.of(stage), caps, List.of(), Map.of(), Map.of());
     }
 
     @GameTest

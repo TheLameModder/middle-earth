@@ -9,25 +9,30 @@ import net.minecraft.util.math.random.Random;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcTier;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Which structures make a faction's settlements or outposts, with their stage names, steward title and names.
  * Hand-made names come first; once used up, names are joined from a start and an end in name_parts.
  * A generated settlement starts at the highest stage its beds reach in stage_beds (at least its structure's entry in
  * structure_stages), and staffing lists the jobs each stage needs, each as a count or as {count, tiers, herd} where tiers
- * are the Novice to Master odds. tier_caps holds a job below Master; needs are the goods (item tag to amount) a stage
- * uses each day. outputs points a job at its own job_output entry, as the Longbeard brewer's brewer_longbeard.
+ * are the Novice to Master odds. tier_caps holds a job below Master; needs are the least a stage uses of each good
+ * (item tag to amount) a day, and needs_per_head what each resident adds, so a settlement's need follows who lives
+ * there. outputs points a job at its own job_output entry, as the Longbeard brewer's brewer_longbeard.
  */
 public record SettlementType(Identifier faction, Kind kind, List<Identifier> structures, List<String> stages,
                              Optional<String> steward, List<String> names, NameParts nameParts, Map<String, Integer> defaultResidents,
                              List<Integer> stageBeds, Map<Identifier, Integer> structureStages, List<Map<String, Staff>> staffing,
                              Map<String, NpcTier> tierCaps, List<Map<Identifier, Integer>> needs,
-                             Map<String, String> outputs) {
+                             Map<String, String> outputs, Map<Identifier, Double> needsPerHead) {
     public static final int STAGES = 5;
+    // A share that works out whole stays whole: 15 residents at 0.2 a head need 3, not 4
+    private static final double WHOLE_SHARE = 1e-9;
 
     public static final Codec<SettlementType> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Identifier.CODEC.fieldOf("faction").forGetter(SettlementType::faction),
@@ -43,7 +48,9 @@ public record SettlementType(Identifier faction, Kind kind, List<Identifier> str
             Codec.unboundedMap(Codec.STRING, Staff.CODEC).listOf().optionalFieldOf("staffing", List.of()).forGetter(SettlementType::staffing),
             Codec.unboundedMap(Codec.STRING, NpcTier.CODEC).optionalFieldOf("tier_caps", Map.of()).forGetter(SettlementType::tierCaps),
             Codec.unboundedMap(Identifier.CODEC, Codec.INT).listOf().optionalFieldOf("needs", List.of()).forGetter(SettlementType::needs),
-            Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("outputs", Map.of()).forGetter(SettlementType::outputs)
+            Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("outputs", Map.of()).forGetter(SettlementType::outputs),
+            Codec.unboundedMap(Identifier.CODEC, Codec.doubleRange(0, Double.MAX_VALUE)).optionalFieldOf("needs_per_head", Map.of())
+                    .forGetter(SettlementType::needsPerHead)
     ).apply(instance, SettlementType::new));
 
     /** The stage a freshly surveyed settlement of this structure starts at. */
@@ -75,9 +82,23 @@ public record SettlementType(Identifier faction, Kind kind, List<Identifier> str
         return tierCaps.getOrDefault(job, NpcTier.MASTER);
     }
 
-    /** The goods the stage uses each day, by item tag. */
+    /** The least of each good the stage uses a day, by item tag. */
     public Map<Identifier, Integer> needsAt(int stage) {
         return needs.isEmpty() ? Map.of() : needs.get(Math.clamp(stage, 0, needs.size() - 1));
+    }
+
+    /** What a settlement of this many residents uses a day: each resident's share, never below the stage's least. */
+    public Map<Identifier, Integer> needsAt(int stage, int residents) {
+        Map<Identifier, Integer> found = new LinkedHashMap<>(needsAt(stage));
+        needsPerHead.forEach((tag, perHead) -> found.merge(tag, (int) Math.ceil(perHead * Math.max(0, residents) - WHOLE_SHARE), Math::max));
+        return found;
+    }
+
+    /** Every good the stage can need, whatever its residents. */
+    public Set<Identifier> needTags(int stage) {
+        Set<Identifier> tags = new LinkedHashSet<>(needsAt(stage).keySet());
+        tags.addAll(needsPerHead.keySet());
+        return tags;
     }
 
     /** The job_output entry for a job at this stage: the type's own entry if it names one, else a herdsman's herd, as herdsman_goats. */

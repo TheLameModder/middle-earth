@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.sevenstars.middleearth.block.special.NpcDoor;
 import net.minecraft.block.BlockState;
 import net.minecraft.loot.context.LootContextParameters;
+import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
@@ -171,6 +172,16 @@ public class RoutineSites {
             for(RoutineSite site : new ReferenceOpenHashSet<>(sites.sites.values()))
                 site.drop();
         WORLDS.clear();
+    }
+
+    /** Has a place surveyed again on its next use, if it was surveyed before its settlement's record was made. */
+    public static void recordMade(ServerWorld world, BlockPos center) {
+        WorldSites sites = WORLDS.get(world.getRegistryKey());
+        RoutineSite site = sites == null ? null : sites.sites.get(BlockPos.asLong(center.getX(), STRUCTURE_KEY_Y, center.getZ()));
+        if(site == null)
+            return;
+        site.drop();
+        sites.sites.values().removeIf(stored -> stored == site);
     }
 
     public static void forget(ServerWorld world) {
@@ -340,6 +351,7 @@ public class RoutineSites {
         List<StructureFeatureData.Bed> beds = new ArrayList<>();
         List<BlockPos> households = new ArrayList<>();
         List<BlockPos> stores = new ArrayList<>();
+        List<StoreGoods> storeGoods = new ArrayList<>();
         List<BlockPos> seats = new ArrayList<>();
         List<BlockPos> doors = new ArrayList<>();
         List<StructureFeatureData.Marker> markers = new ArrayList<>();
@@ -372,8 +384,12 @@ public class RoutineSites {
                 guessed.add(new StructureFeatureData.Store(NestSurvey.placedAt(placed, store.pos()), store.kind(), store.goods(),
                         store.station().map(station -> NestSurvey.placedAt(placed, station))));
             for(StructureFeatureData.Store store : StructureStores.merge(placed, guessed))
-                if(store.kind().holdsGoods())
+                if(store.kind().holdsGoods()) {
                     stores.add(store.pos());
+                    StoreGoods goods = goodsOf(store, guessed);
+                    if(!goods.isEmpty())
+                        storeGoods.add(goods);
+                }
             for(StructureFeatureData.Station station : data.stations())
                 stations.add(new StructureFeatureData.Station(station.kind(), NestSurvey.placedAt(placed, station.pos())));
             for(BlockPos seat : data.seats())
@@ -389,11 +405,22 @@ public class RoutineSites {
         site.setBeds(beds);
         site.setHouseholds(households);
         site.setStores(stores.stream().distinct().toList());
+        storeGoods = StoreGoods.lastPerPosition(storeGoods);
+        site.setStoreGoods(storeGoods);
         site.setSeats(seats);
         site.setDoors(doors);
         site.setMarkers(markers);
-        Settlements.surveyed(world, start, beds, markers, stations, stores.stream().distinct().toList());
+        Settlements.surveyed(world, start, beds, markers, stations, stores.stream().distinct().toList(), storeGoods);
         sites.listNoEntry(world, site);
+    }
+
+    // A guessed goods box names the item its template held; an overlay entry may name other goods, but that item stays preferred
+    private static StoreGoods goodsOf(StructureFeatureData.Store store, List<StructureFeatureData.Store> guessed) {
+        Optional<Identifier> preferred = Optional.empty();
+        for(StructureFeatureData.Store guess : guessed)
+            if(guess.pos().equals(store.pos()) && guess.goods().size() == 1 && Registries.ITEM.containsId(guess.goods().getFirst()))
+                preferred = Optional.of(guess.goods().getFirst());
+        return new StoreGoods(store.pos(), store.goods(), preferred);
     }
 
     private static RoutineSite create(ServerWorld world, WorldSites sites, int centerX, int centerZ, boolean enclosed, int ringRadius, boolean ring, int extent, @Nullable List<BlockBox> pieces) {

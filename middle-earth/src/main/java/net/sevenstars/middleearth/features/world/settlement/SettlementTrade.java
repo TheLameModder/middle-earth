@@ -41,7 +41,8 @@ public final class SettlementTrade {
                 continue;
             SettlementType type = Settlements.typeOf(world.getServer(), seller);
             sellers.put(id, seller);
-            offers.addAll(TradeLedger.offers(id, seller.economy().stores, type == null ? Map.of() : type.needsAt(seller.stage()),
+            Map<Identifier, Integer> needs = type == null ? Map.of() : type.needsAt(seller.stage(), seller.residentCount());
+            offers.addAll(TradeLedger.offers(id, seller.economy().stores, needs,
                     rules.growth().offerDays(), SettlementNeeds.REGISTRY));
         }
         ItemValues values = ItemValues.get();

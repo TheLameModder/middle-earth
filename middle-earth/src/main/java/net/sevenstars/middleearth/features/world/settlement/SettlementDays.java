@@ -13,6 +13,7 @@ import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.block.special.structureManager.marker.MarkerKind;
 import net.sevenstars.middleearth.features.npcs.ai.NpcDetail;
 import net.sevenstars.middleearth.features.npcs.classes.data.StationKind;
+import net.sevenstars.middleearth.features.npcs.jobs.JobKind;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJob;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJobs;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcTier;
@@ -128,7 +129,7 @@ public final class SettlementDays {
         economy.lastIncome = income - tithe;
         economy.lastUpkeep = upkeep;
 
-        int target = target(record, type, rules).total();
+        int target = targetFor(record, type, rules, outputs);
         if (Math.abs(target - economy.target) >= rules.prosperity().rapidJump())
             economy.rapidDays = rules.prosperity().rapidDays();
         else if (economy.rapidDays > 0)
@@ -150,38 +151,59 @@ public final class SettlementDays {
     /**
      * The day's worth of every working resident, scaled by the stage's tier mix for the job (its odds held to the cap).
      * Unattended, their goods go into the stores copy too, with each Master's master_items and master_stacks on top,
-     * and the day's making counts toward the sustained check.
+     * and the day's making counts toward the sustained check. Producers work first, so a cook can use what today's
+     * hunters brought in; a converter takes its inputs from the copy and makes in proportion to what it found.
      */
     private static long produce(SettlementRecord record, @Nullable SettlementType type, Function<String, @Nullable JobOutput> outputs,
                                 Predicate<String> working, boolean attended, SettlementEconomy economy, long day) {
         if (!attended)
-            economy.work.newDay(type == null ? Set.of() : type.needsAt(record.stage()).keySet());
+            economy.work.newDay(type == null ? Set.of() : type.needTags(record.stage()));
+        List<Map.Entry<String, JobOutput>> jobs = new ArrayList<>();
+        for (String job : record.residents().keySet()) {
+            JobOutput output = outputFor(record, type, outputs, job);
+            if (output != null && working.test(job))
+                jobs.add(Map.entry(job, output));
+        }
+        jobs.sort(Comparator.comparing((Map.Entry<String, JobOutput> entry) -> entry.getValue().converts()).thenComparing(Map.Entry::getKey));
         long production = 0;
         Set<String> making = new HashSet<>();
-        for (var resident : record.residents().entrySet()) {
-            String job = resident.getKey();
-            int people = resident.getValue();
-            JobOutput output = outputFor(record, type, outputs, job);
-            if (output == null || !working.test(job))
-                continue;
+        for (var entry : jobs) {
+            String job = entry.getKey();
+            JobOutput output = entry.getValue();
+            int people = record.residents().getOrDefault(job, 0);
             double[] shares = tierShares(record, type, job);
             double scale = output.scale(shares);
-            production += Math.round(output.value() * people * scale);
-            if (!attended) {
-                double workers = people * scale;
-                double masters = people * shares[NpcTier.MASTER.ordinal()];
-                if (HerdBook.HUNTER_JOB.equals(job)) {
-                    // Hunters off screen take only what open demand wants and the herds can spare
-                    double allowed = economy.work.herds().offscreenWorkers(workers, huntWanted(type, economy, output), day);
-                    masters = workers <= 0 ? 0 : masters * allowed / workers;
-                    workers = allowed;
-                }
-                make(new Making(record, type, economy, job, making), output, workers, masters);
+            if (attended) {
+                production += Math.round(output.value() * people * scale);
+                continue;
             }
+            double workers = people * scale;
+            double masters = people * shares[NpcTier.MASTER.ordinal()];
+            if (HerdBook.HUNTER_JOB.equals(job) || output.culls()) {
+                // Off screen they take only what open demand wants and the herds can spare
+                double allowed = economy.work.herds().offscreenWorkers(workers, huntWanted(type, economy, output), day);
+                masters = workers <= 0 ? 0 : masters * allowed / workers;
+                workers = allowed;
+            }
+            Making makingFor = new Making(record, type, economy, job, making);
+            double share = ConverterInputs.share(output.uses(), workers, economy.stores, SettlementNeeds.REGISTRY);
+            if (!output.uses().isEmpty())
+                takeInputs(makingFor, output.uses(), workers * share);
+            production += Math.round(output.value() * people * scale * (output.uses().isEmpty() ? 1 : share));
+            make(makingFor, output, workers * share, masters * share);
         }
         if (!attended)
             economy.work.keepRemainders(making);
         return production;
+    }
+
+    private static void takeInputs(Making making, List<JobOutput.Use> uses, double workers) {
+        for (int i = 0; i < uses.size(); i++) {
+            JobOutput.Use use = uses.get(i);
+            int count = making.finish("use/" + i, use.count() * workers);
+            ConverterInputs.picks(count, use.tags(), making.economy().stores, SettlementNeeds.REGISTRY)
+                    .forEach((item, taken) -> making.economy().change(item, -taken));
+        }
     }
 
     // A settlement with no type has no needs, so nothing to hold its hunters to
@@ -282,17 +304,53 @@ public final class SettlementDays {
     }
 
     public static boolean hasWorkplace(MinecraftServer server, String job, Collection<String> workplaces) {
-        NpcJob found = NpcJobs.get(server.getRegistryManager(), MiddleEarth.id(job));
-        if (found == null)
-            found = NpcJobs.get(MiddleEarth.id(job));
+        NpcJob found = jobOf(server, job);
         return found == null || !found.kind().needsWorkSite() || worksWith(found.stations().stream().map(StationKind::asString).toList(),
                 found.stationMarkers().stream().map(MarkerKind::asString).toList(), workplaces);
+    }
+
+    /**
+     * A food gatherer that names a station, such as the farmer's field, gets a bed only where the survey found one, so
+     * nobody makes food unattended that the same place couldn't give them loaded.
+     */
+    public static boolean hasFoodGround(MinecraftServer server, String job, Collection<String> workplaces) {
+        NpcJob found = jobOf(server, job);
+        if (found == null || found.kind() != JobKind.GATHERER || found.stations().isEmpty())
+            return true;
+        return worksWith(found.stations().stream().map(StationKind::asString).toList(), List.of(), workplaces);
+    }
+
+    private static @Nullable NpcJob jobOf(MinecraftServer server, String job) {
+        NpcJob found = NpcJobs.get(server.getRegistryManager(), MiddleEarth.id(job));
+        return found != null ? found : NpcJobs.get(MiddleEarth.id(job));
     }
 
     public static boolean worksWith(List<String> stations, List<String> markers, Collection<String> workplaces) {
         if (stations.isEmpty() && markers.isEmpty())
             return true;
         return stations.stream().anyMatch(workplaces::contains) || markers.stream().anyMatch(workplaces::contains);
+    }
+
+    /**
+     * The prosperity target. A garrison, a settlement with no food job, is fed only by its faction's trade, so when
+     * none can supply it, hunger alone never pulls its target below where every settlement starts.
+     */
+    public static int targetFor(SettlementRecord record, @Nullable SettlementType type, SettlementRules rules,
+                                Function<String, @Nullable JobOutput> outputs) {
+        Parts parts = target(record, type, rules);
+        if (!isGarrison(record, type, outputs))
+            return parts.total();
+        Parts fed = new Parts(rules.target().foodMax(), parts.jobs(), parts.safety(), parts.housing(), parts.tax(), parts.unpaid(), parts.effects());
+        return Math.max(parts.total(), Math.min(rules.prosperity().start(), fed.total()));
+    }
+
+    public static boolean isGarrison(SettlementRecord record, @Nullable SettlementType type, Function<String, @Nullable JobOutput> outputs) {
+        if (record.kind() != SettlementType.Kind.SETTLEMENT || record.residentCount() == 0)
+            return false;
+        for (String job : record.residents().keySet())
+            if (Settlements.isFoodJob(outputFor(record, type, outputs, job)))
+                return false;
+        return true;
     }
 
     public static Parts target(SettlementRecord record, @Nullable SettlementType type, SettlementRules rules) {

@@ -26,6 +26,8 @@ import net.sevenstars.middleearth.block.special.structureManager.marker.Structur
 import net.sevenstars.middleearth.registries.DynamicRegistriesME;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJobs;
 import net.sevenstars.middleearth.features.npcs.classes.data.StationKind;
+import net.sevenstars.middleearth.features.storage.goods.GoodsBoxBlock;
+import net.sevenstars.middleearth.features.storage.goods.GoodsBoxBlockEntity;
 import net.sevenstars.middleearth.resources.datas.structure_features.StructureFeatureData;
 
 import org.jetbrains.annotations.Nullable;
@@ -34,6 +36,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -143,6 +146,7 @@ public class StructureFeaturesRegistry {
         final List<Direction> bedFacings = new ArrayList<>();
         final List<Optional<BedTag>> bedTags = new ArrayList<>();
         final List<BlockPos> stores = new ArrayList<>();
+        final Map<BlockPos, Identifier> boxGoods = new HashMap<>();
         final List<BlockPos> fires = new ArrayList<>();
         final List<BlockPos> seats = new ArrayList<>();
         final List<BlockPos> doors = new ArrayList<>();
@@ -169,9 +173,20 @@ public class StructureFeaturesRegistry {
         Set<BlockPos> owned = new HashSet<>(scan.fires);
         for(StructureFeatureData.Bed bed : bedData)
             bed.store().ifPresent(owned::add);
-        List<StructureFeatureData.Store> stores = StoreInference.infer(scan.stores, owned, scan.anchors);
+        List<StructureFeatureData.Store> stores = withBoxGoods(StoreInference.infer(scan.stores, owned, scan.anchors), scan.boxGoods);
         return new Template(templateId, new StructureFeatureData(bedData, tables, scan.stations, scan.seats, scan.doors, scan.ladders, scan.markers, scan.managers, stores),
                 scan.stores.size(), scan.pools, scan.unresolved, scan.managerIds);
+    }
+
+    // A goods box is for what its template holds, unless the overlay names other goods
+    private static List<StructureFeatureData.Store> withBoxGoods(List<StructureFeatureData.Store> stores, Map<BlockPos, Identifier> boxGoods) {
+        List<StructureFeatureData.Store> named = new ArrayList<>(stores.size());
+        for(StructureFeatureData.Store store : stores) {
+            Identifier held = boxGoods.get(store.pos());
+            named.add(held == null || !store.goods().isEmpty() ? store
+                    : new StructureFeatureData.Store(store.pos(), store.kind(), List.of(held), store.station()));
+        }
+        return named;
     }
 
     private static void classify(Scan scan, NbtCompound block, NbtList palette) {
@@ -221,6 +236,9 @@ public class StructureFeaturesRegistry {
             scan.stores.add(pos);
             if(resolved instanceof CampfireBlock)
                 scan.fires.add(pos);
+            Identifier held = resolved instanceof GoodsBoxBlock ? Identifier.tryParse(data.getString(GoodsBoxBlockEntity.ITEM_KEY, "")) : null;
+            if(held != null && !held.getPath().isEmpty())
+                scan.boxGoods.put(pos, held);
         }
         if(BuildFeatures.SEAT.test(resolved))
             scan.seats.add(pos);

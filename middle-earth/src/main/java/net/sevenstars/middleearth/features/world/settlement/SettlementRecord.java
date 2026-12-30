@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Uuids;
 import net.minecraft.util.math.BlockPos;
+import net.sevenstars.middleearth.features.npcs.routine.StoreGoods;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -32,6 +33,7 @@ public class SettlementRecord {
             Codec.BOOL.fieldOf("residents_counted").forGetter(r -> r.residentsCounted),
             Codec.INT.optionalFieldOf("beds", 0).forGetter(r -> r.beds),
             BlockPos.CODEC.listOf().optionalFieldOf("store_chests", List.of()).forGetter(r -> r.storeChests),
+            StoreGoods.CODEC.listOf().optionalFieldOf("store_goods", List.of()).forGetter(r -> r.storeGoods),
             Uuids.INT_STREAM_CODEC.optionalFieldOf("steward").forGetter(r -> Optional.ofNullable(r.steward)),
             SettlementEconomy.CODEC.optionalFieldOf("economy").forGetter(r -> Optional.ofNullable(r.economy)),
             SettlementStaff.CODEC.optionalFieldOf("staff", new SettlementStaff()).forGetter(r -> r.staff)
@@ -49,18 +51,21 @@ public class SettlementRecord {
     private boolean residentsCounted;
     private int beds;
     private List<BlockPos> storeChests;
+    private List<StoreGoods> storeGoods;
     private UUID steward;
     private SettlementEconomy economy;
     private final SettlementStaff staff;
 
     public SettlementRecord(UUID id, Identifier type, Identifier structure, String name, Identifier faction, SettlementType.Kind kind,
                             int stage, BlockPos center, Map<String, Integer> residents, boolean residentsCounted) {
-        this(id, type, structure, name, faction, kind, stage, center, residents, residentsCounted, 0, List.of(), Optional.empty(), Optional.empty(), new SettlementStaff());
+        this(id, type, structure, name, faction, kind, stage, center, residents, residentsCounted, 0, List.of(), List.of(),
+                Optional.empty(), Optional.empty(), new SettlementStaff());
     }
 
     private SettlementRecord(UUID id, Identifier type, Identifier structure, String name, Identifier faction, SettlementType.Kind kind,
                              int stage, BlockPos center, Map<String, Integer> residents, boolean residentsCounted, int beds,
-                             List<BlockPos> storeChests, Optional<UUID> steward, Optional<SettlementEconomy> economy, SettlementStaff staff) {
+                             List<BlockPos> storeChests, List<StoreGoods> storeGoods, Optional<UUID> steward, Optional<SettlementEconomy> economy,
+                             SettlementStaff staff) {
         this.id = id;
         this.type = type;
         this.structure = structure;
@@ -73,6 +78,7 @@ public class SettlementRecord {
         this.residentsCounted = residentsCounted;
         this.beds = beds;
         this.storeChests = List.copyOf(storeChests);
+        this.storeGoods = List.copyOf(storeGoods);
         this.steward = steward.orElse(null);
         this.economy = economy.orElse(null);
         this.staff = staff;
@@ -98,6 +104,16 @@ public class SettlementRecord {
     public boolean residentsCounted() { return residentsCounted; }
     public int beds() { return beds; }
     public List<BlockPos> storeChests() { return storeChests; }
+    public List<StoreGoods> storeGoods() { return storeGoods; }
+
+    /** What the store at pos is for, as its template and overlay name it. */
+    public StoreGoods goodsAt(BlockPos store) {
+        for (StoreGoods goods : storeGoods)
+            if (goods.pos().equals(store))
+                return goods;
+        return StoreGoods.none(store);
+    }
+
     public Optional<UUID> steward() { return Optional.ofNullable(steward); }
     public boolean hasPlayerSteward() { return steward != null; }
 
@@ -108,8 +124,13 @@ public class SettlementRecord {
     public void setEconomy(SettlementEconomy economy) { this.economy = economy; }
 
     public void setLayout(int beds, List<BlockPos> storeChests) {
+        setLayout(beds, storeChests, List.of());
+    }
+
+    public void setLayout(int beds, List<BlockPos> storeChests, List<StoreGoods> storeGoods) {
         this.beds = beds;
         this.storeChests = List.copyOf(storeChests);
+        this.storeGoods = List.copyOf(storeGoods);
     }
 
     void changeResident(String job, int by) {
@@ -142,7 +163,7 @@ public class SettlementRecord {
         return o instanceof SettlementRecord r && id.equals(r.id) && type.equals(r.type) && structure.equals(r.structure)
                 && name.equals(r.name) && faction.equals(r.faction) && kind == r.kind && stage == r.stage
                 && center.equals(r.center) && residents.equals(r.residents) && residentsCounted == r.residentsCounted
-                && beds == r.beds && storeChests.equals(r.storeChests) && Objects.equals(steward, r.steward)
+                && beds == r.beds && storeChests.equals(r.storeChests) && storeGoods.equals(r.storeGoods) && Objects.equals(steward, r.steward)
                 && Objects.equals(economy, r.economy) && staff.equals(r.staff);
     }
 

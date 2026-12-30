@@ -47,7 +47,7 @@ public final class SettlementNeeds {
         List<Need> found = new ArrayList<>();
         if (type == null)
             return found;
-        for (var need : type.needsAt(record.stage()).entrySet()) {
+        for (var need : type.needsAt(record.stage(), record.residentCount()).entrySet()) {
             Identifier tag = need.getKey();
             int perDay = need.getValue();
             int made = economy.work.madeOver(tag);
@@ -76,7 +76,7 @@ public final class SettlementNeeds {
     public static List<Identifier> needsOf(Identifier item, @Nullable SettlementType type, int stage, Goods goods) {
         List<Identifier> found = new ArrayList<>();
         if (type != null)
-            for (Identifier tag : type.needsAt(stage).keySet())
+            for (Identifier tag : type.needTags(stage))
                 if (goods.isIn(item, tag))
                     found.add(tag);
         return found;

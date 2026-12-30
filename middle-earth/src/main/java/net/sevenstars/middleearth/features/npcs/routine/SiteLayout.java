@@ -11,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -27,6 +28,7 @@ class SiteLayout {
     // Birth beds, each marks the middle of a household
     private List<BlockPos> households = List.of();
     private List<BlockPos> stores = List.of();
+    private Map<BlockPos, StoreGoods> storeGoods = Map.of();
     private List<List<BlockPos>> tables = List.of();
     private List<StructureFeatureData.Station> stations = List.of();
     private List<BlockPos> seats = List.of();
@@ -40,6 +42,18 @@ class SiteLayout {
 
     void setStores(List<BlockPos> stores) {
         this.stores = stores;
+    }
+
+    StoreGoods goodsAt(BlockPos store) {
+        StoreGoods goods = storeGoods.get(store);
+        return goods != null ? goods : StoreGoods.none(store);
+    }
+
+    void setStoreGoods(List<StoreGoods> goods) {
+        Map<BlockPos, StoreGoods> byPos = new HashMap<>();
+        for(StoreGoods store : goods)
+            byPos.put(store.pos(), store);
+        this.storeGoods = Map.copyOf(byPos);
     }
 
     List<StructureFeatureData.Bed> getBeds() {

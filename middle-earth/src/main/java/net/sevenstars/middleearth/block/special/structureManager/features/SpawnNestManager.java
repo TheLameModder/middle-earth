@@ -11,6 +11,8 @@ import net.minecraft.util.Uuids;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.World;
+import net.sevenstars.middleearth.features.world.settlement.SettlementLookup;
+import net.sevenstars.middleearth.features.world.settlement.SettlementRecord;
 import net.sevenstars.middleearth.features.world.settlement.Settlements;
 import net.sevenstars.middleearth.block.special.beds.BedTag;
 import net.sevenstars.middleearth.features.npcs.NpcEntity;
@@ -59,6 +61,9 @@ public class SpawnNestManager {
 
     private final Identifier id;
     private final List<UUID> entities = new ArrayList<>();
+    // Not saved: a restart simply starts the wait for an unloaded settlement again
+    private int settlementWaits;
+    private long nextSettlementTry;
     private long respawnEventTriggerTick;
     private final int respawnTickDelay;
     private final BlockPos originPos;
@@ -181,6 +186,9 @@ public class SpawnNestManager {
     }
 
     private void respawnAll(ServerWorld world, BlockPos hostPos) {
+        // Its settlement decides jobs, tiers and staffing; while that can't be told without loading a chunk, wait a while
+        if(world.getTime() < nextSettlementTry)
+            return;
         SpawnNestNodeData data = NestLookup.findNest(world, id);
 
         if(data != null){
@@ -197,12 +205,20 @@ public class SpawnNestManager {
                 }
                 bedside = NestSurvey.standFor(world, bed);
             }
+            SettlementLookup.Result found = SettlementLookup.at(world, hostPos);
+            if(SettlementLookup.shouldWait(found, settlementWaits)) {
+                settlementWaits++;
+                nextSettlementTry = world.getTime() + SettlementLookup.WAIT_RETRY_TICKS;
+                return;
+            }
+            settlementWaits = 0;
+            SettlementRecord settlement = SettlementLookup.settleWith(found);
             RoutineSite site = RoutineSites.forManager(world, hostPos);
             int entityAmountToSpawn = hasFixedCapacity() ? capacity : pool.getEntityAmount(world.getRandom());
             for(int i = 0; i < entityAmountToSpawn; i ++){
                 LivingEntity entityToAdd = spawnResident(world, pool, bedside);
                 if(entityToAdd instanceof NpcEntity npcEntity)
-                    settle(npcEntity, data, world, hostPos, site, bedside);
+                    settle(npcEntity, data, world, hostPos, site, bedside, settlement);
                 if(entityToAdd != null)
                     addEntity(entityToAdd);
             }
@@ -221,18 +237,19 @@ public class SpawnNestManager {
         return NestSpawner.spawnEntity(world, pool, originPos, spawnRadius);
     }
 
-    private void settle(NpcEntity npc, SpawnNestNodeData data, ServerWorld world, BlockPos hostPos, @Nullable RoutineSite site, @Nullable BlockPos bedside) {
+    private void settle(NpcEntity npc, SpawnNestNodeData data, ServerWorld world, BlockPos hostPos, @Nullable RoutineSite site,
+                        @Nullable BlockPos bedside, @Nullable SettlementRecord settlement) {
         Optional<Identifier> bedJob = getHouseholdJob();
         // A bed its builder left open may have been given a job by the settlement's first survey
         if(bedJob.isEmpty() && household.isPresent())
-            bedJob = Settlements.givenBedJob(world, household.get().bed());
+            bedJob = Settlements.givenBedJob(settlement, household.get().bed());
         Optional<Identifier> job = bedJob.isPresent() ? bedJob : data.getJob();
         if(job.isEmpty() && (NpcJobs.isGuardNest(BedTag.nestKindOf(id)) || mansPosts(site, npc)))
             job = guardDuty(world, hostPos, site);
         job.ifPresent(npc::takeJob);
         npc.assignHost(hostPos);
-        npc.setTier(Settlements.tierFor(world, hostPos, npc.getJobId(), world.getRandom()));
-        Settlements.arrived(world, hostPos, npc.getJobId());
+        npc.setTier(Settlements.tierFor(world.getServer(), settlement, npc.getJobId(), world.getRandom()));
+        Settlements.arrived(world, settlement, npc.getJobId());
         if(npc.isPrisoner()) {
             npc.setPrisonCell(PrisonCell.around(world, npc.getBlockPos()));
         }

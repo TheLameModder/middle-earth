@@ -15,6 +15,9 @@ import net.sevenstars.middleearth.features.world.economy.Coins;
 import net.sevenstars.middleearth.features.world.economy.ItemValues;
 import net.sevenstars.middleearth.features.world.economy.Prices;
 import net.sevenstars.middleearth.features.world.economy.ValueRollup;
+import net.sevenstars.middleearth.features.world.standing.Standing;
+import net.sevenstars.middleearth.registries.DynamicRegistriesME;
+import net.sevenstars.middleearth.resources.datas.factions.Faction;
 
 import java.io.IOException;
 import java.util.List;
@@ -25,7 +28,7 @@ import static net.minecraft.server.command.CommandManager.literal;
 
 /**
  * Operator commands: /middle_earth price [item] shows the nearest settlement's buy and sell price for an item (the held
- * one if none is given) with every factor; /middle_earth values build runs the recipe roll-up and writes its file.
+ * one if none is given) with every factor, at the caller's own standing; /middle_earth values build runs the recipe roll-up and writes its file.
  */
 public final class CommandPrices {
     private CommandPrices() {}
@@ -67,7 +70,7 @@ public final class CommandPrices {
             return 1;
         }
         SettlementRecord record = around.getFirst();
-        Prices.Inputs inputs = Prices.Inputs.of(source.getServer());
+        Prices.Inputs inputs = forCaller(source, record, Prices.Inputs.of(source.getServer()));
         Optional<Prices.Quote> buy = Prices.quote(inputs, record, item, Prices.Side.BUY);
         Optional<Prices.Quote> sell = Prices.quote(inputs, record, item, Prices.Side.SELL);
         if (buy.isEmpty() || sell.isEmpty())
@@ -79,6 +82,15 @@ public final class CommandPrices {
                 parts.base(), parts.faction(), parts.supply(), parts.nudge(), parts.standing(), parts.war(), parts.unit())), false);
         Settlements.markChanged(source.getWorld(), record);
         return 1;
+    }
+
+    // A player sees the price their own standing gets them; the console sees the base
+    private static Prices.Inputs forCaller(ServerCommandSource source, SettlementRecord record, Prices.Inputs inputs) {
+        ServerPlayerEntity player = source.getPlayer();
+        Faction faction = source.getRegistryManager().getOrThrow(DynamicRegistriesME.FACTION).get(record.faction());
+        if (player == null || faction == null)
+            return inputs;
+        return inputs.withStanding(Standing.priceFactor(source.getWorld(), player, faction, record.id()));
     }
 
     private static int build(CommandContext<ServerCommandSource> context) {

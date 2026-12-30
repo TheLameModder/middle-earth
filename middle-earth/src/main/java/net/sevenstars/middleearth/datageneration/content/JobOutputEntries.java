@@ -21,6 +21,13 @@ import java.util.Optional;
 /** What one resident of each job makes in a day while their settlement is unloaded, and its worth in copper. */
 public final class JobOutputEntries {
     private static final int BREWER_VALUE = 6;
+    private static final Identifier RAW_MEAT = Identifier.of("c", "foods/raw_meat");
+    private static final Identifier RAW_FISH = Identifier.of("c", "foods/raw_fish");
+    private static final Identifier VEGETABLES = Identifier.of("c", "foods/vegetable");
+    private static final Identifier WHEAT = Identifier.of("c", "crops/wheat");
+    // Stews and roasts stretch what comes in: 4 raw make 8 meals
+    private static final JobOutput.Use COOK_USES = new JobOutput.Use(List.of(RAW_MEAT, RAW_FISH, VEGETABLES), 4);
+    private static final JobOutput.Use BAKER_USES = new JobOutput.Use(List.of(WHEAT), 6);
 
     private JobOutputEntries() {}
 
@@ -38,7 +45,6 @@ public final class JobOutputEntries {
     // Jobs whose day is paid in copper alone, or in goods made at a work site
     private static void crafts(Map<Identifier, JobOutput> jobs) {
         valueOnly(jobs, "armourer", 12);
-        valueOnly(jobs, "builder", 5);
         valueOnly(jobs, "fine_smith", 12);
         valueOnly(jobs, "goat_master", 6);
         valueOnly(jobs, "innkeeper", 6);
@@ -60,10 +66,11 @@ public final class JobOutputEntries {
     }
 
     private static void food(Map<Identifier, JobOutput> jobs) {
-        job(jobs, "baker", 6, goods(Items.BREAD, 4));
+        converter(jobs, "baker", 6, goods(Items.BREAD, 6), BAKER_USES);
         job(jobs, "beekeeper", 5, goods(Items.HONEY_BOTTLE, 1).and(Items.HONEYCOMB, 1));
-        job(jobs, "butcher", 6, goods(Items.LEATHER, 2).and(Items.MUTTON, 2));
-        job(jobs, "cook", 6, goods(Items.COOKED_MUTTON, 3));
+        jobs.put(MiddleEarth.id("butcher"), new JobOutput(goods(Items.MUTTON, 5).and(Items.LEATHER, 2).items, 6, JobOutput.DEFAULT_SCALE,
+                Map.of(), List.of(), List.of(), List.of(), true));
+        converter(jobs, "cook", 6, goods(Items.COOKED_MUTTON, 8), COOK_USES);
         job(jobs, "farmer", 5, goods(Items.POTATO, 2).and(Items.CARROT, 2).and(Items.WHEAT, 2));
         job(jobs, "fisher", 4, goods(Items.COD, 3));
         job(jobs, "herdsman", 5, goods(Items.BEEF, 2).and(Items.LEATHER, 1));
@@ -86,6 +93,11 @@ public final class JobOutputEntries {
 
     private static void job(Map<Identifier, JobOutput> jobs, String job, int value, Goods goods) {
         jobs.put(MiddleEarth.id(job), new JobOutput(goods.items, value));
+    }
+
+    private static void converter(Map<Identifier, JobOutput> jobs, String job, int value, Goods goods, JobOutput.Use uses) {
+        jobs.put(MiddleEarth.id(job), new JobOutput(goods.items, value, JobOutput.DEFAULT_SCALE, Map.of(), List.of(), List.of(),
+                List.of(uses), false));
     }
 
     private static JobOutput mastered(Goods goods, Goods masterGoods, int value) {

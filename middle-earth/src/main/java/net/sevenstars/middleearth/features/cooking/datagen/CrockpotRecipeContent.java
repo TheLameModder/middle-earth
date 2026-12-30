@@ -333,7 +333,7 @@ public final class CrockpotRecipeContent {
         pot(kit, "rowan_jelly_from_crockpot", BerryItems.ROWAN_JELLY)
                 .input(HerbItems.FRESH.get(Herb.ROWAN_BERRIES), HerbItems.FRESH.get(Herb.ROWAN_BERRIES), Items.APPLE,
                         Items.SUGAR).offer();
-        pot(kit, "truffle_oil_from_crockpot", HerbItems.TRUFFLE_OIL, 2)
+        pot(kit, "truffle_oil_from_crockpot", HerbItems.TRUFFLE_OIL)
                 .input(HerbItems.TRUFFLE, OrchardItems.OLIVE_OIL, OrchardItems.OLIVE_OIL).offer();
     }
 
@@ -365,10 +365,6 @@ public final class CrockpotRecipeContent {
 
     private static PotRecipe pot(RecipeKit kit, String id, ItemConvertible output) {
         return new PotRecipe(kit, id, new ItemStack(output));
-    }
-
-    private static PotRecipe pot(RecipeKit kit, String id, ItemConvertible output, int count) {
-        return new PotRecipe(kit, id, new ItemStack(output, count));
     }
 
     // a brew base: a base bottle holding the named brew, aged and drawn later

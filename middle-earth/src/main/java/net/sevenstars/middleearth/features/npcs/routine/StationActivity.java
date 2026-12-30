@@ -2,18 +2,15 @@ package net.sevenstars.middleearth.features.npcs.routine;
 
 import net.minecraft.block.BeehiveBlock;
 import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.HopperBlockEntity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.passive.AbstractHorseEntity;
 import net.minecraft.entity.passive.AnimalEntity;
-import net.minecraft.inventory.Inventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -28,6 +25,7 @@ import net.sevenstars.middleearth.block.special.structureManager.marker.MarkerKi
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJobs;
 import net.sevenstars.middleearth.features.npcs.classes.data.RoutineData;
 import net.sevenstars.middleearth.features.npcs.classes.data.StationKind;
+import net.sevenstars.middleearth.features.npcs.routine.StationFuel.Fuel;
 import net.sevenstars.middleearth.resources.datas.structure_features.StructureFeatureData;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,7 +53,6 @@ class StationActivity extends RoutineActivity {
     private static final long HIVE_READY_TIME = 2 * DAY;
     private static final double HORSE_REACH = 4;
     private static final int HORSE_HEIGHT = 8;
-    private static final int PLANKS_PER_LOG = 4;
 
     private static final int STABLE_SWING_ONE_IN = 3;
     private static final int STABLE_SOUND_ONE_IN = 6;
@@ -74,17 +71,18 @@ class StationActivity extends RoutineActivity {
     private static final double HEART_SPREAD_HEIGHT = 0.1;
 
     private final Map<BlockPos, Long> unusableStations = new HashMap<>();
+    // A fuel store the worker couldn't reach is left out this long
+    private final Map<BlockPos, Long> unreachableFuel = new HashMap<>();
+    private @Nullable Fuel fuelFor = null;
     private @Nullable BlockPos workStation = null;
     @Nullable AnimalEntity workAnimal = null;
     @Nullable TradeRecipes.Order order = null;
     private boolean woodNeeded = false;
     @Nullable BlockPos fetchFrom = null;
     @Nullable BlockPos stationStand = null;
-    // An oven burns planks split from the woodcutters' logs. A hearth is already a fire
-    private int planks = 0;
     @Nullable BlockPos fuelFrom = null;
-    @Nullable Item logInHand = null;
-    @Nullable private BlockPos logFrom = null;
+    @Nullable Item fuelInHand = null;
+    @Nullable private BlockPos fuelTakenFrom = null;
 
     StationActivity(NpcRoutine routine) {
         super(routine);
@@ -116,25 +114,27 @@ class StationActivity extends RoutineActivity {
     }
 
     void clear(ServerWorld world) {
-        returnLog(world);
+        returnFuel(world);
         fetchFrom = null;
         order = null;
         stationStand = null;
         fuelFrom = null;
+        fuelFor = null;
         workAnimal = null;
     }
 
-    private void returnLog(ServerWorld world) {
-        if(logInHand == null)
+    private void returnFuel(ServerWorld world) {
+        if(fuelInHand == null)
             return;
-        ItemStack left = new ItemStack(logInHand);
-        Inventory inventory = logFrom != null && isLoaded(world, logFrom) ? RoutineStores.inventoryAt(world, logFrom) : null;
-        if(inventory != null)
-            left = HopperBlockEntity.transfer(null, inventory, left, null);
+        ItemStack left = new ItemStack(fuelInHand);
+        StoreView store = fuelTakenFrom != null && isLoaded(world, fuelTakenFrom)
+                ? RoutineStores.storeAt(world, fuelTakenFrom, routine.site.goodsAt(fuelTakenFrom)) : null;
+        if(store != null)
+            left = store.deposit(left);
         if(!left.isEmpty())
             world.spawnEntity(new ItemEntity(world, npc.getX(), npc.getY(), npc.getZ(), left));
-        logInHand = null;
-        logFrom = null;
+        fuelInHand = null;
+        fuelTakenFrom = null;
     }
 
     @Override
@@ -142,6 +142,7 @@ class StationActivity extends RoutineActivity {
         RoutineData data = npc.getRoutine();
         long time = world.getTime();
         unusableStations.values().removeIf(until -> until <= time);
+        unreachableFuel.values().removeIf(until -> until <= time);
         workStation = null;
         workAnimal = null;
         order = TradeRecipes.order(world, routine.site.getStock(), npc.getJobId(), npc.getFactionIdentifier(), home, npc.getRandom());
@@ -187,14 +188,16 @@ class StationActivity extends RoutineActivity {
         if(order != null) {
             fetchFrom = order.from();
             stationStand = beside;
-            fuelFrom = RoutineStores.isOven(world, workStation) && planks == 0 ? woodSource(world, home) : null;
-            woodNeeded = fuelFrom != null;
+            Fuel fuel = fuelOf(world, workStation);
+            fuelFor = fuel;
+            fuelFrom = fuel != null && npc.getStationFuel().needsFetch(fuel) ? fuelSource(world, home, fuel) : null;
+            woodNeeded = fuelFrom != null && !StationFuel.firesWithoutFuel(fuel);
             routine.setSpot(routine.standAt(world, fetchFrom));
         }
         return true;
     }
 
-    // What the walk ends in sight of: the store for inputs, then the wood pile, then the station.
+    // What the walk ends in sight of: the store for inputs, then the fuel, then the station.
     @Nullable BlockPos workTarget() {
         return fetchFrom != null ? fetchFrom : fuelFrom != null ? fuelFrom : workStation;
     }
@@ -206,7 +209,7 @@ class StationActivity extends RoutineActivity {
             return true;
         }
         if(fuelFrom != null) {
-            arriveAtWoodPile(world);
+            arriveAtFuel(world);
             return true;
         }
         if(workStation != null && !routine.canSee(world, workStation)) {
@@ -234,11 +237,13 @@ class StationActivity extends RoutineActivity {
         routine.showProp();
     }
 
-    private void arriveAtWoodPile(ServerWorld world) {
-        logInHand = RoutineStores.takeFrom(world, fuelFrom, stack -> stack.isIn(ItemTags.LOGS));
-        if(logInHand != null) {
-            logFrom = fuelFrom;
-            routine.did("work", "took " + itemName(logInHand) + " from " + fuelFrom.toShortString() + " for the oven");
+    private void arriveAtFuel(ServerWorld world) {
+        Fuel fuel = fuelOf(world, workStation);
+        fuelInHand = fuel == null ? null : RoutineStores.takeFrom(world, fuelFrom, stack -> fuel.burns.test(stack.getItem()));
+        if(fuelInHand != null) {
+            fuelTakenFrom = fuelFrom;
+            routine.site.getStock().changed();
+            routine.did("work", "took " + itemName(fuelInHand) + " from " + fuelFrom.toShortString() + " for the " + fuel.station);
         }
         fuelFrom = null;
         routine.setSpot(stationStand);
@@ -249,14 +254,9 @@ class StationActivity extends RoutineActivity {
     void arrive(ServerWorld world, Random random, long time) {
         routine.setPhaseEnd(time + WORK_TIME + random.nextInt(WORK_TIME_VARIATION));
         routine.setLookTarget(workStation == null ? null : Vec3d.ofCenter(workStation));
-        if(logInHand != null) {
-            planks += PLANKS_PER_LOG;
-            world.playSound(null, npc.getBlockPos(), SoundEvents.BLOCK_WOOD_BREAK, SoundCategory.BLOCKS, SPLIT_SOUND_VOLUME, 1f);
-            routine.did("work", "split " + itemName(logInHand) + " into " + PLANKS_PER_LOG + " planks");
-            logInHand = null;
-            logFrom = null;
-        }
-        if(woodNeeded && planks == 0) {
+        if(fuelInHand != null)
+            stoke(world);
+        if(woodNeeded && npc.getStationFuel().needsFetch(Fuel.WOOD)) {
             routine.abandoned("has no wood for the oven at " + workStation.toShortString());
             if(routine.carried() != null)
                 routine.startReturn(world);
@@ -284,8 +284,9 @@ class StationActivity extends RoutineActivity {
             Item used = routine.carried();
             routine.setCarried(order.output());
             routine.setCarriedBrew(order.brew());
-            if(planks > 0 && workStation != null && RoutineStores.isOven(world, workStation))
-                planks--;
+            Fuel fuel = fuelOf(world, workStation);
+            if(fuel != null)
+                npc.getStationFuel().burn(fuel);
             routine.did("work", "made " + itemName(routine.carried()) + " from " + routine.carriedCount() + " " + itemName(used) + " at " + (workStation == null ? "its station" : workStation.toShortString()));
             routine.setCarriedCount(1);
             order = null;
@@ -333,14 +334,53 @@ class StationActivity extends RoutineActivity {
         return TradeRecipes.needsStock(npc.getJobId()) && !routine.site.getStores().isEmpty();
     }
 
-    private @Nullable BlockPos woodSource(ServerWorld world, BlockPos home) {
-        SiteStock.Holding logs = routine.site.getStock().nearest(world, home, item -> item.getDefaultStack().isIn(ItemTags.LOGS), 1);
-        return logs == null ? null : logs.place();
+    private @Nullable Fuel fuelOf(ServerWorld world, @Nullable BlockPos station) {
+        if(station == null)
+            return null;
+        if(RoutineStores.isOven(world, station))
+            return Fuel.WOOD;
+        return routine.site.stationKindAt(station) == StationKind.FORGE ? Fuel.COAL : null;
+    }
+
+    private void stoke(ServerWorld world) {
+        Fuel fuel = fuelOf(world, workStation);
+        if(fuel == null) {
+            returnFuel(world);
+            return;
+        }
+        npc.getStationFuel().stoke(fuel);
+        if(fuel == Fuel.WOOD)
+            world.playSound(null, npc.getBlockPos(), SoundEvents.BLOCK_WOOD_BREAK, SoundCategory.BLOCKS, SPLIT_SOUND_VOLUME, 1f);
+        routine.did("work", fuel == Fuel.WOOD ? "split " + itemName(fuelInHand) + " into " + fuel.orders + " planks"
+                : "stoked the forge with " + itemName(fuelInHand) + ", enough for " + fuel.orders + " orders");
+        fuelInHand = null;
+        fuelTakenFrom = null;
+    }
+
+    private @Nullable BlockPos fuelSource(ServerWorld world, BlockPos near, Fuel fuel) {
+        return StationFuel.source(routine.site.getStock().all(world), near, fuel, unreachableFuel.keySet());
+    }
+
+    // Only the walk to the fuel, with the inputs already in hand
+    @Override
+    boolean canSkipStretch() {
+        return fetchFrom == null && fuelFrom != null && fuelFor != null && StationFuel.skipsUnreachable(fuelFor);
+    }
+
+    // Leaves that store out for a while and tries the next nearest, else goes on to the station unfired
+    @Override
+    void skipStretch() {
+        if(!(npc.getEntityWorld() instanceof ServerWorld world) || fuelFrom == null || fuelFor == null)
+            return;
+        unreachableFuel.put(fuelFrom, world.getTime() + STATION_HOLD);
+        fuelFrom = workStation == null ? null : fuelSource(world, workStation, fuelFor);
+        routine.setSpot(fuelFrom != null ? routine.standAt(world, fuelFrom) : stationStand);
+        routine.walker.newWalk(world);
     }
 
     // With no wood pile anywhere, the oven counts as already fired
     private boolean lacksWood(ServerWorld world, BlockPos station, BlockPos home) {
-        return RoutineStores.isOven(world, station) && planks == 0 && woodSource(world, home) == null
+        return RoutineStores.isOven(world, station) && npc.getStationFuel().needsFetch(Fuel.WOOD) && fuelSource(world, home, Fuel.WOOD) == null
                 && !routine.site.stationsNear(List.of(StationKind.WOOD_PILE), home).isEmpty();
     }
 

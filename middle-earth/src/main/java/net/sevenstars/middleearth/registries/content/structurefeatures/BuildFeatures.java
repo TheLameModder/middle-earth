@@ -24,6 +24,7 @@ import net.sevenstars.middleearth.block.special.ThickLadderBlock;
 import net.sevenstars.middleearth.block.special.WoodTableBlock;
 import net.sevenstars.middleearth.features.npcs.classes.data.StationKind;
 import net.sevenstars.middleearth.features.storage.block.sack.SackBlock;
+import net.sevenstars.middleearth.features.storage.goods.GoodsBoxBlock;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -34,7 +35,8 @@ import java.util.function.Predicate;
 // Tags aren't bound during datagen, so each kind is a test on the block
 public enum BuildFeatures implements Predicate<Block> {
     // Sacks hold dry goods like any barrel
-    STORE("store", block -> block instanceof BarrelBlock || block instanceof ChestBlock || block instanceof CampfireBlock || block instanceof SackBlock),
+    STORE("store", block -> block instanceof BarrelBlock || block instanceof ChestBlock || block instanceof CampfireBlock
+            || block instanceof SackBlock || block instanceof GoodsBoxBlock),
     SEAT("seat", block -> block instanceof SeatBlock),
     // Work tables are left out; this is for tables to sit at
     TABLE("table", block -> (block instanceof WoodTableBlock || block instanceof StoneTableBlock) && !isWorkTable(block)),

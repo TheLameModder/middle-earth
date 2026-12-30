@@ -1,5 +1,6 @@
 package net.sevenstars.middleearth.event;
 
+import net.sevenstars.middleearth.features.generation.worldfeatures.tree.parts.BuiltWoodGuard;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.parts.TreeFelling;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.procedural.TreeAgeing;
 import net.sevenstars.middleearth.features.onboarding.OnboardingGate;
@@ -165,9 +166,10 @@ public class EventRegistryME {
         });
     }
 
-    // The tree's wood above the stump (see TreeFelling), highest first
+    // The tree's wood above the stump (see TreeFelling), highest first; structure and placed wood is left standing
     private static void fellTree(World world, PlayerEntity player, BlockPos cut, ItemStack stack, float hardness, int limit) {
-        for (BlockPos pos : TreeFelling.connected(world, cut, limit, TreeFelling.ANY).blocks()) {
+        if (!(world instanceof ServerWorld server)) return;
+        for (BlockPos pos : TreeFelling.guarded(server, cut, limit, new BuiltWoodGuard(server)).blocks()) {
             breakAndDamage(world, player, pos, stack, hardness);
         }
     }

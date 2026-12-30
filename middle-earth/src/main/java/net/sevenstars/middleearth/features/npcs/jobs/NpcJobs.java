@@ -91,8 +91,6 @@ public class NpcJobs {
     public static final RegistryKey<NpcJob> STONEMASON = registerForNest("stonemason", "stonemason", craft(StationKind.STONECUTTER).holding(Items.IRON_PICKAXE));
     public static final RegistryKey<NpcJob> WOODWORKER = registerForNest("woodworker", "woodworker", craft(StationKind.WORKBENCH, StationKind.WOOD_PILE).holding(Items.IRON_AXE));
     public static final RegistryKey<NpcJob> BOWYER = registerForNest("bowyer", "bowyer", craft(StationKind.FLETCHING));
-    // Works wherever its project is, so it needs no bench of its own
-    public static final RegistryKey<NpcJob> BUILDER = registerForNest("builder", "builder", craft().holding(Items.IRON_SHOVEL));
 
     // [TRADERS]
     public static final RegistryKey<NpcJob> POTTER = registerForNest("potter", "potter", sell(StationKind.HEARTH));

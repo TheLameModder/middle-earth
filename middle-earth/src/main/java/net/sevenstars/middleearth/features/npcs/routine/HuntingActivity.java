@@ -5,7 +5,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.world.ServerWorld;
@@ -111,7 +110,7 @@ class HuntingActivity extends RoutineActivity {
         int index = huntingGround(world, home, world.getTime());
         if(index < 0)
             return routine.cannotStart(picked, "no game about the place to spare");
-        Inventory store = storeAt(world, butcherStore(home));
+        StoreView store = storeAt(world, butcherStore(home));
         if(store != null && huntingGround(world, home, world.getTime(), animal -> takes(store, animal.getType())) < 0)
             return routine.cannotStart(picked, "its store is full");
         routine.setSpot(routine.site.getGrounds().get(index));
@@ -119,14 +118,14 @@ class HuntingActivity extends RoutineActivity {
     }
 
     // Only a loaded store can be looked in; one out of reach is left to the trip home to find out
-    private @Nullable Inventory storeAt(ServerWorld world, @Nullable BlockPos rackStore) {
+    private @Nullable StoreView storeAt(ServerWorld world, @Nullable BlockPos rackStore) {
         BlockPos store = rackStore != null ? rackStore : routine.dropOff();
-        return store == null || !isLoaded(world, store) ? null : RoutineStores.inventoryAt(world, store);
+        return store == null || !isLoaded(world, store) ? null : RoutineStores.storeAt(world, store, routine.site.goodsAt(store));
     }
 
     // Whether the store would take what is carried in hand from this kind of kill
-    private static boolean takes(Inventory store, EntityType<?> kind) {
-        return RoutineStores.hasRoomFor(store, HuntYields.loadOf(kind).getFirst());
+    private static boolean takes(StoreView store, EntityType<?> kind) {
+        return store.hasRoomFor(HuntYields.loadOf(kind).getFirst());
     }
 
     // The store that serves a butcher's drying rack, so the kill goes where it is cut and cured
@@ -215,7 +214,7 @@ class HuntingActivity extends RoutineActivity {
     private @Nullable LivingEntity findPrey(ServerWorld world) {
         List<AnimalEntity> herd = world.getEntitiesByClass(AnimalEntity.class, npc.getBoundingBox().expand(PREY_RANGE, PREY_HEIGHT_RANGE, PREY_RANGE),
                 animal -> !animal.isBaby() && RoutineHerds.isLoose(routine.site, animal) && !isKeptByFriend(world, animal));
-        Inventory store = storeAt(world, butcherStore(npc.getBlockPos()));
+        StoreView store = storeAt(world, butcherStore(npc.getBlockPos()));
         SettlementRecord record = RoutineHerds.settlementOf(world, npc.getHostPos());
         herd = spared(herd, store);
         herd = allowed(herd, RoutineHerds.bookOf(routine.site, record), RoutineHerds.today(world));
@@ -230,7 +229,7 @@ class HuntingActivity extends RoutineActivity {
     }
 
     // Leaves every kind with no more than a breeding pair in sight, and any the store has no room for
-    private static List<AnimalEntity> spared(List<AnimalEntity> herd, @Nullable Inventory store) {
+    private static List<AnimalEntity> spared(List<AnimalEntity> herd, @Nullable StoreView store) {
         Map<EntityType<?>, Integer> counts = new HashMap<>();
         for(AnimalEntity animal : herd)
             counts.merge(animal.getType(), 1, Integer::sum);
@@ -287,18 +286,12 @@ class HuntingActivity extends RoutineActivity {
     private boolean isNeeded(ServerWorld world, @Nullable SettlementRecord record, BlockPos home) {
         if(record != null)
             return HuntYields.fillsAny(record.economy().work.demands().byPriority(kind -> 0), SettlementNeeds.REGISTRY);
-        Inventory store = storeAt(world, butcherStore(home));
+        StoreView store = storeAt(world, butcherStore(home));
         return store == null || foodIn(store) < CAMP_FOOD;
     }
 
-    private static int foodIn(Inventory store) {
-        int food = 0;
-        for(int slot = 0; slot < store.size(); slot++) {
-            ItemStack stack = store.getStack(slot);
-            if(stack.contains(DataComponentTypes.FOOD))
-                food += stack.getCount();
-        }
-        return food;
+    private static int foodIn(StoreView store) {
+        return store.countWhere(stack -> stack.contains(DataComponentTypes.FOOD));
     }
 
     // Friend or foe is only known while the herder is about, so until then leave the beast alone

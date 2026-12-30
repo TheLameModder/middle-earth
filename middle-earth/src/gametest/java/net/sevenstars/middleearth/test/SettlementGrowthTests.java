@@ -41,8 +41,8 @@ import java.util.function.Function;
 
 /**
  * The settlement's growth: half-made goods carried over, whole stacks with components, a type's own job outputs, the
- * needs check and its demands, the steward's trade switch, saving the work in progress, the stores format, and NPCs
- * with retired or unknown jobs.
+ * needs check and its demands, the steward's trade switch, saving the work in progress, the stores format, NPCs
+ * with retired or unknown jobs, converters using their inputs, and garrisons fed by trade.
  */
 public class SettlementGrowthTests {
     private static final Identifier HALL = Identifier.of("middle-earth", "longbeards_hall");
@@ -51,6 +51,9 @@ public class SettlementGrowthTests {
     private static final Identifier BREAD = Identifier.ofVanilla("bread");
     private static final Identifier POTION = Identifier.ofVanilla("potion");
     private static final Identifier GLASS = Identifier.ofVanilla("glass_bottle");
+    private static final Identifier MUTTON = Identifier.ofVanilla("mutton");
+    private static final Identifier COOKED_MUTTON = Identifier.ofVanilla("cooked_mutton");
+    private static final Identifier RAW_MEAT = Identifier.of("c", "foods/raw_meat");
     private static final int LIVE_TICKS = 15;
 
     @GameTest
@@ -222,6 +225,59 @@ public class SettlementGrowthTests {
         });
     }
 
+    @GameTest
+    public void aCookMakesInProportionToItsRawFood(TestContext context) {
+        SettlementRecord record = record(Map.of("cook", 1));
+        SettlementEconomy economy = SettlementDays.economyOf(record, SettlementRules.DEFAULT);
+        economy.change(MUTTON, 2);
+        Function<String, JobOutput> outputs = job -> job.equals("cook") ? cook() : null;
+        SettlementDays.Outcome outcome = SettlementDays.runDay(record, null, SettlementRules.DEFAULT, outputs, false);
+        context.assertEquals(0, economy.count(MUTTON), "the cook used both");
+        context.assertEquals(4, economy.count(COOKED_MUTTON) + outcome.eaten(), "half its raw food, half its 8 meals");
+        context.complete();
+    }
+
+    @GameTest
+    public void aCookUsesWhatTodaysTrappersBrought(TestContext context) {
+        SettlementRecord record = record(Map.of("cook", 1, "trapper", 1));
+        SettlementEconomy economy = SettlementDays.economyOf(record, SettlementRules.DEFAULT);
+        Function<String, JobOutput> outputs = job -> switch (job) {
+            case "cook" -> cook();
+            case "trapper" -> new JobOutput(Map.of(MUTTON, 4), 5);
+            default -> null;
+        };
+        SettlementDays.Outcome outcome = SettlementDays.runDay(record, null, SettlementRules.DEFAULT, outputs, false);
+        context.assertEquals(0, economy.count(MUTTON), "the catch went into the pot");
+        context.assertEquals(8, economy.count(COOKED_MUTTON) + outcome.eaten(), "a full day's meals");
+        context.complete();
+    }
+
+    @GameTest
+    public void aGarrisonKeepsItsStartingProsperity(TestContext context) {
+        SettlementRecord record = record(Map.of("guard", 2, "lord", 1));
+        SettlementEconomy economy = SettlementDays.economyOf(record, SettlementRules.DEFAULT);
+        Function<String, JobOutput> outputs = job -> null;
+        context.assertTrue(SettlementDays.isGarrison(record, null, outputs), "no food job: a garrison");
+        int hungry = SettlementDays.target(record, null, SettlementRules.DEFAULT).total();
+        economy.change(BREAD, 1000);
+        int fed = SettlementDays.target(record, null, SettlementRules.DEFAULT).total();
+        economy.change(BREAD, -1000);
+        int floor = Math.min(SettlementRules.DEFAULT.prosperity().start(), fed);
+        context.assertTrue(hungry < fed, "an empty larder lowers the plain target");
+        context.assertEquals(Math.max(hungry, floor), SettlementDays.targetFor(record, null, SettlementRules.DEFAULT, outputs),
+                "hunger alone holds a garrison at its starting prosperity");
+        SettlementRecord cooks = record(Map.of("cook", 1));
+        context.assertTrue(!SettlementDays.isGarrison(cooks, null, job -> cook()), "a cook makes it a settlement that feeds itself");
+        context.assertEquals(SettlementDays.target(cooks, null, SettlementRules.DEFAULT).total(),
+                SettlementDays.targetFor(cooks, null, SettlementRules.DEFAULT, job -> cook()), "no floor once it has a food job");
+        context.complete();
+    }
+
+    private static JobOutput cook() {
+        return new JobOutput(Map.of(COOKED_MUTTON, 8), 6, JobOutput.DEFAULT_SCALE, Map.of(), List.of(), List.of(),
+                List.of(new JobOutput.Use(List.of(RAW_MEAT), 4)), false);
+    }
+
     private static Identifier loadedJob(TestContext context, NbtCompound saved, String job) {
         NbtCompound copy = saved.copy();
         copy.putString("Role", job);
@@ -233,7 +289,7 @@ public class SettlementGrowthTests {
 
     private static SettlementType type(Map<String, SettlementType.Staff> stage, Map<Identifier, Integer> needs, Map<String, String> outputs) {
         return new SettlementType(EREBOR, SettlementType.Kind.SETTLEMENT, List.of(HALL), List.of(), Optional.empty(), List.of(),
-                SettlementType.NameParts.NONE, Map.of(), List.of(), Map.of(), List.of(stage), Map.of(), List.of(needs), outputs);
+                SettlementType.NameParts.NONE, Map.of(), List.of(), Map.of(), List.of(stage), Map.of(), List.of(needs), outputs, Map.of());
     }
 
     private static SettlementRecord record(Map<String, Integer> residents) {

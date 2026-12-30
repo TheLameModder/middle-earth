@@ -8,13 +8,13 @@ import net.minecraft.util.Identifier;
 import net.sevenstars.middleearth.entity.EntityTypeTagsME;
 import net.sevenstars.middleearth.entity.beasts.cave_troll.CaveTrollEntity;
 import net.sevenstars.middleearth.features.npcs.NpcEntity;
-import net.sevenstars.middleearth.resources.StateSaverAndLoader;
+import net.sevenstars.middleearth.features.world.standing.Standing;
 import net.sevenstars.middleearth.resources.datas.common.AffinityLevel;
-import net.sevenstars.middleearth.resources.datas.common.DispositionType;
 import net.sevenstars.middleearth.resources.datas.factions.Faction;
 import net.sevenstars.middleearth.resources.datas.factions.data.FactionCreatures;
-import net.sevenstars.middleearth.resources.persistent_datas.PlayerData;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.UUID;
 
 public class NpcRelations {
 
@@ -61,16 +61,23 @@ public class NpcRelations {
         return npc.isPrisoner() || other instanceof NpcEntity otherNpc && otherNpc.isPrisoner();
     }
 
+    // By the player's standing as this NPC sees it, remembered until the player's standing stamp moves
     private static Relation ofPlayer(NpcEntity npc, PlayerEntity player) {
         if(player.getEntityWorld().isClient() || !player.canTakeDamage())
             return Relation.NEUTRAL;
-        PlayerData playerData = StateSaverAndLoader.findPlayerState(player);
-        Identifier playerFaction = playerData == null ? null : playerData.getFaction();
         Faction faction = npc.getFaction();
-        // Good factions leave a player who hasn't joined a faction alone
-        if(playerFaction == null)
-            return faction != null && faction.getDisposition() == DispositionType.GOOD ? Relation.NEUTRAL : Relation.ENEMY;
-        return ofFaction(faction, playerFaction);
+        if(faction == null)
+            return Relation.ENEMY;
+        long stamp = Standing.stampOf(player);
+        UUID settlement = npc.getSettlementLink().settlement();
+        StandingCache cache = npc.getStandingCache();
+        Relation held = cache.get(player.getUuid(), stamp, faction.getId(), settlement);
+        if(held != null)
+            return held;
+        Relation relation = Relation.of(Standing.tier(npc.getEntityWorld(), player, faction, settlement, npc.getUuid()));
+        if(stamp != 0)
+            cache.put(player.getUuid(), stamp, relation);
+        return relation;
     }
 
     private static Relation ofFaction(@Nullable Faction faction, @Nullable Identifier otherFaction) {

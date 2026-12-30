@@ -32,6 +32,15 @@ public final class GoodsBoxes {
         return world.getBlockEntity(pos) instanceof GoodsBoxBlockEntity box ? box.insert(template, count) : 0;
     }
 
+    /** How many of the stack the box at pos would take, changing nothing; 0 when pos is no goods box. */
+    public static int roomFor(World world, BlockPos pos, ItemStack stack) {
+        return world.getBlockEntity(pos) instanceof GoodsBoxBlockEntity box ? box.roomFor(stack) : 0;
+    }
+
+    public static boolean isGoodsBox(World world, BlockPos pos) {
+        return world.getBlockEntity(pos) instanceof GoodsBoxBlockEntity;
+    }
+
     /** Takes out up to count items, at most one stack a call; taking the last clears the box's lock. */
     public static ItemStack take(ServerWorld world, BlockPos pos, int count) {
         return world.getBlockEntity(pos) instanceof GoodsBoxBlockEntity box ? box.take(count) : ItemStack.EMPTY;

@@ -2,6 +2,7 @@ package net.sevenstars.middleearth.features.world.settlement;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registries;
@@ -28,6 +29,8 @@ import net.sevenstars.middleearth.block.special.beds.BedTag;
 import net.sevenstars.middleearth.features.npcs.NpcEntity;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJobs;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcTier;
+import net.sevenstars.middleearth.features.npcs.routine.StoreGoods;
+import net.sevenstars.middleearth.features.npcs.routine.RoutineSites;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
@@ -53,13 +56,17 @@ public final class Settlements {
 
     private Settlements() {}
 
+    private static final Map<RegistryKey<World>, StaffingRetries> DEATHS = new HashMap<>();
+
     public static void register() {
         ServerLifecycleEvents.SERVER_STARTED.register(Settlements::indexTypes);
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof NpcEntity npc && npc.getEntityWorld() instanceof ServerWorld world)
                 died(world, npc);
         });
+        ServerTickEvents.END_WORLD_TICK.register(Settlements::retryDeaths);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            DEATHS.clear();
             STORES.clear();
             QUEUED.clear();
             WAITING_FOR_AREA.clear();
@@ -167,13 +174,14 @@ public final class Settlements {
      * its stage still lacks (see fillBeds).
      */
     public static void surveyed(ServerWorld world, StructureStart start, List<StructureFeatureData.Bed> beds,
-                                List<StructureFeatureData.Marker> markers, List<StructureFeatureData.Station> stations, List<BlockPos> storeChests) {
+                                List<StructureFeatureData.Marker> markers, List<StructureFeatureData.Station> stations, List<BlockPos> storeChests,
+                                List<StoreGoods> storeGoods) {
         SettlementRecord record = forStart(world, start);
         if (record == null)
             return;
         boolean changed = false;
-        if (record.beds() != beds.size() || !record.storeChests().equals(storeChests)) {
-            record.setLayout(beds.size(), storeChests);
+        if (record.beds() != beds.size() || !record.storeChests().equals(storeChests) || !record.storeGoods().equals(storeGoods)) {
+            record.setLayout(beds.size(), storeChests, storeGoods);
             changed = true;
         }
         Set<String> workplaces = new TreeSet<>();
@@ -209,14 +217,19 @@ public final class Settlements {
             record.setStage(Math.max(record.stage(), type.startingStage(record.structure(), beds.size())));
             if (!type.staffing().isEmpty()) {
                 Registry<JobOutput> outputs = registries.getOrThrow(WorldRegistries.JOB_OUTPUT);
-                given = fillBeds(new ArrayList<>(openNests.keySet()), counted, type.staffingAt(record.stage()),
+                Set<String> workplaces = record.staff().workplaces();
+                given = fillBeds(new ArrayList<>(openNests.keySet()), counted, type.staffingAt(record.stage()), new BedRules(
                         job -> isFoodJob(outputs.get(MiddleEarth.id(job))),
+                        job -> converts(outputs.get(MiddleEarth.id(job))),
+                        (job, housed) -> isFed(outputs, job, housed, record),
                         // A bed only takes a job this place has a workplace for, so a quarters smith never lands where no forge rolled
                         (bed, job) -> {
                             String nestKind = openNests.get(bed);
-                            return SettlementDays.hasWorkplace(world.getServer(), job, record.staff().workplaces())
+                            boolean food = isFoodJob(outputs.get(MiddleEarth.id(job)));
+                            return SettlementDays.hasWorkplace(world.getServer(), job, workplaces)
+                                    && (!food || SettlementDays.hasFoodGround(world.getServer(), job, workplaces))
                                     && NpcJobs.fits(registries, MiddleEarth.id(job), BedTag.folkOf(registries, nestKind), nestKind);
-                        });
+                        }));
                 record.staff().setBedJobs(given);
             }
         }
@@ -239,34 +252,82 @@ public final class Settlements {
     }
 
     /**
-     * Hands the jobs a stage lacks to open beds, food jobs first and then in the staffing table's order. A bed only
-     * takes a job its nest fits (no smith in a guard bed); beds left over stay plain villagers.
+     * What decides who gets a bed. food: the job makes something edible. converts: it makes its food from another job's
+     * goods. fed: some job already housed here, named in the set, gives a converter its input. fits: the bed's nest and
+     * the place's workplaces allow the job.
      */
-    public static Map<BlockPos, String> fillBeds(List<BlockPos> open, Map<String, Integer> have, Map<String, Integer> want,
-                                                 Predicate<String> food, BiPredicate<BlockPos, String> fits) {
-        List<String> missing = new ArrayList<>();
+    public record BedRules(Predicate<String> food, Predicate<String> converts, BiPredicate<String, Set<String>> fed,
+                           BiPredicate<BlockPos, String> fits) {}
+
+    /**
+     * Hands the jobs a stage lacks to open beds: food producers first, then the converters that use their goods, then
+     * the rest, each round-robin in the staffing table's order. A bed only takes a job its nest fits (no smith in a
+     * guard bed), and a converter only comes once something here feeds it; beds left over stay plain villagers.
+     */
+    public static Map<BlockPos, String> fillBeds(List<BlockPos> open, Map<String, Integer> have, Map<String, Integer> want, BedRules rules) {
         List<String> jobs = new ArrayList<>(want.keySet());
-        jobs.sort(Comparator.comparing((String job) -> !food.test(job)).thenComparing(Comparator.naturalOrder()));
-        // Round-robin so a short supply of beds spreads over the food jobs instead of filling one
+        jobs.sort(Comparator.naturalOrder());
         int most = want.values().stream().mapToInt(Integer::intValue).max().orElse(0);
-        for (boolean foodRound : new boolean[]{true, false})
+        List<String> missing = new ArrayList<>();
+        // Round-robin so a short supply of beds spreads over a group's jobs instead of filling one
+        for (int group = 0; group < 3; group++)
             for (int round = 0; round < most; round++)
                 for (String job : jobs)
-                    if (food.test(job) == foodRound && round >= have.getOrDefault(job, 0) && round < want.get(job))
+                    if (fillGroup(job, rules) == group && round >= have.getOrDefault(job, 0) && round < want.get(job))
                         missing.add(job);
         List<BlockPos> beds = new ArrayList<>(open);
         beds.sort(Comparator.comparingLong(BlockPos::asLong));
+        Set<String> housed = new HashSet<>();
+        have.forEach((job, count) -> {
+            if (count > 0)
+                housed.add(job);
+        });
         Map<BlockPos, String> given = new LinkedHashMap<>();
-        for (String job : missing)
+        for (String job : missing) {
+            if (fillGroup(job, rules) == 1 && !rules.fed().test(job, housed))
+                continue;
             for (BlockPos bed : beds)
-                if (!given.containsKey(bed) && fits.test(bed, job)) {
+                if (!given.containsKey(bed) && rules.fits().test(bed, job)) {
                     given.put(bed, job);
+                    housed.add(job);
                     break;
                 }
+        }
         return given;
     }
 
-    private static boolean isFoodJob(@Nullable JobOutput output) {
+    // 0: makes food from the land, 1: makes food from other food, 2: everything else
+    private static int fillGroup(String job, BedRules rules) {
+        if (!rules.food().test(job))
+            return 2;
+        return rules.converts().test(job) ? 1 : 0;
+    }
+
+    private static boolean converts(@Nullable JobOutput output) {
+        return output != null && output.converts();
+    }
+
+    /**
+     * A converter's input is here: a housed job makes it, or the stores already hold it. A job that culls shares the
+     * hunters' grounds, so it needs a hunter or herdsman.
+     */
+    private static boolean isFed(Registry<JobOutput> outputs, String job, Set<String> housed, SettlementRecord record) {
+        JobOutput output = outputs.get(MiddleEarth.id(job));
+        if (output == null || !output.converts())
+            return true;
+        if (output.culls())
+            return housed.contains(HerdBook.HUNTER_JOB) || housed.contains(NpcJobs.HERDSMAN.getValue().getPath());
+        for (String other : housed) {
+            JobOutput producer = outputs.get(MiddleEarth.id(other));
+            if (producer != null && !producer.converts() && ConverterInputs.feeds(producer, output.uses(), SettlementNeeds.REGISTRY))
+                return true;
+        }
+        SettlementEconomy economy = record.economy();
+        return economy != null && ConverterInputs.share(output.uses(), 1, economy.stores, SettlementNeeds.REGISTRY) >= 1;
+    }
+
+    /** True for a job whose day yields something edible. */
+    public static boolean isFoodJob(@Nullable JobOutput output) {
         if (output == null)
             return false;
         for (Identifier item : output.items().keySet())
@@ -275,24 +336,29 @@ public final class Settlements {
         return false;
     }
 
-    /** The settlement whose structure holds this spot, if any. */
+    /**
+     * The settlement whose structure holds this spot, if any. Never loads a chunk, so it is also null while the chunk
+     * the structure starts in isn't loaded; callers that must not miss a settlement use {@link SettlementLookup#at}.
+     */
     public static @Nullable SettlementRecord containing(ServerWorld world, BlockPos pos) {
-        if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4))
-            return null;
-        StructureStart start = world.getStructureAccessor().getStructureContaining(pos, entry -> true);
-        return start == null || !start.hasChildren() ? null : forStart(world, start);
+        return SettlementLookup.at(world, pos).record();
+    }
+
+    /** True for a structure some settlement type lists, so one placed in the world gets a record. */
+    static boolean canHaveRecord(MinecraftServer server, Identifier structure) {
+        if (!indexed)
+            indexTypes(server);
+        return typeByStructure.containsKey(structure);
     }
 
     /** The job the first survey gave a bed its builder left open, if it gave one. */
-    public static Optional<Identifier> givenBedJob(ServerWorld world, BlockPos bed) {
-        SettlementRecord record = containing(world, bed);
+    public static Optional<Identifier> givenBedJob(@Nullable SettlementRecord record, BlockPos bed) {
         return record == null ? Optional.empty() : record.staff().bedJob(bed).map(MiddleEarth::id);
     }
 
     /** A newcomer's tier, rolled from its settlement stage's odds for the job and held to the type's cap. Novice anywhere else. */
-    public static NpcTier tierFor(ServerWorld world, BlockPos home, @Nullable Identifier job, Random random) {
-        SettlementRecord record = job == null ? null : containing(world, home);
-        SettlementType type = record == null ? null : typeOf(world.getServer(), record);
+    public static NpcTier tierFor(MinecraftServer server, @Nullable SettlementRecord record, @Nullable Identifier job, Random random) {
+        SettlementType type = record == null || job == null ? null : typeOf(server, record);
         if (type == null)
             return NpcTier.NOVICE;
         String key = residentKey(job);
@@ -301,19 +367,51 @@ public final class Settlements {
     }
 
     /** A nest settled an NPC: if a death had left its job empty here, the place is filled again. */
-    public static void arrived(ServerWorld world, BlockPos home, @Nullable Identifier job) {
-        SettlementRecord record = containing(world, home);
+    public static void arrived(ServerWorld world, @Nullable SettlementRecord record, @Nullable Identifier job) {
         if (record != null && record.staff().fill(residentKey(job)))
             markChanged(world, record);
     }
 
+    // An NPC that has looked up its settlement names it; otherwise the lookup waits for an unloaded start chunk
     private static void died(ServerWorld world, NpcEntity npc) {
         BlockPos host = npc.getHostPos();
         if (host == null)
             return;
-        SettlementRecord record = containing(world, host);
-        if (record != null && record.residentsCounted() && record.vacate(residentKey(npc.getJobId())))
+        String key = residentKey(npc.getJobId());
+        UUID linked = npc.getSettlementLink().settlement();
+        SettlementLookup.Result result = linked != null
+                ? new SettlementLookup.Result(true, get(world, linked), null)
+                : SettlementLookup.at(world, host);
+        if (result.known()) {
+            vacate(world, result.record(), key);
+            return;
+        }
+        UUID likely = result.likely() == null ? null : result.likely().id();
+        if (!deaths(world).add(host, key, likely, world.getTime(), entry -> dropped(world, entry)))
+            MiddleEarth.LOGGER.logError("Settlement death queue full in " + world.getRegistryKey().getValue()
+                    + "; settled the oldest by its likely record");
+    }
+
+    // A death that can't wait any longer opens its place in the record its lookup found by id, if there was one
+    private static void dropped(ServerWorld world, StaffingRetries.Pending entry) {
+        if (entry.likely() != null)
+            vacate(world, get(world, entry.likely()), entry.key());
+    }
+
+    private static void vacate(ServerWorld world, @Nullable SettlementRecord record, String key) {
+        if (record != null && record.residentsCounted() && record.vacate(key))
             markChanged(world, record);
+    }
+
+    private static StaffingRetries deaths(ServerWorld world) {
+        return DEATHS.computeIfAbsent(world.getRegistryKey(), key -> new StaffingRetries());
+    }
+
+    private static void retryDeaths(ServerWorld world) {
+        StaffingRetries queue = DEATHS.get(world.getRegistryKey());
+        if (queue != null)
+            queue.retry(world.getTime(), pos -> SettlementLookup.at(world, pos), (result, entry) -> vacate(world, result.record(), entry.key()),
+                    entry -> dropped(world, entry));
     }
 
     // Guard duties picked at spawn count as the guard they were housed as
@@ -357,8 +455,10 @@ public final class Settlements {
         SettlementDays.economyOf(record, SettlementRules.get(server));
         store.put(record);
         ServerWorld world = server.getWorld(dimension);
-        if (world != null)
+        if (world != null) {
             SettlementTicks.track(world, record);
+            RoutineSites.recordMade(world, center);
+        }
     }
 
     private static String pickName(MinecraftServer server, Identifier typeId, SettlementType type, UUID id) {

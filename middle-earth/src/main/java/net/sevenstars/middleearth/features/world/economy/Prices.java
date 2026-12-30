@@ -20,8 +20,8 @@ import java.util.function.Function;
 
 /**
  * A settlement's price for an item: base value x the faction's cheap/dear list x local supply x recent player trade
- * x standing x war. Buyers pay that plus the settlement's tax; sellers get sell_share of it, so the same place never
- * pays out more than it charges. Goods worth under a copper are sold in lots that come to at least one coin.
+ * x standing x war. Buyers pay that plus the settlement's tax; sellers get sell_share of it with standing inverted, so
+ * friends get better terms both ways and the same place never pays out more than it charges. Goods worth under a copper are sold in lots that come to at least one coin.
  */
 public final class Prices {
     public enum Side { BUY, SELL }
@@ -35,11 +35,15 @@ public final class Prices {
     /** lot items change hands for copper, of which tax goes to the treasury (buying only). */
     public record Quote(Side side, int lot, long copper, long tax, Parts parts) {}
 
-    /** Standing and war are 1.0 until reputation and warfare are built. */
+    /** standing is the trader's factor for one player (1.0 for nobody in particular); war is 1.0 until warfare is built. */
     public record Inputs(ItemValues values, SettlementRules rules, Function<String, @Nullable JobOutput> outputs, double standing, double war) {
         public static Inputs of(MinecraftServer server) {
             Registry<JobOutput> outputs = server.getRegistryManager().getOrThrow(WorldRegistries.JOB_OUTPUT);
             return new Inputs(ItemValues.get(), SettlementRules.get(server), job -> outputs.get(MiddleEarth.id(job)), 1.0, 1.0);
+        }
+
+        public Inputs withStanding(double factor) {
+            return new Inputs(values, rules, outputs, factor, war);
         }
     }
 
@@ -55,8 +59,10 @@ public final class Prices {
         ItemValues.Lists lists = in.values().lists(record.faction());
         double faction = (lists.cheap().contains(item) ? p.cheap() : 1.0) * (lists.dear().contains(item) ? p.dear() : 1.0);
         double nudge = 1.0 + economy.nudges.getOrDefault(Registries.ITEM.getId(item), 0.0);
+        // Standing is a discount when buying, so a seller gets its inverse: friends are paid more, the distrusted less
+        double standing = side == Side.BUY ? in.standing() : 1.0 / in.standing();
         Parts parts = new Parts(in.values().value(item).getAsDouble(), faction, supply(record, economy, item, p, in.outputs()),
-                nudge, in.standing(), in.war());
+                nudge, standing, in.war());
         double unit = parts.unit();
         if (side == Side.BUY) {
             int lot = unit >= 1 ? 1 : (int) Math.ceil(1 / unit - EPSILON);

@@ -1,8 +1,6 @@
 package net.sevenstars.middleearth.features.npcs.routine;
 
-import net.minecraft.inventory.Inventory;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.sevenstars.middleearth.features.npcs.classes.data.StationKind;
@@ -12,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 // Counted from inventories, not kept as a ledger, since players take from chests too
@@ -40,9 +39,17 @@ public final class SiteStock {
     }
 
     public @Nullable Holding nearest(ServerWorld world, BlockPos near, Predicate<Item> wanted, int count) {
+        return nearest(all(world), near, wanted, count);
+    }
+
+    public static @Nullable Holding nearest(List<Holding> held, BlockPos near, Predicate<Item> wanted, int count) {
+        return nearest(held, near, wanted, count, Set.of());
+    }
+
+    public static @Nullable Holding nearest(List<Holding> held, BlockPos near, Predicate<Item> wanted, int count, Set<BlockPos> leaveOut) {
         Holding best = null;
-        for(Holding holding : all(world)) {
-            if(holding.count() >= count && wanted.test(holding.item())
+        for(Holding holding : held) {
+            if(holding.count() >= count && wanted.test(holding.item()) && !leaveOut.contains(holding.place())
                     && (best == null || holding.place().getSquaredDistance(near) < best.place().getSquaredDistance(near)))
                 best = holding;
         }
@@ -64,15 +71,11 @@ public final class SiteStock {
         for(BlockPos place : places) {
             if(!RoutineSites.isLoaded(world, place.getX() >> 4, place.getZ() >> 4))
                 continue;
-            Inventory inventory = RoutineStores.inventoryAt(world, place);
-            if(inventory == null)
+            StoreView store = RoutineStores.storeAt(world, place, site.goodsAt(place));
+            if(store == null)
                 continue;
             Map<Item, Integer> items = new LinkedHashMap<>();
-            for(int slot = 0; slot < inventory.size(); slot++) {
-                ItemStack stack = inventory.getStack(slot);
-                if(!stack.isEmpty())
-                    items.merge(stack.getItem(), stack.getCount(), Integer::sum);
-            }
+            store.forEachHeld((stack, count) -> items.merge(stack.getItem(), count, Integer::sum));
             items.forEach((item, count) -> counted.add(new Holding(place, item, count)));
         }
         holdings = counted;

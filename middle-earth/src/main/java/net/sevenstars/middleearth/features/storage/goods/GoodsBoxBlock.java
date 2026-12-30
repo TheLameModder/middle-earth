@@ -28,7 +28,7 @@ import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A box that holds one kind of goods and shows it filling up: the open goods crate (ten stacks) and the basket (five).
+ * A box that holds one kind of goods and shows it filling up: the open goods crate (54 stacks) and the basket (five).
  * Using it with goods puts the held stack in, and a second use straight after puts in every matching stack the player
  * carries; an empty hand takes a stack back out, or one item when sneaking. Breaking it spills the contents.
  */
@@ -40,7 +40,7 @@ public class GoodsBoxBlock extends Block implements BlockEntityProvider {
 
     /** What a box holds and how its fill shows; the geometry the client draws on is in the box's model. */
     public enum Kind implements StringIdentifiable {
-        CRATE("crate", 10, 8, GoodsTags.CRATE_STORABLE, Block.createCuboidShape(0, 0, 0, 16, 14, 16)),
+        CRATE("crate", 54, 8, GoodsTags.CRATE_STORABLE, Block.createCuboidShape(0, 0, 0, 16, 14, 16)),
         BASKET("basket", 5, 5, GoodsTags.BASKET_STORABLE,
             VoxelShapes.union(Block.createCuboidShape(3, 0, 3, 13, 7, 13), Block.createCuboidShape(2, 7, 2, 14, 10, 14)));
 

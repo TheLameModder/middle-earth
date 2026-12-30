@@ -56,7 +56,7 @@ import java.util.UUID;
  */
 public class GoodsBoxTests {
     private static final BlockPos AT = new BlockPos(1, 1, 1);
-    private static final int STACK = 64, CRATE_APPLES = 10 * STACK;
+    private static final int STACK = 64, CRATE_APPLES = 54 * STACK;
     private static final String SPRITE_LIST = "assets/middle-earth/goods/sprites.json";
 
     private static GoodsBoxBlockEntity crate(TestContext context) {
@@ -122,7 +122,7 @@ public class GoodsBoxTests {
         crate.insert(new ItemStack(Items.APPLE), 1);
         context.assertTrue(world.getBlockState(pos).getComparatorOutput(world, pos, Direction.NORTH) == 1, "one apple reads 1");
         for (int i = 0; i < CRATE_APPLES / STACK; i++) crate.insert(new ItemStack(Items.APPLE, STACK), STACK);
-        context.assertTrue(crate.count() == CRATE_APPLES, "a crate holds ten stacks, found " + crate.count());
+        context.assertTrue(crate.count() == CRATE_APPLES, "a crate holds 54 stacks, found " + crate.count());
         context.assertTrue(world.getBlockState(pos).getComparatorOutput(world, pos, Direction.NORTH) == 15, "full reads 15");
         context.complete();
     }

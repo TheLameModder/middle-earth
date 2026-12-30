@@ -13,6 +13,8 @@ import net.minecraft.text.Text;
 import net.minecraft.text.TranslatableTextContent;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.features.cooking.CookingItems;
+import net.sevenstars.middleearth.features.cooking.CookingRecipes;
+import net.sevenstars.middleearth.features.cooking.recipe.CrockpotRecipe;
 import net.sevenstars.middleearth.features.curing.Cure;
 import net.sevenstars.middleearth.features.deepcreatures.DeepCreatures;
 import net.sevenstars.middleearth.features.dishes.DishIngredients;
@@ -39,6 +41,17 @@ public class DishTests {
         context.assertTrue(riders.matches(List.of(Items.CARROT, Items.POTATO, Items.MUTTON)), "extra ingredients are allowed");
         context.assertFalse(riders.matches(List.of(Items.MUTTON, Items.POTATO)), "a missing group fails");
         context.assertFalse(riders.matches(List.of()), "an empty pot fails");
+        context.complete();
+    }
+
+    // the pot makes one serving per serving of liquid, so a set count above one would never apply
+    @GameTest
+    public void everyCrockpotRecipeMakesOneItemPerServing(TestContext context) {
+        var recipes = context.getWorld().getRecipeManager().values().stream()
+            .filter(entry -> entry.value().getType() == CookingRecipes.CROCKPOT).toList();
+        context.assertFalse(recipes.isEmpty(), "crockpot recipes load");
+        recipes.forEach(entry -> context.assertTrue(((CrockpotRecipe) entry.value()).output.getCount() == 1,
+            entry.id().getValue() + " makes one item per serving"));
         context.complete();
     }
 

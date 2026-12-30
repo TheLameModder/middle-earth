@@ -3,6 +3,7 @@ package net.sevenstars.middleearth.features.world.placed;
 import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.enums.BedPart;
@@ -12,12 +13,14 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.WorldChunk;
 import net.sevenstars.middleearth.MiddleEarth;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -38,9 +41,13 @@ public final class PlacedBlocks {
     private PlacedBlocks() {
     }
 
+    /** Clearing a broken block's flags runs after every other break listener, so they all still see who placed it. */
+    public static final Identifier CLEAR_PHASE = MiddleEarth.id("placed_record");
+
     public static void register() {
         PlacedCommands.register();
-        PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
+        PlayerBlockBreakEvents.AFTER.addPhaseOrdering(Event.DEFAULT_PHASE, CLEAR_PHASE);
+        PlayerBlockBreakEvents.AFTER.register(CLEAR_PHASE, (world, player, pos, state, blockEntity) -> {
             if (world instanceof ServerWorld server) onBroken(server, pos, state);
         });
     }
@@ -92,6 +99,22 @@ public final class PlacedBlocks {
         clearAll(world, pos);
         BlockPos other = otherHalf(pos, state);
         if (other != null) clearAll(world, other);
+    }
+
+    /** The flagged spots a sapling growing at {@code pos} may turn into a tree: the 3x3 around it, for 2x2 trees. */
+    public static List<BlockPos> saplingsAt(World world, BlockPos pos, BlockState sapling) {
+        List<BlockPos> spots = new ArrayList<>();
+        for (BlockPos at : BlockPos.iterate(pos.add(-1, 0, -1), pos.add(1, 0, 1))) {
+            if (world.getBlockState(at).isOf(sapling.getBlock()) && isPlaced(world, at)) spots.add(at.toImmutable());
+        }
+        return spots;
+    }
+
+    /** A sapling grew: spots it turned into tree are natural now, so the tree is felled and gathered like any other. */
+    public static void onSaplingGrown(World world, List<BlockPos> spots, BlockState sapling) {
+        for (BlockPos at : spots) {
+            if (!world.getBlockState(at).isOf(sapling.getBlock())) clearAll(world, at);
+        }
     }
 
     /** A piston is about to move these blocks one step toward {@code toward} and destroy the broken ones. */

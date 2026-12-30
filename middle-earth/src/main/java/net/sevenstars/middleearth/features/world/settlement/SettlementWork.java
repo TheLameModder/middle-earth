@@ -28,7 +28,8 @@ public final class SettlementWork {
     /** A stack waiting to be put in the chests: one item with its components, and how many. */
     public record Lot(ItemStack stack, int count) {
         static final Codec<Lot> CODEC = RecordCodecBuilder.create(i -> i.group(
-                ItemStack.CODEC.fieldOf("stack").forGetter(Lot::stack),
+                // Lazy, so a record can be made in unit tests without the item registry
+                Codec.lazyInitialized(() -> ItemStack.CODEC).fieldOf("stack").forGetter(Lot::stack),
                 Codec.INT.fieldOf("count").forGetter(Lot::count)
         ).apply(i, Lot::new));
     }

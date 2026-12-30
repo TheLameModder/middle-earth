@@ -76,7 +76,8 @@ public final class WorldPlayerData {
         live.forEach((key, value) -> {
             Section section = SectionCodecs.get(key);
             if (section != null)
-                section.codec().encodeStart(NbtOps.INSTANCE, value).result().ifPresent(n -> sections.put(key, (NbtElement) n));
+                SectionEncoding.encodeInto(sections, key, section.codec(), value,
+                        e -> MiddleEarth.LOGGER.logError("Couldn't save player data section " + key + ", keeping the last saved copy: " + e));
         });
         NbtCompound nbt = new NbtCompound();
         nbt.putInt("version", VERSION);

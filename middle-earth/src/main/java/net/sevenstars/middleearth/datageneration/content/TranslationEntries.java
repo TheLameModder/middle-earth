@@ -1460,7 +1460,6 @@ public class TranslationEntries {
             put("brew.middle-earth.mulled_wine.from.rose_hip_wine", "Rose Hip Mulled Wine");
             put("brew.middle-earth.spiced_mead.from.mead", "Spiced Mead");
             put("brew.middle-earth.spiced_mead.from.beorns_mead", "Beorning Spiced Mead");
-            put("brew.middle-earth.athelas_mead.from.mead", "Athelas Mead");
             put("brew.middle-earth.hot_cider.from.cider", "Hot Cider");
             put("brew.middle-earth.dorwinion_spiced_wine.from.dorwinion_vintage", "Dorwinion Spiced Wine");
             put("effect.middle-earth.heady", "Heady");
@@ -1508,8 +1507,6 @@ public class TranslationEntries {
             put("brew.middle-earth.spiced_mead.base", "Spiced Mead");
             put("brew.middle-earth.hot_cider", "Hot Cider");
             put("brew.middle-earth.hot_cider.base", "Hot Cider");
-            put("brew.middle-earth.athelas_mead", "Athelas-infused Mead");
-            put("brew.middle-earth.athelas_mead.base", "Athelas-infused Mead");
             put("item.middle-earth.bottle_of", "Bottle of %s");
             put("rei.middle-earth.category.crockpot", "Crockpot");
             put("rei.middle-earth.category.roasting_spit", "Roasting Spit");

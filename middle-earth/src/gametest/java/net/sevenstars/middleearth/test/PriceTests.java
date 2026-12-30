@@ -132,12 +132,36 @@ public class PriceTests {
         SettlementDays.economyOf(record, RULES).taxRate = 0;
         for (double base = 0.05; base < 500; base *= 1.37) {
             ItemValues values = new ItemValues(Map.of(Items.IRON_INGOT, base), Map.of(), Set.of(), Map.of());
-            Prices.Inputs inputs = new Prices.Inputs(values, RULES, job -> null, 0.9, 1.0);
-            Prices.Quote buy = Prices.quote(inputs, record, Items.IRON_INGOT, Prices.Side.BUY).orElseThrow();
-            Prices.Quote sell = Prices.quote(inputs, record, Items.IRON_INGOT, Prices.Side.SELL).orElseThrow();
-            context.assertTrue(buy.copper() / (double) buy.lot() >= sell.copper() / (double) sell.lot(),
-                    "buying costs at least what selling pays, base " + base);
+            for (double standing : new double[]{0.9, 1.0, 1.1}) {
+                Prices.Inputs inputs = new Prices.Inputs(values, RULES, job -> null, standing, 1.0);
+                Prices.Quote buy = Prices.quote(inputs, record, Items.IRON_INGOT, Prices.Side.BUY).orElseThrow();
+                Prices.Quote sell = Prices.quote(inputs, record, Items.IRON_INGOT, Prices.Side.SELL).orElseThrow();
+                context.assertTrue(buy.copper() / (double) buy.lot() >= sell.copper() / (double) sell.lot(),
+                        "buying costs at least what selling pays, base " + base + ", standing " + standing);
+            }
         }
+        context.complete();
+    }
+
+    // Standing gives friends better terms both ways: Sworn pays less and is paid more, Wary the reverse
+    @GameTest
+    public void standingFavoursFriendsOnBothSides(TestContext context) {
+        ItemValues values = new ItemValues(Map.of(Items.IRON_INGOT, 100.0), Map.of(), Set.of(), Map.of());
+        SettlementRecord record = record(Map.of("villager", 3));
+        SettlementDays.economyOf(record, RULES).taxRate = 0;
+        long[] buy = new long[3];
+        long[] sell = new long[3];
+        double[] standings = {0.9, 1.0, 1.1};
+        for (int i = 0; i < standings.length; i++) {
+            Prices.Inputs inputs = new Prices.Inputs(values, RULES, job -> null, standings[i], 1.0);
+            buy[i] = Prices.quote(inputs, record, Items.IRON_INGOT, Prices.Side.BUY).orElseThrow().copper();
+            sell[i] = Prices.quote(inputs, record, Items.IRON_INGOT, Prices.Side.SELL).orElseThrow().copper();
+        }
+        context.assertTrue(buy[0] < buy[1] && buy[1] < buy[2], "Sworn pays least and Wary most: " + buy[0] + ", " + buy[1] + ", " + buy[2]);
+        context.assertTrue(sell[0] > sell[1] && sell[1] > sell[2], "Sworn is paid most and Wary least: " + sell[0] + ", " + sell[1] + ", " + sell[2]);
+        Prices.Inputs sworn = new Prices.Inputs(values, RULES, job -> null, 0.9, 1.0);
+        double paidFactor = Prices.quote(sworn, record, Items.IRON_INGOT, Prices.Side.SELL).orElseThrow().parts().standing();
+        context.assertTrue(Math.abs(paidFactor - 1 / 0.9) < 1e-9, "a Sworn seller's factor is 1 / 0.9, got " + paidFactor);
         context.complete();
     }
 

@@ -15,11 +15,12 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
+import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
 import net.minecraft.util.math.random.Random;
+import net.minecraft.world.World;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.client.appearance.AppearanceClient;
 import net.sevenstars.middleearth.client.appearance.HairPalettes;
@@ -46,7 +47,7 @@ import java.util.Locale;
 import java.util.function.IntConsumer;
 
 /**
- * The customisation screen: the character turning in a window on the left, with height and a randomise button
+ * The customisation screen: the character in a window on the left, turned with arrows, with height and a randomise button
  * under it, and on the right a row per choice (own skin or NPC skin, male or female, then every NPC layer), each
  * cycled with arrows through what the race's NPCs can have. Opened after onboarding and by the race kits and the
  * mirror. The look being chosen shows on the player in the world while this is open; Apply sends it to the server.
@@ -64,9 +65,12 @@ public class AppearanceScreen extends Screen {
     private static final int PANEL_TW = 169, PANEL_TH = 207, CORNER = 4, EDGE_U = 8, EDGE_V = 100;
     private static final int PREVIEW_X = 8, PREVIEW_Y = 18, PREVIEW_W = 96, PREVIEW_H = 140;
     private static final int COLUMN_X = 112, COLUMN_W = 190, LABEL_W = 64, ROW_Y = 18, ROW_STEP = 21, ROWS = 10;
-    private static final int BUTTON_W = 52, BUTTON_H = 18, SCREEN_MARGIN = 4, UNITS_W = 20;
+    private static final int BUTTON_W = 52, BUTTON_H = 18, SCREEN_MARGIN = 4;
+    // Below the feet, and above the tallest head for hair and headgear
+    private static final int FOOT_GAP = 5, HEAD_ROOM = 14;
+    private static final EntityCategories[] BODIES = {EntityCategories.MALE, EntityCategories.FEMALE};
     private static final int TEXT_COLOR = 0xFF000000, GREYED = 0xFF7A7A7A, FILL = 0xFFC6C6C6, LIGHT = 0xFFFFFFFF, SHADE = 0xFF555555;
-    private static final float FRONT = 180, SPIN = 24, STEP = 30;
+    private static final float FRONT = 180, STEP = 30;
     private static final Quaternionf VIEW = new Quaternionf().rotationXYZ(0.12F, 0, (float) Math.PI);
     private static final String[] PREFIXES = {"body_", "head_", "eye_", "eyebrow_", "ear_", "nose_", "scar_", "feet_", "hair_", "beard_"};
 
@@ -87,14 +91,14 @@ public class AppearanceScreen extends Screen {
     private PlayerAppearance look;
     @Nullable private HairPalettes palettes;
     private final List<Row> rows = new ArrayList<>();
-    private ButtonWidget applyButton, cancelButton, randomButton, unitsButton, turnLeft, turnRight, turnReset;
+    private ButtonWidget applyButton, cancelButton, randomButton, turnLeft, turnRight, turnReset;
     private HeightSlider heightSlider;
     @Nullable private float[] heightRange;
     private int x, y, panelW, panelH;
     private float scale = 1;
     private float angle = FRONT;
-    private boolean spinning = true;
-    private long lastFrame;
+    private float tallest;
+    private MutableText peopleSkin = Text.empty();
 
     /** Opens the screen on the client's own thread (it is asked for from the network thread). */
     public static void open(String race, boolean onboarding) {
@@ -141,6 +145,8 @@ public class AppearanceScreen extends Screen {
         if (options == null && client != null && client.world != null) {
             options = AppearanceOptions.of(client.world, raceId);
             race = RaceLookup.getRace(client.world, raceId);
+            tallest = tallestPlayerHeight(client.world);
+            peopleSkin = raceName(race, raceId);
             PlayerAppearance current = onboarding || client.player == null ? null : PlayerAppearance.of(client.player);
             look = current != null ? options.normalise(current) : roll(true);
             if (look == null) {
@@ -152,7 +158,7 @@ public class AppearanceScreen extends Screen {
         AppearanceClient.setPreview(look);
         rows.clear();
         rows.add(new Row("skin_mode", by -> set(look.withOwnSkin(!look.ownSkin())),
-            () -> Text.translatable(KEY + (look.ownSkin() ? ".own_skin" : ".npc_skin")), () -> true));
+            () -> look.ownSkin() ? Text.translatable(KEY + ".own_skin") : peopleSkin, () -> true));
         rows.add(new Row("sex", by -> set(look.withFemale(!look.female())),
             () -> Text.translatable(KEY + (look.female() ? ".female" : ".male")),
             () -> options.hasCategory(EntityCategories.MALE) && options.hasCategory(EntityCategories.FEMALE)));
@@ -189,19 +195,12 @@ public class AppearanceScreen extends Screen {
         int centre = x + PREVIEW_X + PREVIEW_W / 2;
         turnLeft = addDrawableChild(ButtonWidget.builder(Text.translatable(KEY + ".turn_left"), b -> turn(STEP))
             .dimensions(centre - 5 - 14, turnY, 14, 9).build());
-        turnReset = addDrawableChild(ButtonWidget.builder(Text.translatable(KEY + ".turn_reset"), b -> {
-            angle = FRONT;
-            spinning = true;
-        }).dimensions(centre - 3, turnY + 2, 6, 6).build());
+        turnReset = addDrawableChild(ButtonWidget.builder(Text.translatable(KEY + ".turn_reset"), b -> angle = FRONT)
+            .dimensions(centre - 3, turnY + 2, 6, 6).build());
         turnRight = addDrawableChild(ButtonWidget.builder(Text.translatable(KEY + ".turn_right"), b -> turn(-STEP))
             .dimensions(centre + 5, turnY, 14, 9).build());
 
-        heightSlider = addDrawableChild(new HeightSlider(x + PREVIEW_X, turnY + 13, PREVIEW_W - UNITS_W - 2, 16));
-        unitsButton = addDrawableChild(ButtonWidget.builder(unitsLabel(), b -> {
-            HeightUnits.toggle();
-            b.setMessage(unitsLabel());
-            heightSlider.sync();
-        }).dimensions(x + PREVIEW_X + PREVIEW_W - UNITS_W, turnY + 13, UNITS_W, 16).build());
+        heightSlider = addDrawableChild(new HeightSlider(x + PREVIEW_X, turnY + 13, PREVIEW_W, 16));
         randomButton = addDrawableChild(ButtonWidget.builder(Text.translatable(KEY + ".randomise"), b -> {
             PlayerAppearance rolled = roll(look.ownSkin());
             if (rolled != null) {
@@ -348,12 +347,30 @@ public class AppearanceScreen extends Screen {
         }
     }
 
-    private static Text unitsLabel() {
-        return HeightUnits.metric() ? Text.translatableWithFallback(KEY + ".units_cm", "cm") : Text.translatableWithFallback(KEY + ".units_ft", "ft");
+    // The race being chosen, by its own name; a race with no name falls back to its id in words
+    private static MutableText raceName(@Nullable Race race, Identifier raceId) {
+        String key = race != null ? race.getTranslatableKey() : "race." + raceId.toTranslationKey();
+        return Text.translatableWithFallback(key, words(raceId.getPath()));
+    }
+
+    // The tallest height any player race allows, from the race data, so every look is drawn to the one scale
+    private static float tallestPlayerHeight(@Nullable World world) {
+        float tallest = 0;
+        if (world == null) {
+            return tallest;
+        }
+        for (Race each : RaceLookup.getAllRaces(world)) {
+            for (EntityCategories body : BODIES) {
+                float[] range = AppearanceOptions.playerHeightRange(each, body);
+                if (range != null) {
+                    tallest = Math.max(tallest, range[1]);
+                }
+            }
+        }
+        return tallest;
     }
 
     private void turn(float by) {
-        spinning = false;
         angle += by;
     }
 
@@ -393,10 +410,6 @@ public class AppearanceScreen extends Screen {
         heightSlider.visible = heightRange != null;
         if (heightSlider.visible) {
             heightSlider.render(context, mouseX, mouseY, delta);
-        }
-        unitsButton.visible = heightSlider.visible;
-        if (unitsButton.visible) {
-            unitsButton.render(context, mouseX, mouseY, delta);
         }
         randomButton.render(context, mouseX, mouseY, delta);
 
@@ -488,18 +501,15 @@ public class AppearanceScreen extends Screen {
             button.getWidth(), button.getHeight(), 256, 256);
     }
 
-    /** The player in the window, whole, turning; wearing the look chosen here (AppearanceFeatureRenderer). */
+    /**
+     * The player in the window, wearing the look chosen here (AppearanceFeatureRenderer). Every look is drawn to one
+     * scale, set by the tallest player height, so the slider visibly changes the body and every race stands on one line.
+     */
     private void drawCharacter(DrawContext context, float delta) {
         ClientPlayerEntity player = client == null ? null : client.player;
         if (player == null) {
             return;
         }
-        long now = Util.getMeasuringTimeMs();
-        if (spinning && lastFrame != 0) {
-            angle += SPIN * (now - lastFrame) / 1000F;
-        }
-        lastFrame = now;
-
         EntityRenderer<? super ClientPlayerEntity, ?> renderer = client.getEntityRenderDispatcher().getRenderer(player);
         EntityRenderState state = renderer.getAndUpdateRenderState(player, delta);
         if (!(state instanceof PlayerEntityRenderState playerState)) {
@@ -510,13 +520,12 @@ public class AppearanceScreen extends Screen {
         playerState.pitch = 0;
         playerState.displayName = null;
 
-        float height = player.getHeight();
-        float scale = (PREVIEW_H - 10) / Math.max(height, 0.5F);
-        double current = player.getAttributeValue(net.minecraft.entity.attribute.EntityAttributes.SCALE);
-        if (look.height() > 0 && current > 0) {
-            scale *= (float) (look.height() / current);
-        }
-        Vector3f lift = new Vector3f(0, height / 2, 0);
+        float current = (float) player.getAttributeValue(EntityAttributes.SCALE);
+        float shown = look.height() > 0 ? look.height() : current;
+        // the standing height, not the pose's: a swimming or crawling player's box is a third of it
+        float standing = current * HeightUnits.BLOCKS_AT_SCALE_ONE;
+        float scale = PreviewFit.pixelsPerBlock(shown, tallest, standing, PREVIEW_H - FOOT_GAP - HEAD_ROOM);
+        Vector3f lift = new Vector3f(0, PreviewFit.lift(scale, PREVIEW_H, FOOT_GAP), 0);
         // Entities are placed in window space, outside the panel's scaling.
         int left = Math.round((x + PREVIEW_X) * this.scale), top = Math.round((y + PREVIEW_Y) * this.scale);
         int right = Math.round((x + PREVIEW_X + PREVIEW_W) * this.scale), bottom = Math.round((y + PREVIEW_Y + PREVIEW_H) * this.scale);
@@ -591,7 +600,7 @@ public class AppearanceScreen extends Screen {
 
         @Override
         protected void updateMessage() {
-            setMessage(Text.translatable(KEY + ".height", HeightUnits.format(look == null ? 0F : look.height())));
+            setMessage(Text.translatable(KEY + ".height", Text.translatable(KEY + ".blocks", HeightUnits.blocks(look == null ? 0F : look.height()))));
         }
 
         @Override

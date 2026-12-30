@@ -1,9 +1,0 @@
-{
-  "multipart": [
-    {
-      "apply": {
-        "model": "middle-earth:block/big_keg_part"
-      }
-    }
-  ]
-}

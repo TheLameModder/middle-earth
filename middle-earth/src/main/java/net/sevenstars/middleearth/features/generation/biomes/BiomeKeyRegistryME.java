@@ -239,6 +239,7 @@ public class BiomeKeyRegistryME extends BiomeKeys {
     public static final RegistryKey<Biome> PELENNOR_FIELDS = register("pelennor_fields");
     public static final RegistryKey<Biome> PELENNOR_WHEAT_FIELD = register("pelennor_wheat_field");
     public static final RegistryKey<Biome> POND = register("pond");
+    public static final RegistryKey<Biome> MIRRORMERE_LAKE = register("mirrormere_lake");
     public static final RegistryKey<Biome> RHUN = register("rhun");
     public static final RegistryKey<Biome> RHUN_FIELD = register("rhun_field");
     public static final RegistryKey<Biome> RHUN_FOREST = register("rhun_forest");

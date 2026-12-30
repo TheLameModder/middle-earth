@@ -127,6 +127,8 @@ public class NpcRoutine {
     private boolean toBed = false;
     private @Nullable BlockPos meetSeat = null;
     private int carriedCount = 1;
+    // What travels with the load in hand, like a kill's hide and bone; put away with it or dropped with it
+    private final List<ItemStack> carriedExtras = new ArrayList<>();
     // Taken out of a store, so it's put back or dropped rather than lost
     private boolean carriedFromStore = false;
     private boolean homeward = false;
@@ -819,6 +821,11 @@ public class NpcRoutine {
                 world.spawnEntity(new ItemEntity(world, npc.getX(), npc.getY(), npc.getZ(), left));
             }
         }
+        if(npc.getHostPos() != null)
+            for(ItemStack extra : carriedExtras)
+                world.spawnEntity(new ItemEntity(world, npc.getX(), npc.getY(), npc.getZ(), extra));
+        carriedExtras.clear();
+        dropOff = null;
         carried = null;
         carriedBrew = null;
         carriedCount = 1;
@@ -943,6 +950,15 @@ public class NpcRoutine {
 
     void setCarriedCount(int carriedCount) {
         this.carriedCount = carriedCount;
+    }
+
+    List<ItemStack> carriedExtras() {
+        return carriedExtras;
+    }
+
+    void carryExtras(List<ItemStack> extras) {
+        carriedExtras.clear();
+        carriedExtras.addAll(extras);
     }
 
     void setDropOff(@Nullable BlockPos dropOff) {

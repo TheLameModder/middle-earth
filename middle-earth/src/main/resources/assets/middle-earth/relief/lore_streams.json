@@ -3,9 +3,17 @@
  "streams": [
   {
    "name": "Mirrormere inflow",
+   "banks": {
+    "reach": 32
+   },
+   "water": {
+    "half_width": 2,
+    "end_half_width": 3,
+    "widen_over": 300
+   },
    "cave": {
     "depth": 12,
-    "half_width": 2.5,
+    "half_width": 3,
     "roof": 4.5
    },
    "points": [

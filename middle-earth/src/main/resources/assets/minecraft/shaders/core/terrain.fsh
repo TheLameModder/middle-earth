@@ -168,12 +168,17 @@ void main() {
         if (abs(meWaterN.y) > 0.5) {
             vec4 ripple = me_water_ripple(meWater, meRel, meLocal.xz, ddx.xz, ddy.xz, meShore);
             surfaceN = ripple.xyz;
-            white = ripple.w;
+            // and the churn where a fall lands
+            white = max(ripple.w, me_water_foot(meRel - CameraOffset));
             whiteMix = 0.85;
             texel = floor(meLocal.xz * 16.0);
         } else {
-            white = me_water_fall(meLocal, meWaterN, ddx, ddy, length(meRel));
-            whiteMix = 0.3;
+            vec2 fall = me_water_fall(meLocal, meWaterN, ddx, ddy, length(meRel), meRel - CameraOffset);
+            white = fall.x;
+            whiteMix = 0.5;
+            // falling water: a little darker and denser than the river it came from
+            color.rgb *= 1.0 - 0.15 * fall.y;
+            color.a = mix(color.a, max(color.a, 0.82), fall.y);
             texel = floor(vec2(abs(meWaterN.x) > abs(meWaterN.z) ? meLocal.z : meLocal.x, meLocal.y) * 16.0);
         }
         if (white > 0.0) {

@@ -48,7 +48,9 @@ import net.sevenstars.middleearth.datageneration.content.ModelsME;
 import net.sevenstars.middleearth.datageneration.content.models.*;
 import net.sevenstars.middleearth.datageneration.content.tags.LeavesSets;
 import net.sevenstars.middleearth.features.generation.worldfeatures.tree.parts.BranchBlock;
+import net.sevenstars.middleearth.features.storage.StorageBlocks;
 
+import java.util.List;
 import java.util.Objects;
 
 import static net.minecraft.client.data.BlockStateModelGenerator.*;
@@ -775,23 +777,19 @@ public class BlockModelProvider extends FabricModelProvider {
         blockStateModelGenerator.registerCrop(FarmingBlocks.LETTUCE_CROP, LettuceCropBlock.AGE, 0, 1, 2, 3);
         blockStateModelGenerator.registerCrop(FarmingBlocks.ONION_CROP, OnionCropBlock.AGE, 0, 1, 2, 3);
 
-        //CLUSTERS
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.GLOWSTONE_CLUSTER);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.SMALL_GLOWSTONE_BUD);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.MEDIUM_GLOWSTONE_BUD);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.LARGE_GLOWSTONE_BUD);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.RED_AGATE_CLUSTER);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.SMALL_RED_AGATE_BUD);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.MEDIUM_RED_AGATE_BUD);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.LARGE_RED_AGATE_BUD);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.CITRINE_CLUSTER);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.SMALL_CITRINE_BUD);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.MEDIUM_CITRINE_BUD);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.LARGE_CITRINE_BUD);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.QUARTZ_CLUSTER);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.SMALL_QUARTZ_BUD);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.MEDIUM_QUARTZ_BUD);
-        blockStateModelGenerator.registerAmethyst(BlockRegistryME.LARGE_QUARTZ_BUD);
+        // Clusters and buds: a cross-shaped block shown in hand as its own flat icon
+        for (Block crystal : List.of(
+            BlockRegistryME.GLOWSTONE_CLUSTER, BlockRegistryME.SMALL_GLOWSTONE_BUD,
+            BlockRegistryME.MEDIUM_GLOWSTONE_BUD, BlockRegistryME.LARGE_GLOWSTONE_BUD,
+            BlockRegistryME.RED_AGATE_CLUSTER, BlockRegistryME.SMALL_RED_AGATE_BUD,
+            BlockRegistryME.MEDIUM_RED_AGATE_BUD, BlockRegistryME.LARGE_RED_AGATE_BUD,
+            BlockRegistryME.CITRINE_CLUSTER, BlockRegistryME.SMALL_CITRINE_BUD,
+            BlockRegistryME.MEDIUM_CITRINE_BUD, BlockRegistryME.LARGE_CITRINE_BUD,
+            BlockRegistryME.QUARTZ_CLUSTER, BlockRegistryME.SMALL_QUARTZ_BUD,
+            BlockRegistryME.MEDIUM_QUARTZ_BUD, BlockRegistryME.LARGE_QUARTZ_BUD)) {
+            blockStateModelGenerator.registerAmethyst(crystal);
+            blockStateModelGenerator.registerItemModel(crystal.asItem());
+        }
 
         registerLargeDoor(blockStateModelGenerator, (LargeDoorBlock) DecorativeBlockRegistryME.BLUE_HOBBIT_DOOR, LargeDoor2x2.PART);
         registerLargeDoor(blockStateModelGenerator, (LargeDoorBlock) DecorativeBlockRegistryME.GREEN_HOBBIT_DOOR, LargeDoor2x2.PART);
@@ -895,6 +893,15 @@ public class BlockModelProvider extends FabricModelProvider {
         registerDirtPath(blockStateModelGenerator, BlockRegistryME.LOAM, BlockRegistryME.LOAM_PATH);
         registerDirtPath(blockStateModelGenerator, BlockRegistryME.PEAT, BlockRegistryME.PEAT_PATH);
         registerDirtPath(blockStateModelGenerator, BlockRegistryME.SILT, BlockRegistryME.SILT_PATH);
+
+        // the goods boxes keep their authored models; the block item's definition follows from the state
+        blockStateModelGenerator.registerSimpleState(StorageBlocks.GOODS_CRATE);
+        blockStateModelGenerator.registerSimpleState(StorageBlocks.GOODS_BASKET);
+        WorldBlockModels.register(blockStateModelGenerator, this);
+        AuthoredBlockStates.register(blockStateModelGenerator);
+        SmithingBlockModels.register(blockStateModelGenerator);
+        StatueBlockModels.register(blockStateModelGenerator);
+        DecorBlockModels.register(blockStateModelGenerator);
     }
 
     @Override

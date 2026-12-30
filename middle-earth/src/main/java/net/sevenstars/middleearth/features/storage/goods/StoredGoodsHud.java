@@ -13,8 +13,9 @@ import java.util.List;
 
 /**
  * The crosshair readout for blocks that hold one kind of goods: the item's icon over its name and count, or "Empty".
- * Pots are read from vanilla's decorated-pot block entity, which the mod's jugs, jars, amphorae and vases share. The
- * view is built on the server when the player's client asks about what it looks at, so nothing extra is synced.
+ * Goods crates and baskets are read from their own contents; pots from vanilla's decorated-pot block entity, which the
+ * mod's jugs, jars, amphorae and vases share. The view is built on the server when the player's client asks about what
+ * it looks at, so nothing extra is synced.
  */
 public final class StoredGoodsHud {
     private static final String HUD = "hud." + MiddleEarth.MOD_ID + ".stored_goods.";
@@ -28,6 +29,9 @@ public final class StoredGoodsHud {
 
     /** The readout for a block entity that stores goods, or null for any other and for a pot whose loot isn't rolled. */
     public static @Nullable HudView view(@Nullable BlockEntity blockEntity) {
+        if (blockEntity instanceof GoodsBoxBlockEntity box) {
+            return box.isEmpty() ? of(ItemStack.EMPTY, 0) : of(new ItemStack(box.item()), box.count());
+        }
         if (blockEntity instanceof DecoratedPotBlockEntity pot) {
             // reading the stack would roll a ruin pot's loot, and "Empty" would be untrue before it is rolled
             if (pot.getLootTable() != null) return null;

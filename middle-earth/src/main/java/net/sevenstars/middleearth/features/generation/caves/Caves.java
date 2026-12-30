@@ -6,6 +6,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.world.gen.GenerationStep;
+import net.minecraft.world.gen.feature.DefaultFeatureConfig;
 import net.minecraft.world.gen.feature.Feature;
 import net.sevenstars.middleearth.features.generation.biomes.BiomeKeyRegistryME;
 import net.minecraft.registry.Registry;
@@ -16,7 +17,7 @@ import net.sevenstars.middleearth.features.generation.worldfeatures.underground.
 public class Caves {
     public static final StructureType<MistyDwarfMineStructure> MISTY_DWARF_MINE = () -> MistyDwarfMineStructure.CODEC;
 
-    public static final Feature<?> MISTY_MINE_MITHRIL = new MistyMineMithrilFeature();
+    public static final Feature<DefaultFeatureConfig> MISTY_MINE_MITHRIL = new MistyMineMithrilFeature();
 
     public static void register() {
         Registry.register(Registries.STRUCTURE_TYPE, MiddleEarth.id("misty_dwarf_mine"), MISTY_DWARF_MINE);

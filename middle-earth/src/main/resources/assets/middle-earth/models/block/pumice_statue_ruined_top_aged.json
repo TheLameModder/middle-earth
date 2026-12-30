@@ -1,7 +1,0 @@
-{
-  "parent": "middle-earth:block/pumice_statue_ruined_top",
-  "textures": {
-    "0": "middle-earth:block/pumice_statue_ruined_aged",
-    "particle": "middle-earth:block/pumice_statue_ruined_aged"
-  }
-}

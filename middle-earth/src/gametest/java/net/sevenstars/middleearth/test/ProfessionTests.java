@@ -4,7 +4,11 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnReason;
+import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.storage.NbtReadView;
 import net.minecraft.storage.NbtWriteView;
@@ -19,6 +23,9 @@ import net.sevenstars.middleearth.features.npcs.jobs.JobKind;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJob;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJobs;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcTier;
+import net.sevenstars.middleearth.features.npcs.routine.HuntYields;
+import net.sevenstars.middleearth.features.npcs.routine.RoutineGame;
+import net.sevenstars.middleearth.features.npcs.routine.RoutineStores;
 import net.sevenstars.middleearth.features.world.settlement.JobOutput;
 import net.sevenstars.middleearth.features.world.settlement.SettlementDays;
 import net.sevenstars.middleearth.features.world.settlement.SettlementEconomy;
@@ -151,6 +158,30 @@ public class ProfessionTests {
     private static SettlementType type(Map<String, SettlementType.Staff> stage, Map<String, NpcTier> caps) {
         return new SettlementType(EREBOR, SettlementType.Kind.SETTLEMENT, List.of(HALL), List.of(), Optional.empty(), List.of(),
                 SettlementType.NameParts.NONE, Map.of(), List.of(), Map.of(), List.of(stage), caps, List.of(), Map.of());
+    }
+
+    @GameTest
+    public void huntYieldsComeFromData(TestContext context) {
+        List<ItemStack> cow = HuntYields.loadOf(EntityType.COW);
+        context.assertEquals(3, cow.size(), "a cow yields meat, hide and bone");
+        context.assertTrue(ItemStack.areEqual(cow.getFirst(), new ItemStack(Items.BEEF, 3)), "the beef is carried in hand");
+        context.assertTrue(ItemStack.areEqual(cow.get(1), new ItemStack(Items.LEATHER, 2)), "two leather travel with it");
+        List<ItemStack> zombie = HuntYields.loadOf(EntityType.ZOMBIE);
+        context.assertEquals(1, zombie.size(), "no file: the meat alone");
+        context.assertTrue(zombie.getFirst().isOf(RoutineGame.meatOf(EntityType.ZOMBIE)), "the meat its code gives");
+        context.complete();
+    }
+
+    @GameTest
+    public void aStoreTakesWhatFitsItsStacks(TestContext context) {
+        SimpleInventory store = new SimpleInventory(2);
+        store.setStack(0, new ItemStack(Items.BEEF, 60));
+        store.setStack(1, new ItemStack(Items.LEATHER, 64));
+        context.assertTrue(RoutineStores.hasRoomFor(store, new ItemStack(Items.BEEF, 3)), "a short beef stack still takes beef");
+        context.assertFalse(RoutineStores.hasRoomFor(store, new ItemStack(Items.MUTTON, 2)), "no free slot for mutton");
+        store.setStack(0, new ItemStack(Items.BEEF, 64));
+        context.assertFalse(RoutineStores.hasRoomFor(store, new ItemStack(Items.BEEF, 1)), "a full beef stack takes no more");
+        context.complete();
     }
 
     private static SettlementRecord record(Map<String, Integer> residents) {

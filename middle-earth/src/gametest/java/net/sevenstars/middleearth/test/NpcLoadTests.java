@@ -5,10 +5,12 @@ import net.minecraft.block.Blocks;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.PlayerManager;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.GameMode;
 import net.sevenstars.middleearth.entity.EntitiesME;
 import net.sevenstars.middleearth.features.npcs.NpcEntity;
@@ -27,9 +29,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import java.util.concurrent.locks.LockSupport;
 
 /** NPC detail by distance and view range, spectators as viewers, waking for a nearby enemy, cue pacing, and the shared path queue. */
 public class NpcLoadTests {
+    // The test server never sets a view distance, so this one stands in while the live numbers are read
+    private static final int TEST_VIEW_CHUNKS = 10;
+
     @GameTest
     public void bandsFollowThePreset(TestContext context) {
         PerformancePreset standard = PerformancePreset.STANDARD;
@@ -60,10 +66,17 @@ public class NpcLoadTests {
             }
         }
         context.assertEquals(NpcDetail.TRACKING_CHUNKS, EntitiesME.NPC.getMaxTrackDistance(), "npcs are tracked to 8 chunks");
-        int live = NpcDetail.viewBlocks(context.getWorld().getServer());
-        context.assertTrue(live > 0 && live <= NpcDetail.TRACKING_CHUNKS * 16 * 5 && live <= context.getWorld().getServer().getPlayerManager().getViewDistance() * 16,
-                "the live server's npc view distance follows tracking and view distance: " + live);
-        context.assertTrue(NpcDetail.heldEdge(Performance.current(), context.getWorld().getServer()) >= live + NpcDetail.HELD_MARGIN, "and nothing in it is held");
+        PlayerManager players = context.getWorld().getServer().getPlayerManager();
+        int was = players.getViewDistance();
+        players.setViewDistance(TEST_VIEW_CHUNKS);
+        try {
+            int live = NpcDetail.viewBlocks(context.getWorld().getServer());
+            context.assertTrue(live > 0 && live <= NpcDetail.TRACKING_CHUNKS * 16 * 5 && live <= players.getViewDistance() * 16,
+                    "the live server's npc view distance follows tracking and view distance: " + live);
+            context.assertTrue(NpcDetail.heldEdge(Performance.current(), context.getWorld().getServer()) >= live + NpcDetail.HELD_MARGIN, "and nothing in it is held");
+        } finally {
+            players.setViewDistance(was);
+        }
         context.complete();
     }
 
@@ -185,8 +198,8 @@ public class NpcLoadTests {
         context.complete();
     }
 
-    // Its own environment runs it in a batch of its own, so no other test's players are about
-    @GameTest(maxTicks = 60, environment = "middle-earth-test:npc_detail_alone")
+    // An environment of its own runs it in a batch of its own, so no other test's players are about
+    @GameTest(maxTicks = 60, environment = "middle-earth-test:npc_detail_band")
     public void npcBandFollowsDistanceUntilAttacked(TestContext context) {
         NpcEntity npc = context.spawnEntity(EntitiesME.NPC, new BlockPos(1, 2, 1));
         // A classless npc removes itself where no biome gives it one, and a monster-group mob with no player near despawns
@@ -227,8 +240,8 @@ public class NpcLoadTests {
     }
 
     // A wall with its ends 20 blocks either side: a 16-block hop search dead-ends, a full-length one goes round.
-    // Its own environment, so the only player is the one this test puts at reduced range
-    @GameTest(maxTicks = 80, environment = "middle-earth-test:npc_detail_alone")
+    // An environment of its own, so the only player is the one this test puts at reduced range
+    @GameTest(maxTicks = 500, environment = "middle-earth-test:npc_detail_reduced")
     public void aReducedNpcFindsTheWayRound(TestContext context) {
         for (int x = -2; x <= 42; x++)
             for (int z = -2; z <= 8; z++) {
@@ -236,11 +249,17 @@ public class NpcLoadTests {
                 for (int y = 2; y <= 4; y++)
                     context.setBlockState(new BlockPos(x, y, z), z == 4 && x >= 1 && x <= 39 ? Blocks.STONE.getDefaultState() : Blocks.AIR.getDefaultState());
             }
+        // The npc stands outside the test's own area, where entities only tick in forced chunks
+        ChunkPos middle = new ChunkPos(context.getAbsolutePos(new BlockPos(20, 2, 2)));
+        List<ChunkPos> forced = ChunkPos.stream(middle, 1).filter(chunk -> context.getWorld().setChunkForced(chunk.x, chunk.z, true)).toList();
         NpcEntity npc = npc(context, "longbeards.erebor.militia", new BlockPos(20, 2, 2));
         ServerPlayerEntity player = context.createMockCreativeServerPlayerInWorld();
         player.refreshPositionAndAngles(context.getAbsolutePos(new BlockPos(20, 2, 2)).add(80, 0, 0), 0, 0);
         BlockPos target = context.getAbsolutePos(new BlockPos(20, 2, 6));
-        context.runAtTick(45, () -> {
+        whenTicked(context, npc, 2 * NpcDetail.RECHECK_TICKS, 400, () -> {
+            // Out before anything can fail, or the next test finds this player still about
+            MockPlayers.logOut(context, player);
+            context.assertTrue(npc.age >= 2 * NpcDetail.RECHECK_TICKS, "the npc's chunk ticks (it has run " + npc.age + " ticks)");
             context.assertEquals(Band.REDUCED, npc.getDetail(), "80 blocks off the npc is at reduced detail");
             context.assertTrue(Math.abs(npc.getX() - target.getX()) < 4, "the npc stayed by the middle of the wall");
             NpcNavigation navigation = (NpcNavigation) npc.getNavigation();
@@ -253,8 +272,8 @@ public class NpcLoadTests {
             navigation.searchFullLength();
             Path whole = navigation.findPathTo(target, 0);
             context.assertTrue(whole != null && whole.reachesTarget(), "the full-length search goes round");
-            MockPlayers.logOut(context, player);
             npc.discard();
+            forced.forEach(chunk -> context.getWorld().setChunkForced(chunk.x, chunk.z, false));
             context.complete();
         });
     }
@@ -341,6 +360,19 @@ public class NpcLoadTests {
             ally.discard();
             orc[0].discard();
             context.complete();
+        });
+    }
+
+    // Runs the check once the npc has ticked this often, or when the ticks left run out. An idle test server runs its ticks
+    // far faster than a forced chunk loads, so each look that finds it short gives the loading 50 ms of real time
+    private static void whenTicked(TestContext context, NpcEntity npc, int age, int ticksLeft, Runnable check) {
+        context.waitAndRun(5, () -> {
+            if (npc.age >= age || ticksLeft <= 0) {
+                check.run();
+                return;
+            }
+            LockSupport.parkNanos(50_000_000L);
+            whenTicked(context, npc, age, ticksLeft - 5, check);
         });
     }
 

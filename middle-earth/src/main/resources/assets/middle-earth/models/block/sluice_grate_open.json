@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "front": "middle-earth:block/sluice_grate_open",
-    "side": "middle-earth:block/gneiss_bricks",
-    "top": "middle-earth:block/gneiss_bricks"
-  }
-}

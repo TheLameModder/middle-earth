@@ -1,7 +1,0 @@
-{
-  "parent": "middle-earth:block/diorite_statue_broken",
-  "textures": {
-    "0": "middle-earth:block/diorite_statue_broken_mossy",
-    "particle": "middle-earth:block/diorite_statue_broken_mossy"
-  }
-}

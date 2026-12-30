@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -30,9 +31,13 @@ public class WorldState extends PersistentState {
     }
 
     private static final int VERSION = 1;
+    // what a save written before the version was stored is read as
+    private static final int FIRST_VERSION = 1;
 
     public static final Codec<WorldState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.INT.optionalFieldOf("version", VERSION).forGetter(s -> VERSION),
+            // always written: a defaulted optional field would be left out whenever it equals the default
+            Codec.INT.optionalFieldOf("version").xmap(version -> version.orElse(FIRST_VERSION), Optional::of)
+                    .forGetter(s -> VERSION),
             Codec.unboundedMap(Uuids.STRING_CODEC, PendingChange.CODEC.listOf()).optionalFieldOf("pending", Map.of()).forGetter(s -> s.pending),
             Codec.unboundedMap(Identifier.CODEC, Codec.STRING.listOf()).optionalFieldOf("settlement_names", Map.of()).forGetter(s -> s.settlementNames),
             Codec.LONG.optionalFieldOf("running_ticks", 0L).forGetter(s -> s.running),

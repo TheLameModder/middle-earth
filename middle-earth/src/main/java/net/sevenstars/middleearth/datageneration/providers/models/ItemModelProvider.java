@@ -1,5 +1,20 @@
 package net.sevenstars.middleearth.datageneration.providers.models;
 
+import net.sevenstars.middleearth.features.cooking.datagen.CookingDispatchModels;
+import net.sevenstars.middleearth.features.cooking.datagen.CookingItemModels;
+import net.sevenstars.middleearth.features.crystals.datagen.CrystalItemModels;
+import net.sevenstars.middleearth.features.curing.datagen.CuringItemModels;
+import net.sevenstars.middleearth.features.deepcreatures.datagen.DeepCreatureItemModels;
+import net.sevenstars.middleearth.features.dishes.datagen.DishItemModels;
+import net.sevenstars.middleearth.features.drinks.datagen.DrinkItemModels;
+import net.sevenstars.middleearth.features.farming.datagen.FarmItemModels;
+import net.sevenstars.middleearth.features.instruments.datagen.InstrumentItemModels;
+import net.sevenstars.middleearth.features.remedies.datagen.RemedyItemModels;
+import net.sevenstars.middleearth.features.ruinworks.datagen.RuinItemModels;
+import net.sevenstars.middleearth.features.smithing.datagen.SmithingDispatchModels;
+import net.sevenstars.middleearth.features.smithing.datagen.SmithingItemModels;
+import net.sevenstars.middleearth.features.water.datagen.WaterItemModels;
+import net.sevenstars.middleearth.features.wildlife.datagen.WildlifeItemModels;
 import net.minecraft.client.item.ItemAsset;
 import net.sevenstars.middleearth.features.smithing.datagen.HotMetalsModel;
 
@@ -110,6 +125,27 @@ public class ItemModelProvider extends FabricModelProvider {
 
     @Override
     public void generateItemModels(ItemModelGenerator itemModelGenerator) {
+        ItemModelKit kit = new ItemModelKit(itemModelGenerator);
+        CookingItemModels.generate(kit);
+        CrystalItemModels.generate(kit);
+        CuringItemModels.generate(kit);
+        DeepCreatureItemModels.generate(kit);
+        DishItemModels.generate(kit);
+        DrinkItemModels.generate(kit);
+        FarmItemModels.generate(kit);
+        InstrumentItemModels.generate(kit);
+        RemedyItemModels.generate(kit);
+        RuinItemModels.generate(kit);
+        SmithingItemModels.generate(kit);
+        WaterItemModels.generate(kit);
+        WildlifeItemModels.generate(kit);
+        DecorativeItemModels.generate(kit);
+        ResourceItemModels.generate(kit);
+        CookingDispatchModels.generate(itemModelGenerator.output);
+        SmithingDispatchModels.generate(itemModelGenerator.output);
+        DecorativeDispatchModels.generate(itemModelGenerator.output);
+        ModelItemDefinitions.generate(kit);
+        ChildItemModels.generate(itemModelGenerator);
 
         for (Item item : SimpleItemModel.items) {
             itemModelGenerator.register(item, Models.GENERATED);

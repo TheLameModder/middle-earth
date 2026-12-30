@@ -1,0 +1,7 @@
+{
+  "template": "middle-earth:longbeards/deep_crossroads",
+  "replaces": ["middle-earth:longbeards/rooms/alcove_stores"],
+  "structures": ["middle-earth:test/no_structure"],
+  "first_stage": "test",
+  "room": "test"
+}

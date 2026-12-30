@@ -11,6 +11,7 @@ import net.sevenstars.middleearth.features.storage.block.ThinBarrelBlock;
 import net.sevenstars.middleearth.features.storage.block.reinforcedChest.ReinforcedChestBlock;
 import net.sevenstars.middleearth.features.storage.block.sack.SackBlock;
 import net.sevenstars.middleearth.features.storage.block.wood_pile.WoodPileBlock;
+import net.sevenstars.middleearth.features.storage.goods.GoodsBoxBlock;
 
 public class StorageBlocks {
     public static final Block SMALL_CRATE = DecorativeBlockRegistryME.registerBlock("small_crate",
@@ -92,4 +93,12 @@ public class StorageBlocks {
 
     public static final Block WOOD_PILE = DecorativeBlockRegistryME.registerBlock("wood_pile",
             WoodPileBlock::new, AbstractBlock.Settings.copy(Blocks.OAK_PLANKS).strength(1.0f).nonOpaque());
+
+    public static final Block GOODS_CRATE = DecorativeBlockRegistryME.registerBlock("goods_crate",
+            settings -> new GoodsBoxBlock(GoodsBoxBlock.Kind.CRATE, settings), AbstractBlock.Settings.create().mapColor(MapColor.OAK_TAN)
+                    .instrument(NoteBlockInstrument.BASS).strength(2.0F, 3.0F).sounds(BlockSoundGroup.WOOD).nonOpaque());
+
+    public static final Block GOODS_BASKET = DecorativeBlockRegistryME.registerBlock("goods_basket",
+            settings -> new GoodsBoxBlock(GoodsBoxBlock.Kind.BASKET, settings), AbstractBlock.Settings.create().mapColor(MapColor.BROWN)
+                    .strength(0.8F).sounds(BlockSoundGroup.BAMBOO_WOOD).nonOpaque());
 }

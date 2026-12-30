@@ -76,7 +76,8 @@ public class Faction {
     private final DispositionType dispositionType;
     private final FactionType factionType;
     private final Identifier parentFactionId;
-    private final HashMap<NpcRank, List<Identifier>> npcDatasByRank;
+    // in rank order, so the written faction file is the same on every run
+    private final Map<NpcRank, List<Identifier>> npcDatasByRank;
     private final BannerData bannerData;
     private final SpawnDataHandler spawnDataHandler;
     private final List<InitialDiplomacy> initialDiplomacies;
@@ -112,7 +113,7 @@ public class Faction {
             this.subFactions.addAll(newSubFactions.get());
         }
 
-        this.npcDatasByRank = new HashMap<>();
+        this.npcDatasByRank = new EnumMap<>(NpcRank.class);
         if(npcs.isPresent()){
             NbtList list = npcs.get().getList("ranks").get();
             for(int i = 0; i < list.size(); i++){
@@ -177,7 +178,7 @@ public class Faction {
         if(npcDatas == null || npcDatas.isEmpty()){
             this.npcDatasByRank = null;
         } else{
-            this.npcDatasByRank = new HashMap<>();
+            this.npcDatasByRank = new EnumMap<>(NpcRank.class);
             for(NpcRank rank : npcDatas.keySet()){
                 List<Identifier> listOfIdentifiers = new ArrayList<>();
                 for(NpcClass data : npcDatas.get(rank)){
@@ -371,7 +372,7 @@ public class Faction {
         return subFactions;
     }
 
-    public HashMap<NpcRank, List<Identifier>> getAllNpcDatas(){
+    public Map<NpcRank, List<Identifier>> getAllNpcDatas(){
         return npcDatasByRank;
     }
 

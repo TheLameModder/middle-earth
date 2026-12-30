@@ -105,7 +105,7 @@ public final class SettlementDays {
         boolean stewarded = record.hasPlayerSteward();
         boolean idle = stewarded && economy.unpaidDays >= up.idleDay();
 
-        long production = idle ? 0 : produce(record, type, outputs, working, attended, economy);
+        long production = idle ? 0 : produce(record, type, outputs, working, attended, economy, now / TickScheduler.DAY_TICKS);
 
         int eaten = eat(economy, record.residentCount());
 
@@ -153,7 +153,7 @@ public final class SettlementDays {
      * and the day's making counts toward the sustained check.
      */
     private static long produce(SettlementRecord record, @Nullable SettlementType type, Function<String, @Nullable JobOutput> outputs,
-                                Predicate<String> working, boolean attended, SettlementEconomy economy) {
+                                Predicate<String> working, boolean attended, SettlementEconomy economy, long day) {
         if (!attended)
             economy.work.newDay(type == null ? Set.of() : type.needsAt(record.stage()).keySet());
         long production = 0;
@@ -167,12 +167,29 @@ public final class SettlementDays {
             double[] shares = tierShares(record, type, job);
             double scale = output.scale(shares);
             production += Math.round(output.value() * people * scale);
-            if (!attended)
-                make(new Making(record, type, economy, job, making), output, people * scale, people * shares[NpcTier.MASTER.ordinal()]);
+            if (!attended) {
+                double workers = people * scale;
+                double masters = people * shares[NpcTier.MASTER.ordinal()];
+                if (HerdBook.HUNTER_JOB.equals(job)) {
+                    // Hunters off screen take only what open demand wants and the herds can spare
+                    double allowed = economy.work.herds().offscreenWorkers(workers, huntWanted(type, economy, output), day);
+                    masters = workers <= 0 ? 0 : masters * allowed / workers;
+                    workers = allowed;
+                }
+                make(new Making(record, type, economy, job, making), output, workers, masters);
+            }
         }
         if (!attended)
             economy.work.keepRemainders(making);
         return production;
+    }
+
+    // A settlement with no type has no needs, so nothing to hold its hunters to
+    private static boolean huntWanted(@Nullable SettlementType type, SettlementEconomy economy, JobOutput output) {
+        if (type == null)
+            return true;
+        List<Identifier> goods = new ArrayList<>(output.items().keySet());
+        return HerdBook.demandScore(goods, economy.work.demands().byPriority(kind -> 0), SettlementNeeds.REGISTRY) > 0;
     }
 
     private record Making(SettlementRecord record, @Nullable SettlementType type, SettlementEconomy economy, String job, Set<String> keys) {

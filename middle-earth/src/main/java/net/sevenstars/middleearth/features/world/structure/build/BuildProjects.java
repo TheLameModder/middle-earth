@@ -41,6 +41,7 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.EmptyBlockView;
 import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.features.smithing.rack.WeaponRackBlock;
+import net.sevenstars.middleearth.features.world.structure.DoorProfiles;
 import net.sevenstars.middleearth.features.world.structure.RackFill;
 import net.sevenstars.middleearth.features.world.structure.RegionalStone;
 import org.jetbrains.annotations.Nullable;
@@ -54,6 +55,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -74,6 +76,7 @@ public final class BuildProjects {
     private static final BlockRotation[] ROTATIONS = {BlockRotation.NONE, BlockRotation.CLOCKWISE_90, BlockRotation.CLOCKWISE_180, BlockRotation.COUNTERCLOCKWISE_90};
 
     private static volatile Map<Identifier, BuildProject> projects = Map.of();
+    private static final Set<Identifier> WARNED = ConcurrentHashMap.newKeySet();
 
     /** jigsaw is the alcove's own jigsaw that joins it to its parent, facing into the parent; name is its jigsaw name */
     public record Anchor(BlockPos jigsaw, Direction facing, Identifier name, Identifier alcove, BlockPos alcoveOrigin, BlockBox alcoveBox) {}
@@ -129,7 +132,7 @@ public final class BuildProjects {
             List<Identifier> fitting = new ArrayList<>();
             for (Map.Entry<Identifier, BuildProject> entry : projects.entrySet()) {
                 BuildProject project = entry.getValue();
-                if (!project.structures().contains(structure) || !project.replaces().contains(anchor.alcove())) continue;
+                if (!project.structures().contains(structure) || !project.replaces().contains(DoorProfiles.base(anchor.alcove()))) continue;
                 Placement placement = placement(entry.getKey(), manager, anchor);
                 if (placement != null && clearOf(placement.box(), anchor.alcoveBox(), boxes)) fitting.add(entry.getKey());
             }
@@ -149,7 +152,7 @@ public final class BuildProjects {
         for (StructurePiece piece : start.getChildren()) {
             if (!(piece instanceof PoolStructurePiece pool) || !(pool.getPoolElement() instanceof SinglePoolElement single)) continue;
             Identifier location = single.location.left().orElse(null);
-            if (location == null || !alcoves.contains(location)) continue;
+            if (location == null || !alcoves.contains(DoorProfiles.base(location))) continue;
             StructureTemplate template = manager.getTemplateOrBlank(location);
             for (StructureTemplate.StructureBlockInfo jigsaw : jigsaws(template, pool.getPos(), pool.getRotation())) {
                 Direction facing = JigsawBlock.getFacing(jigsaw.state());
@@ -168,10 +171,19 @@ public final class BuildProjects {
         return false;
     }
 
-    /** the project's template turned and moved so its jigsaw of the anchor's name takes the alcove's jigsaw's place; null when it has none */
+    /**
+     * the project's template, as the copy for the anchor's doorway, turned and moved so its jigsaw of the anchor's name
+     * takes the alcove's jigsaw's place; null when it has none, or has no copy for that doorway
+     */
     public static @Nullable Placement placement(Identifier project, StructureTemplateManager manager, Anchor anchor) {
         BuildProject data = projects.get(project);
-        return data == null ? null : placement(project, data.template(), data.processors(), manager, anchor);
+        if (data == null) return null;
+        Identifier template = DoorProfiles.variant(data.template(), anchor.name());
+        if (manager.getTemplate(template).isEmpty()) {
+            if (WARNED.add(template)) MiddleEarth.LOGGER.logWarn("Build project " + project + " has no room " + template + " for a doorway joined by " + anchor.name());
+            return null;
+        }
+        return placement(project, template, data.processors(), manager, anchor);
     }
 
     /** as above for any template with a jigsaw of the anchor's name, placed with these processors */

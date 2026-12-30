@@ -15,6 +15,8 @@ import net.sevenstars.middleearth.block.special.structureManager.features.NestSu
 import net.sevenstars.middleearth.features.npcs.NpcEntity;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 import static net.sevenstars.middleearth.features.npcs.routine.NpcRoutine.REST;
 import static net.sevenstars.middleearth.features.npcs.routine.NpcRoutine.REST_VARIATION;
 import static net.sevenstars.middleearth.features.npcs.routine.NpcRoutine.STORE_STAND_RADIUS;
@@ -58,6 +60,7 @@ class RoutineReturn {
         }
         RoutineStores.rollLoot(world, store);
         ItemStack left = HopperBlockEntity.transfer(null, inventory, routine.carriedStack(world), null);
+        putExtras(inventory);
         routine.site.getStock().changed();
         // A full store still counts as the work done
         routine.did("deliver", left.isEmpty() ? "stored " + itemName(routine.carried()) + " in the store at " + store.toShortString()
@@ -66,6 +69,18 @@ class RoutineReturn {
             routine.setCarried(null);
         else
             routine.setCarriedCount(left.getCount());
+    }
+
+    // A kill's hide and bone go in beside the meat; what doesn't fit is dropped when the task ends
+    private void putExtras(Inventory inventory) {
+        List<ItemStack> extras = routine.carriedExtras();
+        for(int i = extras.size() - 1; i >= 0; i--) {
+            ItemStack left = HopperBlockEntity.transfer(null, inventory, extras.get(i), null);
+            if(left.isEmpty())
+                extras.remove(i);
+            else
+                extras.set(i, left);
+        }
     }
 
     void arriveHome(ServerWorld world, Random random) {

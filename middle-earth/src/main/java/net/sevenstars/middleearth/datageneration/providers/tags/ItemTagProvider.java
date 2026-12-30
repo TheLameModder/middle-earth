@@ -18,6 +18,10 @@ import net.sevenstars.middleearth.block.registration.DecorativeBlockRegistryME;
 import net.sevenstars.middleearth.block.registration.OreStoneSetRegistryME;
 import net.sevenstars.middleearth.features.building.StoneBlockSetRegistryME;
 import net.sevenstars.middleearth.features.smithing.datagen.HotMetalsModel;
+import net.sevenstars.middleearth.features.cooking.datagen.CookingTagContent;
+import net.sevenstars.middleearth.features.smithing.datagen.SmithingTagContent;
+import net.sevenstars.middleearth.features.storage.goods.datagen.GoodsTagContent;
+import net.sevenstars.middleearth.features.world.settlement.datagen.SettlementGoodsTagContent;
 import net.sevenstars.middleearth.datageneration.content.models.SimpleDyeableItemModel;
 import net.sevenstars.middleearth.datageneration.content.tags.*;
 import net.sevenstars.middleearth.item.*;
@@ -414,5 +418,12 @@ public class ItemTagProvider extends FabricTagProvider.ItemTagProvider {
         });
         valueLookupBuilder(stone_crafting_materials).add(Blocks.BLACKSTONE.asItem());
         valueLookupBuilder(stone_tool_materials).add(Blocks.BLACKSTONE.asItem());
+
+        GoodsTagContent.items(this::valueLookupBuilder);
+        CookingTagContent.items(this::valueLookupBuilder);
+        SmithingTagContent.items(this::valueLookupBuilder);
+        RuinTagContent.items(this::valueLookupBuilder);
+        CreatureTagContent.items(this::valueLookupBuilder);
+        SettlementGoodsTagContent.items(this::valueLookupBuilder);
     }
 }

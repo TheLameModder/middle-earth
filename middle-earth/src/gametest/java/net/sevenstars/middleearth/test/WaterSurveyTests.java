@@ -5,15 +5,21 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.block.Block;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.TestContext;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.source.BiomeCoords;
 import net.minecraft.world.biome.source.BiomeSource;
 import net.minecraft.world.biome.source.util.MultiNoiseUtil;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.chunk.WorldChunk;
+import net.sevenstars.middleearth.block.registration.NatureBlockRegistryME;
 import net.sevenstars.middleearth.common.weather.Climate;
+import net.sevenstars.middleearth.features.generation.biomes.surface.RiverStyles;
 import net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkGenerator;
 import net.sevenstars.middleearth.features.generation.chunkgen.map.GeneratedWater;
 import net.sevenstars.middleearth.features.generation.chunkgen.map.LoreStreams;
@@ -43,12 +49,12 @@ import java.util.TreeMap;
  * Gated, read-only water surveys for the Mirrormere, shore and ice work: the Mirrormere inflow's profile, the slopes
  * round Mirrormere, and shore biomes cut off from their water. They read the map, the relief and the biome source,
  * no chunks beyond the one that seeds the heightmap, and write CSVs to the run folder. The whole-map shore scan runs a band
- * of rows a tick. Off unless -Dmiddleearth.waterSurvey=true.
+ * of rows a tick. The golden-area marker is the one survey that loads chunks: the golden areas', one area a tick, to
+ * say which golden chunks a river-bank or floating-ice change may touch. Off unless -Dmiddleearth.waterSurvey=true.
  */
 public class WaterSurveyTests {
     private static final Logger LOG = LoggerFactory.getLogger("middle-earth-water-survey");
     private static final String STREAM = "Mirrormere inflow";
-    private static final int WAIT = 2400, POLL = 20;
     private static final float SAMPLE_STEP = 4f;
     private static final int ACROSS = 12, BANK_OUT = 3;
     // Mirrormere: found from its water at its level round the inflow's mouth, then read along bearings from its middle
@@ -80,23 +86,16 @@ public class WaterSurveyTests {
 
     // ---- the Mirrormere inflow, every 4 blocks from source to mouth ----
 
-    @GameTest(maxTicks = WAIT + 200)
+    // waits for the off-thread river field build itself, not for ticks an idle server sprints through
+    @GameTest(maxTicks = 400)
     public void mirrormereStreamProfile(TestContext ctx) {
         if (!enabled()) {
             ctx.complete();
             return;
         }
         middleEarth(ctx);
-        awaitFlow(ctx, 0, () -> writeStreamProfile(ctx));
-    }
-
-    private static void awaitFlow(TestContext ctx, int waited, Runnable then) {
-        if (RiverFlow.ready()) {
-            then.run();
-            return;
-        }
-        ctx.assertTrue(waited < WAIT, "the river field was not traced within " + WAIT + " ticks");
-        ctx.waitAndRun(POLL, () -> awaitFlow(ctx, waited + POLL, then));
+        RiverFlow.headNow();
+        writeStreamProfile(ctx);
     }
 
     private static void writeStreamProfile(TestContext ctx) {
@@ -342,6 +341,103 @@ public class WaterSurveyTests {
     private static boolean isWet(String path) {
         return path.contains("river") || path.contains("lake") || path.contains("pond") || path.contains("ocean") || path.contains("sea")
                 || path.contains("marsh") || path.contains("swamp") || path.contains("delta") || path.contains("stream") || path.contains("water");
+    }
+
+    // ---- which golden chunks a river-bank or floating-ice change may touch ----
+
+    private static final String GOLDEN = "/golden/golden_area.txt";
+
+    @GameTest(maxTicks = 400)
+    public void goldenWaterMarks(TestContext ctx) {
+        if (!enabled()) {
+            ctx.complete();
+            return;
+        }
+        ServerWorld me = middleEarth(ctx);
+        if (me == null) {
+            LOG.info("Golden water marks skipped: no Middle-earth world in this run");
+            ctx.complete();
+            return;
+        }
+        Map<String, List<ChunkPos>> areas = goldenChunks(ctx);
+        ctx.assertTrue(!areas.isEmpty(), "read the golden chunk list");
+        List<String> rows = new ArrayList<>();
+        rows.add("area,chunk_x,chunk_z,river_bank_columns,floating_ice");
+        BiomeSource biomes = me.getChunkManager().getChunkGenerator().getBiomeSource();
+        MultiNoiseUtil.MultiNoiseSampler sampler = me.getChunkManager().getNoiseConfig().getMultiNoiseSampler();
+        markArea(ctx, me, biomes, sampler, new ArrayList<>(areas.entrySet()), 0, rows);
+    }
+
+    private static void markArea(TestContext ctx, ServerWorld me, BiomeSource biomes, MultiNoiseUtil.MultiNoiseSampler sampler,
+                                 List<Map.Entry<String, List<ChunkPos>>> areas, int index, List<String> rows) {
+        if (index == areas.size()) {
+            write(ctx, "golden_water_marks.csv", rows);
+            LOG.info("Golden water marks (measured): {} golden chunks, {} with river-bank columns, {} with floating ice",
+                    rows.size() - 1, rows.stream().skip(1).filter(r -> !r.split(",")[3].equals("0")).count(),
+                    rows.stream().skip(1).filter(r -> !r.split(",")[4].equals("0")).count());
+            ctx.complete();
+            return;
+        }
+        Map.Entry<String, List<ChunkPos>> area = areas.get(index);
+        Block ice = NatureBlockRegistryME.FLOATING_ICE;
+        for (ChunkPos c : area.getValue()) {
+            int bank = 0;
+            for (int dx = 0; dx < 16; dx++)
+                for (int dz = 0; dz < 16; dz++) if (riverBank(biomes, sampler, c.getStartX() + dx, c.getStartZ() + dz)) bank++;
+            WorldChunk chunk = me.getChunk(c.x, c.z);
+            int floating = 0;
+            for (ChunkSection section : chunk.getSectionArray()) {
+                if (!section.getBlockStateContainer().hasAny(state -> state.isOf(ice))) continue;
+                for (int x = 0; x < 16; x++)
+                    for (int y = 0; y < 16; y++)
+                        for (int z = 0; z < 16; z++) if (section.getBlockState(x, y, z).isOf(ice)) floating++;
+            }
+            rows.add(area.getKey() + "," + c.x + "," + c.z + "," + bank + "," + floating);
+        }
+        ctx.waitAndRun(1, () -> markArea(ctx, me, biomes, sampler, areas, index + 1, rows));
+    }
+
+    // painted as a river or the Great River, but dry ground: the columns RiverStyles.landAt decides
+    private static boolean riverBank(BiomeSource biomes, MultiNoiseUtil.MultiNoiseSampler sampler, int x, int z) {
+        var painted = MiddleEarthHeightMap.getBiomeFromMap(x, z);
+        if (painted == null || painted.getBiomeKey() == null || !RiverStyles.channelled(painted.getBiomeKey())) return false;
+        return !isWet(surface(biomes, sampler, x, z));
+    }
+
+    // the golden file's chunks, grouped by the area whose centre is nearest
+    private static Map<String, List<ChunkPos>> goldenChunks(TestContext ctx) {
+        Map<String, ChunkPos> centres = new TreeMap<>();
+        List<ChunkPos> chunks = new ArrayList<>();
+        try (InputStream in = WaterSurveyTests.class.getResourceAsStream(GOLDEN)) {
+            if (in == null) return Map.of();
+            for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
+                String[] parts = line.trim().split(" ");
+                if (parts.length == 3 && parts[0].equals("centre")) centres.put(parts[1], chunk(parts[2]));
+                else if (parts.length == 2) chunks.add(chunk(parts[0]));
+            }
+        } catch (IOException e) {
+            LOG.error("Could not read {}", GOLDEN, e);
+            ctx.assertTrue(false, "could not read " + GOLDEN);
+        }
+        Map<String, List<ChunkPos>> areas = new TreeMap<>();
+        for (ChunkPos c : chunks) {
+            String nearest = null;
+            int best = Integer.MAX_VALUE;
+            for (Map.Entry<String, ChunkPos> e : centres.entrySet()) {
+                int d = Math.max(Math.abs(e.getValue().x - c.x), Math.abs(e.getValue().z - c.z));
+                if (d < best) {
+                    best = d;
+                    nearest = e.getKey();
+                }
+            }
+            areas.computeIfAbsent(nearest, k -> new ArrayList<>()).add(c);
+        }
+        return areas;
+    }
+
+    private static ChunkPos chunk(String xz) {
+        String[] p = xz.split(",");
+        return new ChunkPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]));
     }
 
     private static void write(TestContext ctx, String name, List<String> rows) {

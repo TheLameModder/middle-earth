@@ -88,9 +88,10 @@ public final class StructureStores {
         return merge(single.location.left().get(), pos -> NestSurvey.placedAt(piece, pos), inferred);
     }
 
-    /** the same for a template placed by toWorld, such as a room a settlement builds later */
+    /** the same for a template placed by toWorld, such as a room a settlement builds later; a doorway copy takes its source's overlay */
     public static List<Store> merge(Identifier template, UnaryOperator<BlockPos> toWorld, List<Store> inferred) {
-        List<Entry> entries = overlays.get(template);
+        Map<Identifier, List<Entry>> loaded = overlays;
+        List<Entry> entries = loaded.getOrDefault(template, loaded.get(DoorProfiles.base(template)));
         return entries == null ? inferred : merge(template, entries, toWorld, inferred, StructureStores::skipped);
     }
 

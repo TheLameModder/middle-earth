@@ -6,6 +6,7 @@ import net.sevenstars.middleearth.common.feature.ClientFeature;
 import net.minecraft.client.gui.screen.ingame.HandledScreens;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactories;
 import net.sevenstars.middleearth.features.storage.block.reinforcedChest.ReinforcedChestEntityRenderer;
+import net.sevenstars.middleearth.features.storage.goods.client.GoodsBoxClient;
 import net.sevenstars.middleearth.features.storage.gui.wood_pile.WoodPileScreen;
 
 public class StorageClient implements ClientFeature {
@@ -21,5 +22,6 @@ public class StorageClient implements ClientFeature {
         BlockEntityRendererFactories.register(StorageBlockEntities.OAK_COFFER, CofferEntityRenderer.of(EntityModelLayersME.OAK_COFFER, "oak_coffer", false));
         BlockEntityRendererFactories.register(StorageBlockEntities.WILLOW_COFFER, CofferEntityRenderer.of(EntityModelLayersME.WILLOW_COFFER, "willow_coffer", false));
         BlockEntityRendererFactories.register(StorageBlockEntities.REINFORCED_CHEST, ReinforcedChestEntityRenderer::new);
+        GoodsBoxClient.register();
     }
 }

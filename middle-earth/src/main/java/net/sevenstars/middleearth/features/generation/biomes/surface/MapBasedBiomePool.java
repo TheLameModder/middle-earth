@@ -479,6 +479,8 @@ public class MapBasedBiomePool {
     public static MapBasedCustomBiome getBiome(RegistryEntry<Biome> biome, int posX, int posZ) {
         MapBasedCustomBiome foundBiome = null;
         if(biome.getKey().isPresent()){
+            // a lore lake builds its ground from the map's own biome: lakebed under the painted pond, the dale round it
+            if (LoreLakes.isLake(biome.getKey().get())) return MiddleEarthHeightMap.getBiomeFromMap(posX, posZ);
             foundBiome = biomesById.getOrDefault(biome.getKey().get().getValue(), defaultBiome);
         }
 

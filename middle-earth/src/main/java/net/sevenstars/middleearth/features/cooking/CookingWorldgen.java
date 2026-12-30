@@ -13,7 +13,7 @@ import java.util.Arrays;
 /**
  * The wild plants of cooking and brewing (grape, hop and bean vines, barley, lembas grain, ginger, herbs, berry, tea and coffee bushes,
  * meadow white mushrooms) and rock salt veins, added to the ME biomes at load so the shared biome files stay untouched.
- * The features themselves are plain JSON under worldgen/configured_feature and worldgen/placed_feature.
+ * The features themselves are written at datagen by CookingWorldgenFeatures.
  */
 public class CookingWorldgen {
     private static final String[] RED_GRAPES = {"gondor", "gondor_hill", "ithilien", "ithilien_glade", "lebennin", "lossarnach",

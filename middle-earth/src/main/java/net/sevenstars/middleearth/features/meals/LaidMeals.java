@@ -27,6 +27,8 @@ import java.util.function.Predicate;
 public final class LaidMeals extends PersistentState {
     public static final int MAX_LAID = 4096;
     private static final int FORMAT_VERSION = 1;
+    // what a save written before the version was stored is read as
+    private static final int FIRST_VERSION = 1;
 
     /** Who ate from a meal, and on which world tick. */
     public record Eater(UUID id, long tick) {
@@ -68,7 +70,9 @@ public final class LaidMeals extends PersistentState {
 
     private record Saved(int version, List<LaidMeal> meals) {
         static final Codec<Saved> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.INT.optionalFieldOf("version", FORMAT_VERSION).forGetter(Saved::version),
+            // always written: a defaulted optional field would be left out whenever it equals the default
+            Codec.INT.optionalFieldOf("version").xmap(version -> version.orElse(FIRST_VERSION), Optional::of)
+                .forGetter(Saved::version),
             LaidMeal.CODEC.listOf().optionalFieldOf("meals", List.of()).forGetter(Saved::meals)
         ).apply(instance, Saved::new));
     }

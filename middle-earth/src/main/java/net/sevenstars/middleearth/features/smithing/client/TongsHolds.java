@@ -1,11 +1,15 @@
 package net.sevenstars.middleearth.features.smithing.client;
 
+import java.io.IOException;
 import java.io.Reader;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
@@ -43,8 +47,43 @@ public final class TongsHolds {
 
     private TongsHolds() {}
 
+    /** A point on the piece sprite, written {@code [x, y]} in its pixels. */
+    public record Point(float x, float y) {
+        public static final Codec<Point> CODEC = Codec.list(Codec.FLOAT, 2, 2)
+            .xmap(xy -> new Point(xy.get(0), xy.get(1)), point -> List.of(point.x, point.y));
+        public static final Point ZERO = new Point(0F, 0F);
+    }
+
+    /** The slot icon's own nudge: turned {@code turn} degrees, slid {@code move} pixels. */
+    public record Gui(float turn, Point move) {
+        public static final Codec<Gui> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Codec.FLOAT.optionalFieldOf("turn", 0F).forGetter(Gui::turn),
+            Point.CODEC.optionalFieldOf("move", Point.ZERO).forGetter(Gui::move)
+        ).apply(i, Gui::new));
+        public static final Gui NONE = new Gui(0F, Point.ZERO);
+    }
+
     public record Hold(float gripX, float gripY, float farX, float farY, float angle, float roll, float along, float spin,
                        float guiTurn, float guiMoveX, float guiMoveY) {
+        public static final Codec<Hold> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Point.CODEC.fieldOf("grip").forGetter(hold -> new Point(hold.gripX, hold.gripY)),
+            Point.CODEC.fieldOf("far").forGetter(hold -> new Point(hold.farX, hold.farY)),
+            Codec.FLOAT.optionalFieldOf("angle", 0F).forGetter(Hold::angle),
+            Codec.FLOAT.optionalFieldOf("roll", ROLL).forGetter(Hold::roll),
+            Codec.FLOAT.optionalFieldOf("along", 0F).forGetter(Hold::along),
+            Codec.FLOAT.optionalFieldOf("spin", 0F).forGetter(Hold::spin),
+            Gui.CODEC.optionalFieldOf("gui", Gui.NONE).forGetter(Hold::gui)
+        ).apply(i, (grip, far, angle, roll, along, spin, gui) -> new Hold(grip, far, angle, roll, along, spin, gui)));
+
+        public Hold(Point grip, Point far, float angle, float roll, float along, float spin, Gui gui) {
+            this(grip.x(), grip.y(), far.x(), far.y(), angle, roll, along, spin,
+                gui.turn(), gui.move().x(), gui.move().y());
+        }
+
+        public Gui gui() {
+            return new Gui(guiTurn, new Point(guiMoveX, guiMoveY));
+        }
+
         /** The grip-to-far line in the piece's model units (y up), the axis {@code spin} turns about. */
         public Vector3f line() {
             return new Vector3f(farX - gripX, -(farY - gripY), 0F).normalize();
@@ -78,20 +117,13 @@ public final class TongsHolds {
                 continue;
             }
             try (Reader reader = file.getValue().getReader()) {
-                HOLDS.put(Registries.ITEM.get(itemId), parse(JsonHelper.deserialize(reader)));
-            } catch (Exception e) {
+                Hold.CODEC.parse(JsonOps.INSTANCE, JsonHelper.deserialize(reader))
+                    .ifSuccess(hold -> HOLDS.put(Registries.ITEM.get(itemId), hold))
+                    .ifError(error -> MiddleEarth.LOGGER.logError("Could not read tongs hold " + at + ": "
+                        + error.message()));
+            } catch (IOException | JsonParseException e) {
                 MiddleEarth.LOGGER.logError("Could not read tongs hold " + at, e);
             }
         }
-    }
-
-    private static Hold parse(JsonObject json) {
-        JsonArray grip = JsonHelper.getArray(json, "grip"), far = JsonHelper.getArray(json, "far");
-        JsonObject gui = JsonHelper.getObject(json, "gui", new JsonObject());
-        JsonArray move = JsonHelper.getArray(gui, "move", null);
-        return new Hold(grip.get(0).getAsFloat(), grip.get(1).getAsFloat(), far.get(0).getAsFloat(), far.get(1).getAsFloat(),
-            JsonHelper.getFloat(json, "angle", 0F), JsonHelper.getFloat(json, "roll", ROLL),
-            JsonHelper.getFloat(json, "along", 0F), JsonHelper.getFloat(json, "spin", 0F),
-            JsonHelper.getFloat(gui, "turn", 0F), move == null ? 0F : move.get(0).getAsFloat(), move == null ? 0F : move.get(1).getAsFloat());
     }
 }

@@ -14,6 +14,9 @@ public class ParticleTypeRegistryME {
     public static final SimpleParticleType MOLTEN_SPARK = FabricParticleTypes.simple();
     public static final SimpleParticleType HEAT_SPARK = FabricParticleTypes.simple();
     public static final SimpleParticleType HEAT_SMOKE = FabricParticleTypes.simple();
+    // a waterfall's foot (client/render/FallParticle), spawned client side only
+    public static final SimpleParticleType FALL_MIST = FabricParticleTypes.simple();
+    public static final SimpleParticleType FALL_SPRAY = FabricParticleTypes.simple();
 
     public static void registerParticleTypes(){
         Registry.register(Registries.PARTICLE_TYPE, Identifier.of(MiddleEarth.MOD_ID, "anvil_spark_particles"), ANVIL_SPARK_PARTICLE);
@@ -21,6 +24,8 @@ public class ParticleTypeRegistryME {
         Registry.register(Registries.PARTICLE_TYPE, Identifier.of(MiddleEarth.MOD_ID, "molten_spark"), MOLTEN_SPARK);
         Registry.register(Registries.PARTICLE_TYPE, Identifier.of(MiddleEarth.MOD_ID, "heat_spark"), HEAT_SPARK);
         Registry.register(Registries.PARTICLE_TYPE, Identifier.of(MiddleEarth.MOD_ID, "heat_smoke"), HEAT_SMOKE);
+        Registry.register(Registries.PARTICLE_TYPE, Identifier.of(MiddleEarth.MOD_ID, "fall_mist"), FALL_MIST);
+        Registry.register(Registries.PARTICLE_TYPE, Identifier.of(MiddleEarth.MOD_ID, "fall_spray"), FALL_SPRAY);
     }
 
 }

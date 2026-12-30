@@ -4,6 +4,7 @@ import net.minecraft.block.Block;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
 import net.sevenstars.middleearth.common.registration.ItemRegistrar;
+import net.sevenstars.middleearth.datageneration.content.TranslationEntries;
 import net.sevenstars.middleearth.item.utils.ItemGroupsME;
 
 public class StorageItems {
@@ -62,6 +63,17 @@ public class StorageItems {
 
     public static final Item WOOD_PILE = DECORATIVES.register("wood_pile",
             (settings) -> new BlockItem(StorageBlocks.WOOD_PILE, settings), new Item.Settings());
+
+    public static final Item GOODS_CRATE = DECORATIVES.register("goods_crate",
+            (settings) -> new BlockItem(StorageBlocks.GOODS_CRATE, settings), new Item.Settings());
+
+    public static final Item GOODS_BASKET = DECORATIVES.register("goods_basket",
+            (settings) -> new BlockItem(StorageBlocks.GOODS_BASKET, settings), new Item.Settings());
+
+    static {
+        // named by hand to match the block, so the inventory and the readout agree
+        TranslationEntries.itemEntries.remove(GOODS_BASKET);
+    }
 
     // a full sack can't go in a bundle or another container
     private static Item registerSack(String name, Block block) {

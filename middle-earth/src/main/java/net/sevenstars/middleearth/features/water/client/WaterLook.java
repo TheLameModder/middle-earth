@@ -18,6 +18,7 @@ import net.minecraft.world.MoonPhase;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.sevenstars.middleearth.client.clouds.Blizzard;
 import net.sevenstars.middleearth.client.clouds.LocalWeather;
+import net.sevenstars.middleearth.client.render.WaterAmbience;
 import net.sevenstars.middleearth.client.shadows.MeShadows;
 import net.sevenstars.middleearth.client.settings.MeOptions;
 import net.sevenstars.middleearth.client.settings.ShaderPacks;
@@ -48,7 +49,10 @@ import java.util.WeakHashMap;
  *   MeWaterGlow     rgb the sunrise / sunset glow towards the sun, a the speed where calm reaches end
  *   MeWaterWind     xy the wind at the camera, z rain, w the day's phase (0..1)
  *   MeWaterShade    x 1 while the shadow pass's sun terms are bound on their own unit as MeWaterShadeTerms, so the
- *                   glint goes dark in shade; 0 with shadows off, when sky light alone gates it
+ *                   glint goes dark in shade; 0 with shadows off, when sky light alone gates it. y how many falls
+ *                   MeWaterFalls holds
+ *   MeWaterFalls    up to 8 falls near the camera (WaterAmbience), xyz the pool at the foot from the camera's block,
+ *                   w the fall's height: the foam at the foot and the streaks down the fall both use them
  *   MeWaterRipples  the ripple tile (WaterRipples), made once and kept on its own texture unit, which Blaze3D never
  *                   binds; it lives as long as the GL context, as nothing it is made from can change
  * Render thread only, except meshing().
@@ -58,7 +62,11 @@ public final class WaterLook {
     private static final String[] NAMES = {"MeWaterSun", "MeWaterSunColor", "MeWaterSky", "MeWaterGlow", "MeWaterWind", "MeWaterShade"};
     private static final int VECTORS = NAMES.length;
     private static final String RIPPLE_SAMPLER = "MeWaterRipples", SHADE_SAMPLER = "MeWaterShadeTerms";
-    private static final int SUN = 0, SHADE = 5, RIPPLE_LOC = VECTORS, SHADE_LOC = VECTORS + 1;
+    private static final String FALLS = "MeWaterFalls";
+    private static final int SUN = 0, SHADE = 5, RIPPLE_LOC = VECTORS, SHADE_LOC = VECTORS + 1, FALLS_LOC = VECTORS + 2;
+    // the falls' feet the shader churns into whitewater, nearest first (MeWaterFalls[8])
+    private static final int FEET = 8;
+    private static final float[] FEET_VALUES = new float[FEET * 4];
     private static final Logger LOG = LoggerFactory.getLogger("middle-earth/water");
     // the hand-bound units the terrain programs share: the ripples and shadow terms here, the light table's bricks and rows
     private static final int FIRST_HAND_UNIT = 12, LAST_HAND_UNIT = 15;
@@ -111,7 +119,7 @@ public final class WaterLook {
         fillSun(world, camera, tickProgress);
         fillSky(camera, tickProgress);
         shadeTerms = MeShadows.sunTerms();
-        set(SHADE, shadeTerms != null ? 1 : 0, 0, 0, 0);
+        set(SHADE, shadeTerms != null ? 1 : 0, WaterAmbience.feet(camera.getBlockPos(), FEET_VALUES), 0, 0);
         fillWind(world, camera.getCameraPos(), tickProgress);
     }
 
@@ -156,6 +164,7 @@ public final class WaterLook {
         }
         programLive = true;
         uploadVectors(loc);
+        if (loc[FALLS_LOC] >= 0) GL33C.glUniform4fv(loc[FALLS_LOC], FEET_VALUES);
         if (loc[RIPPLE_LOC] >= 0) {
             bindRipples();
             GL33C.glUniform1i(loc[RIPPLE_LOC], RIPPLE_UNIT);
@@ -186,10 +195,11 @@ public final class WaterLook {
 
     // a translucent terrain program is ours when it has the water uniforms
     private static int[] locate(ShaderProgram program) {
-        int[] loc = new int[VECTORS + 2];
+        int[] loc = new int[VECTORS + 3];
         for (int i = 0; i < VECTORS; i++) loc[i] = GL33C.glGetUniformLocation(program.getGlRef(), NAMES[i]);
         loc[RIPPLE_LOC] = GL33C.glGetUniformLocation(program.getGlRef(), RIPPLE_SAMPLER);
         loc[SHADE_LOC] = GL33C.glGetUniformLocation(program.getGlRef(), SHADE_SAMPLER);
+        loc[FALLS_LOC] = GL33C.glGetUniformLocation(program.getGlRef(), FALLS);
         if (loc[1] >= 0) checkUnits(program);
         return loc;
     }

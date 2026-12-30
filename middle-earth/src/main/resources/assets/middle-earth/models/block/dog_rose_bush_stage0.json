@@ -1,4 +1,0 @@
-{
-  "parent": "middle-earth:block/tinted_cross_flowers",
-  "textures": { "cross": "middle-earth:block/dog_rose_bush_stage0", "flowers": "middle-earth:block/dog_rose_bush_stage0_flowers" }
-}

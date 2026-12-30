@@ -23,8 +23,7 @@ public class AppearanceTranslations {
         put("item." + MiddleEarth.MOD_ID + ".grooming_kit.wrong_race", "These tools are not made for your kind");
         put(SCREEN, "Appearance");
         put(SCREEN + ".skin_mode", "Skin");
-        put(SCREEN + ".own_skin", "Your own skin");
-        put(SCREEN + ".npc_skin", "Of your people");
+        put(SCREEN + ".own_skin", "Custom");
         put(SCREEN + ".sex", "Body");
         put(SCREEN + ".male", "Male");
         put(SCREEN + ".female", "Female");
@@ -41,14 +40,13 @@ public class AppearanceTranslations {
         put(SCREEN + ".hair", "Hair");
         put(SCREEN + ".hair_colour", "Hair color");
         put(SCREEN + ".adornments", "Adornments");
-        put(SCREEN + ".units_cm", "cm");
-        put(SCREEN + ".units_ft", "ft");
         put(SCREEN + ".beard", "Beard");
         put(SCREEN + ".clothes_base", "Clothes");
         put(SCREEN + ".clothes_over", "Overgarment");
         put(SCREEN + ".clothes_extra", "Extras");
         put(SCREEN + ".none", "None");
         put(SCREEN + ".height", "Height %s");
+        put(SCREEN + ".blocks", "%s blocks");
         put(SCREEN + ".randomise", "Randomize");
         put(SCREEN + ".apply", "Apply");
         put(SCREEN + ".cancel", "Cancel");

@@ -1,7 +1,0 @@
-{
-  "parent": "middle-earth:block/noldorin_statue_top",
-  "textures": {
-    "0": "middle-earth:block/noldorin_statue_cracked_aged_mossy",
-    "particle": "middle-earth:block/noldorin_statue_cracked_aged_mossy"
-  }
-}

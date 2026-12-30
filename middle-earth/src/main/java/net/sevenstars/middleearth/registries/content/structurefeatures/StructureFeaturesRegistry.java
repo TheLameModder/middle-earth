@@ -11,6 +11,7 @@ import net.minecraft.nbt.NbtString;
 import net.minecraft.nbt.NbtSizeTracker;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registerable;
+import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.structure.StructureTemplateManager;
 import net.minecraft.util.Identifier;
@@ -148,6 +149,7 @@ public class StructureFeaturesRegistry {
         final List<BlockPos> ladders = new ArrayList<>();
         final Set<BlockPos> tableBlocks = new HashSet<>();
         final List<StructureFeatureData.Station> stations = new ArrayList<>();
+        final List<StoreInference.Anchor> anchors = new ArrayList<>();
         final List<StructureFeatureData.Marker> markers = new ArrayList<>();
         final Set<String> unresolved = new TreeSet<>();
         final Set<Identifier> pools = new TreeSet<>();
@@ -164,7 +166,11 @@ public class StructureFeaturesRegistry {
         applyOffLimits(scan);
         List<List<BlockPos>> tables = tables(scan.tableBlocks, scan.seats);
         List<StructureFeatureData.Bed> bedData = bedData(scan, registries);
-        return new Template(templateId, new StructureFeatureData(bedData, tables, scan.stations, scan.seats, scan.doors, scan.ladders, scan.markers, scan.managers, List.of()),
+        Set<BlockPos> owned = new HashSet<>(scan.fires);
+        for(StructureFeatureData.Bed bed : bedData)
+            bed.store().ifPresent(owned::add);
+        List<StructureFeatureData.Store> stores = StoreInference.infer(scan.stores, owned, scan.anchors);
+        return new Template(templateId, new StructureFeatureData(bedData, tables, scan.stations, scan.seats, scan.doors, scan.ladders, scan.markers, scan.managers, stores),
                 scan.stores.size(), scan.pools, scan.unresolved, scan.managerIds);
     }
 
@@ -227,6 +233,9 @@ public class StructureFeaturesRegistry {
         StationKind kind = BuildFeatures.stationOf(resolved);
         if(kind != null)
             scan.stations.add(new StructureFeatureData.Station(kind, pos));
+        StoreInference.Role role = StoreInference.roleOf(Registries.BLOCK.getId(resolved).getPath(), kind);
+        if(role != null)
+            scan.anchors.add(new StoreInference.Anchor(pos, role));
     }
 
     private static void applyOffLimits(Scan scan) {
@@ -241,6 +250,7 @@ public class StructureFeaturesRegistry {
         scan.tableBlocks.removeIf(offLimits::contains);
         scan.ladders.removeIf(offLimits::contains);
         scan.stations.removeIf(station -> offLimits.contains(station.pos()));
+        scan.anchors.removeIf(anchor -> offLimits.contains(anchor.pos()));
         scan.doors.removeIf(door -> offLimits.contains(door) || offLimits.contains(door.up()));
     }
 

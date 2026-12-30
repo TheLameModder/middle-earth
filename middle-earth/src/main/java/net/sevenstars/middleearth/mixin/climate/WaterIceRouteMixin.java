@@ -10,11 +10,14 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// Live freezing in Middle-earth is the water ice ticker's alone; worldgen's frozen top layer (no water check) is untouched
+// Live freezing in Middle-earth is the water ice ticker's alone; worldgen's frozen top layer (no water check) is untouched,
+// except over edge-ice-only lakes, which generate open and take their bank ice from the ticker
 @Mixin(Biome.class)
 public abstract class WaterIceRouteMixin {
     @Inject(method = "canSetIce(Lnet/minecraft/world/WorldView;Lnet/minecraft/util/math/BlockPos;Z)Z", at = @At("HEAD"), cancellable = true)
     private void middleearth$ownIce(WorldView world, BlockPos pos, boolean doWaterCheck, CallbackInfoReturnable<Boolean> cir) {
-        if (doWaterCheck && world instanceof ServerWorld && WeatherSetup.ME_BIOMES.contains((Biome) (Object) this)) cir.setReturnValue(false);
+        Biome biome = (Biome) (Object) this;
+        if (WeatherSetup.EDGE_ICE.contains(biome)) cir.setReturnValue(false);
+        else if (doWaterCheck && world instanceof ServerWorld && WeatherSetup.ME_BIOMES.contains(biome)) cir.setReturnValue(false);
     }
 }

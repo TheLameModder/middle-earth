@@ -6,7 +6,7 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/rooms/mine_entrance",
+        "location": "middle-earth:longbeards/rooms/mine_entrance_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -19,7 +19,7 @@
       "weight": 2,
       "element": {
         "element_type": "minecraft:single_pool_element",
-        "location": "middle-earth:longbeards/rooms/storage_room",
+        "location": "middle-earth:longbeards/rooms/storage_room_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging"
@@ -29,7 +29,7 @@
       "weight": 2,
       "element": {
         "element_type": "minecraft:single_pool_element",
-        "location": "middle-earth:longbeards/rooms/living_room",
+        "location": "middle-earth:longbeards/rooms/living_room_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging"
@@ -39,7 +39,7 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/rooms/smith_room",
+        "location": "middle-earth:longbeards/rooms/smith_room_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -52,7 +52,7 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/rooms/feast_room",
+        "location": "middle-earth:longbeards/rooms/feast_room_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -65,7 +65,7 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/rooms/barracks_room",
+        "location": "middle-earth:longbeards/rooms/barracks_room_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -77,7 +77,7 @@
       "weight": 1,
       "element": {
         "element_type": "minecraft:single_pool_element",
-        "location": "middle-earth:longbeards/rooms/fallback",
+        "location": "middle-earth:longbeards/rooms/fallback_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging"

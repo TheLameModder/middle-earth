@@ -641,6 +641,9 @@ public class MapBiomeData {
    private static void loadGenericPonds(){
        addBiome(new BiomeData(BiomeKeyRegistryME.POND, BiomeDataConfigsME.pond, BiomeDataConfigsME.stoneLayers,
                new BiomeColorsDTO(BiomeAmbianceME.WATER, 6388580, 2302743, 5011004, 6975545)));
+       // dark, clear water under the dale's own grass
+       addBiome(new BiomeData(BiomeKeyRegistryME.MIRRORMERE_LAKE, BiomeDataConfigsME.pond, BiomeDataConfigsME.stoneLayers,
+               new BiomeColorsDTO(BiomeAmbianceME.WATER, 0x24405E, 0x0B1828, 0x7FA27A, 0x6E9A6E)));
        addBiome(new BiomeData(BiomeKeyRegistryME.FROZEN_POND, BiomeDataConfigsME.ocean, BiomeDataConfigsME.stoneLayers,
                new BiomeColorsDTO(BiomeAmbianceME.FROZEN, 0x4A6A98, 0x0A182C, 0x6E8070, 0x5E6E5C), CaveType.FOROD));
        addBiome(new BiomeData(BiomeKeyRegistryME.OASIS, BiomeDataConfigsME.beach, BiomeDataConfigsME.sandstoneLayers,

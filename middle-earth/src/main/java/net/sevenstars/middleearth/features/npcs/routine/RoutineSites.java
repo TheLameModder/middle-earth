@@ -1,5 +1,6 @@
 package net.sevenstars.middleearth.features.npcs.routine;
 
+import net.sevenstars.middleearth.features.world.settlement.SettlementProperty;
 import net.sevenstars.middleearth.features.world.settlement.SettlementRecord;
 import net.sevenstars.middleearth.features.world.settlement.Settlements;
 
@@ -32,6 +33,7 @@ import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.block.special.structureManager.features.NestSurvey;
 import net.sevenstars.middleearth.block.special.structureManager.marker.MarkerKind;
 import net.sevenstars.middleearth.features.npcs.NpcEntity;
+import net.sevenstars.middleearth.features.world.structure.StructureStores;
 import net.sevenstars.middleearth.registries.DynamicRegistriesME;
 import net.sevenstars.middleearth.resources.datas.structure_features.StructureFeatureData;
 import org.jetbrains.annotations.Nullable;
@@ -121,6 +123,8 @@ public class RoutineSites {
     public static void register() {
         ServerTickEvents.END_WORLD_TICK.register(RoutineSites::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> WORLDS.clear());
+        // New overlays change the stores, so every site is surveyed again on its next use
+        StructureStores.onReload(RoutineSites::dropAll);
         LootTableEvents.MODIFY_DROPS.register((entry, context, drops) -> {
             if(context.get(LootContextParameters.ATTACKING_ENTITY) instanceof NpcEntity npc
                     && npc.getHuntTarget() != null && npc.getHuntTarget() == context.get(LootContextParameters.THIS_ENTITY))
@@ -160,6 +164,13 @@ public class RoutineSites {
             }
             sites.listNoEntry(world);
         }
+    }
+
+    private static void dropAll() {
+        for(WorldSites sites : WORLDS.values())
+            for(RoutineSite site : new ReferenceOpenHashSet<>(sites.sites.values()))
+                site.drop();
+        WORLDS.clear();
     }
 
     public static void forget(ServerWorld world) {
@@ -315,8 +326,10 @@ public class RoutineSites {
                 .filter(tag -> tag.id().getNamespace().equals(MiddleEarth.MOD_ID) && tag.id().getPath().startsWith(FACTION_TAG_PREFIX))
                 .map(tag -> tag.id().getPath().substring(FACTION_TAG_PREFIX.length())).collect(Collectors.toSet()));
         SettlementRecord record = Settlements.forStart(world, start);
-        if(record != null)
+        if(record != null) {
             site.claim(record.faction());
+            SettlementProperty.claimTemplateStands(world, pieces, record.id());
+        }
         sites.sites.put(key, site);
         return site;
     }
@@ -353,9 +366,14 @@ public class RoutineSites {
                 if(bed.tag().isPresent())
                     households.add(at);
             }
+            // The scan's guess in world positions, corrected by the template's overlay
+            List<StructureFeatureData.Store> guessed = new ArrayList<>();
             for(StructureFeatureData.Store store : data.allStores())
+                guessed.add(new StructureFeatureData.Store(NestSurvey.placedAt(placed, store.pos()), store.kind(), store.goods(),
+                        store.station().map(station -> NestSurvey.placedAt(placed, station))));
+            for(StructureFeatureData.Store store : StructureStores.merge(placed, guessed))
                 if(store.kind().holdsGoods())
-                    stores.add(NestSurvey.placedAt(placed, store.pos()));
+                    stores.add(store.pos());
             for(StructureFeatureData.Station station : data.stations())
                 stations.add(new StructureFeatureData.Station(station.kind(), NestSurvey.placedAt(placed, station.pos())));
             for(BlockPos seat : data.seats())

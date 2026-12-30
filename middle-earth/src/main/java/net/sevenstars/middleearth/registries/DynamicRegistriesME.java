@@ -1,5 +1,7 @@
 package net.sevenstars.middleearth.registries;
 
+import net.sevenstars.middleearth.features.smithing.heat.datagen.HeatSourceContent;
+import net.sevenstars.middleearth.features.smithing.metal.datagen.SmithingMetalContent;
 import net.sevenstars.middleearth.features.smithing.heat.HeatSource;
 import net.sevenstars.middleearth.features.smithing.metal.SmithingMetal;
 
@@ -38,6 +40,19 @@ import net.sevenstars.middleearth.resources.datas.rings.RingWord;
 import net.sevenstars.middleearth.registries.content.structuremanagerdatas.StructureManagerDataRegistry;
 import net.sevenstars.middleearth.resources.datas.biome_events.BiomeEventData;
 import net.sevenstars.middleearth.registries.content.heldlights.HeldLightRegistry;
+import net.sevenstars.middleearth.wheel.datagen.ActionWheelContent;
+import net.sevenstars.middleearth.wheel.datagen.CrosshairHudContent;
+import net.sevenstars.middleearth.features.cooking.brew.datagen.BrewContent;
+import net.sevenstars.middleearth.features.cooking.spit.datagen.SpitRoastContent;
+import net.sevenstars.middleearth.features.curing.Curing;
+import net.sevenstars.middleearth.features.curing.datagen.CuringContent;
+import net.sevenstars.middleearth.features.dishes.DishIngredients;
+import net.sevenstars.middleearth.features.dishes.datagen.NamedStewContent;
+import net.sevenstars.middleearth.features.drinks.Drinks;
+import net.sevenstars.middleearth.features.drinks.datagen.NamedBrewContent;
+import net.sevenstars.middleearth.features.meals.Meals;
+import net.sevenstars.middleearth.features.meals.datagen.MealContent;
+import net.sevenstars.middleearth.features.meals.datagen.PairingContent;
 import net.sevenstars.middleearth.resources.datas.held_lights.HeldLightData;
 import net.sevenstars.middleearth.resources.datas.factions.Faction;
 import net.sevenstars.middleearth.features.npcs.classes.NpcClass;
@@ -171,6 +186,17 @@ public class DynamicRegistriesME extends DynamicRegistriesAPI {
         registryBuilder.addRegistry(SPIDER_VARIANTS, SpiderVariantRegistry::bootstrap);
         registryBuilder.addRegistry(GREAT_HORN_VARIANTS, GreatHornVariantRegistry::bootstrap);
         registryBuilder.addRegistry(HELD_LIGHT, HeldLightRegistry::bootstrap);
+        registryBuilder.addRegistry(BREW, BrewContent::bootstrap);
+        registryBuilder.addRegistry(Drinks.NAMED_BREW, NamedBrewContent::bootstrap);
+        registryBuilder.addRegistry(DishIngredients.NAMED_STEW, NamedStewContent::bootstrap);
+        registryBuilder.addRegistry(Meals.MEAL, MealContent::bootstrap);
+        registryBuilder.addRegistry(Meals.PAIRING, PairingContent::bootstrap);
+        registryBuilder.addRegistry(Curing.CURE, CuringContent::bootstrap);
+        registryBuilder.addRegistry(SPIT_ROAST, SpitRoastContent::bootstrap);
+        registryBuilder.addRegistry(ACTION_WHEEL, ActionWheelContent::bootstrap);
+        registryBuilder.addRegistry(CROSSHAIR_HUD, CrosshairHudContent::bootstrap);
+        registryBuilder.addRegistry(SMITHING_METAL, SmithingMetalContent::bootstrap);
+        registryBuilder.addRegistry(HEAT_SOURCE, HeatSourceContent::bootstrap);
     }
 
     public static void addProviders(FabricDataGenerator.Pack pack) {
@@ -194,5 +220,21 @@ public class DynamicRegistriesME extends DynamicRegistriesAPI {
         pack.addProvider(StructureEventProvider::new);
         pack.addProvider(GreatHornVariantsProvider::new);
         pack.addProvider(HeldLightsProvider::new);
+        addContent(pack, BREW);
+        addContent(pack, Drinks.NAMED_BREW);
+        addContent(pack, DishIngredients.NAMED_STEW);
+        addContent(pack, Meals.MEAL);
+        addContent(pack, Meals.PAIRING);
+        addContent(pack, Curing.CURE);
+        addContent(pack, SPIT_ROAST);
+        addContent(pack, ACTION_WHEEL);
+        addContent(pack, CROSSHAIR_HUD);
+        addContent(pack, SMITHING_METAL);
+        addContent(pack, HEAT_SOURCE);
+    }
+
+    // a registry whose provider only writes what its bootstrap registers
+    private static <T> void addContent(FabricDataGenerator.Pack pack, RegistryKey<Registry<T>> key) {
+        pack.addProvider((output, registries) -> new RegistryContentProvider<>(output, registries, key));
     }
 }

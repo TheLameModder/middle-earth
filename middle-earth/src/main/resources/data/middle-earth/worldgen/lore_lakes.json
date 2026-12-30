@@ -1,0 +1,18 @@
+{
+  "_comment": "Lakes with a biome of their own where the map paints pond. Inside min..max (x, z), columns the biome source makes from become biome. Mirrormere: its painted pond plus 64 blocks round it for the shore and the water margin. A shore grades the dry ground round the water out to shelf blocks (keep it under the box's margin), steps the lake's outlet down fall_step at a time, and holds dry ground beside the outlet's water up to it within its own min..max.",
+  "lakes": [
+    {
+      "name": "mirrormere",
+      "from": "middle-earth:pond",
+      "biome": "middle-earth:mirrormere_lake",
+      "min": [97504, 72768],
+      "max": [97827, 73175],
+      "shore": {
+        "shelf": 56,
+        "fall_step": 1,
+        "min": [97488, 72768],
+        "max": [97839, 73439]
+      }
+    }
+  ]
+}

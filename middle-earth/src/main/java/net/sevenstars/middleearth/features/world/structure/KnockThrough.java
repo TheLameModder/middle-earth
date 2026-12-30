@@ -44,13 +44,18 @@ public final class KnockThrough {
                 pieces.add(pool);
         StructureTemplateManager templates = world.toServerWorld().getStructureTemplateManager();
         for (PoolStructurePiece cap : pieces) {
-            if (!CAPS.contains(template(cap)) || !cap.getBoundingBox().expand(REACH + 1).intersects(chunkBox))
+            if (!isCap(template(cap)) || !cap.getBoundingBox().expand(REACH + 1).intersects(chunkBox))
                 continue;
             List<BlockPos> carve = carve(cap, pieces, templates);
             for (BlockPos pos : carve)
                 if (chunkBox.contains(pos))
                     world.setBlockState(pos, Blocks.AIR.getDefaultState(), 2);
         }
+    }
+
+    /** whether pieces of this template are wall caps: the cap itself or any of its doorway copies */
+    public static boolean isCap(Identifier template) {
+        return CAPS.contains(DoorProfiles.base(template));
     }
 
     // the cells to clear for this cap, empty when nothing open lies close behind it

@@ -564,12 +564,17 @@ public final class MiddleEarthHeightMap {
 
     // hills and Helm's Deep are finer than the lattice
     private static float finish(int x, int z, float blended) {
-        return softCeiling(LoreStreams.carve(x, z, HelmsDeep.carve(x, z, CoastCliffs.carve(x, z, MapHills.raise(x, z, blended)))));
+        return softCeiling(LoreStreams.carve(x, z, LakeShelf.shape(x, z, HelmsDeep.carve(x, z, CoastCliffs.carve(x, z, MapHills.raise(x, z, blended))))));
     }
 
     // everything but the lore streams' own carve, which is graded against it
     static float getStreamGround(int x, int z) {
-        return softCeiling(HelmsDeep.carve(x, z, CoastCliffs.carve(x, z, MapHills.raise(x, z, latticeHeight(x, z)))));
+        return softCeiling(LakeShelf.shape(x, z, shelfGround(x, z)));
+    }
+
+    // the ground a lore lake's shelf grades: everything before it, as finish and getStreamGround hand it over
+    static float shelfGround(int x, int z) {
+        return HelmsDeep.carve(x, z, CoastCliffs.carve(x, z, MapHills.raise(x, z, latticeHeight(x, z))));
     }
 
     // with the named hills but before Helm's Deep is cut

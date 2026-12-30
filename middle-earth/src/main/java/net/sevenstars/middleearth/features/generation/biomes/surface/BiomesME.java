@@ -246,6 +246,7 @@ public class BiomesME {
         createPelennorFields(context, BiomeKeyRegistryME.PELENNOR_FIELDS, 0);
         createPelennorFields(context, BiomeKeyRegistryME.PELENNOR_WHEAT_FIELD, 1);
         createPondBiome(context, BiomeKeyRegistryME.POND);
+        createMirrormereLakeBiome(context, BiomeKeyRegistryME.MIRRORMERE_LAKE);
         createMangrovePondBiome(context, BiomeKeyRegistryME.MANGROVE_POND);
         createRhunBiome(context, BiomeKeyRegistryME.RHUN, 0);
         createRhunBiome(context, BiomeKeyRegistryME.RHUN_FIELD, 1);
@@ -4136,6 +4137,17 @@ public class BiomesME {
         GenerationSettings.LookupBackedBuilder generationSettings = new GenerationSettings.LookupBackedBuilder(context.getRegistryLookup(RegistryKeys.PLACED_FEATURE), context.getRegistryLookup(RegistryKeys.CONFIGURED_CARVER));
 
         addOceanVegetation(generationSettings);
+
+        registerBiome(context, biomeRegistryKey, spawnSettings, generationSettings);
+    }
+
+    // a clear mountain lake: nothing grows on or over the water, so its surface stays a mirror
+    public static void createMirrormereLakeBiome(Registerable<Biome> context, RegistryKey<Biome> biomeRegistryKey) {
+        SpawnSettings.Builder spawnSettings = new SpawnSettings.Builder();
+        SpawnSettingsBuilderME.addRiverAnimals(spawnSettings);
+        GenerationSettings.LookupBackedBuilder generationSettings = new GenerationSettings.LookupBackedBuilder(context.getRegistryLookup(RegistryKeys.PLACED_FEATURE), context.getRegistryLookup(RegistryKeys.CONFIGURED_CARVER));
+
+        BiomeFeaturesME.addRiverSand(undergroundOres);
 
         registerBiome(context, biomeRegistryKey, spawnSettings, generationSettings);
     }

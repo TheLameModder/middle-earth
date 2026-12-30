@@ -4,8 +4,9 @@ import net.sevenstars.middleearth.block.special.ruintraps.RuinTrapBlocks;
 import net.sevenstars.middleearth.features.building.StoneBlockSetRegistryME;
 
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
-import net.fabricmc.fabric.api.datagen.v1.provider.FabricBlockLootTableProvider;
 import net.minecraft.block.Block;
+import net.minecraft.block.TallPlantBlock;
+import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.SlabBlock;
 import net.minecraft.block.enums.SlabType;
@@ -15,17 +16,23 @@ import net.minecraft.item.Items;
 import net.minecraft.loot.LootPool;
 import net.minecraft.loot.LootTable;
 import net.minecraft.loot.condition.BlockStatePropertyLootCondition;
+import net.minecraft.loot.condition.LocationCheckLootCondition;
 import net.minecraft.loot.condition.RandomChanceLootCondition;
 import net.minecraft.loot.condition.TableBonusLootCondition;
 import net.minecraft.loot.entry.ItemEntry;
 import net.minecraft.loot.entry.LeafEntry;
+import net.minecraft.loot.entry.LootPoolEntry;
 import net.minecraft.loot.function.CopyStateLootFunction;
 import net.minecraft.loot.function.SetCountLootFunction;
 import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
+import net.minecraft.loot.provider.number.UniformLootNumberProvider;
+import net.minecraft.predicate.BlockPredicate;
 import net.minecraft.predicate.StatePredicate;
+import net.minecraft.predicate.entity.LocationPredicate;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.util.math.BlockPos;
 import net.sevenstars.middleearth.block.registration.*;
 import net.sevenstars.middleearth.block.special.LargeDoorBlock;
 import net.sevenstars.middleearth.block.special.RocksBlock;
@@ -41,6 +48,9 @@ import net.sevenstars.middleearth.datageneration.content.models.TintableCrossMod
 import net.sevenstars.middleearth.datageneration.content.tags.Saplings;
 import net.sevenstars.middleearth.item.DecorativeItemsME;
 import net.sevenstars.middleearth.item.ResourceItemsME;
+import net.sevenstars.middleearth.features.cooking.CookingBlocks;
+import net.sevenstars.middleearth.features.cooking.block.CandleLayeredCakeBlock;
+import net.sevenstars.middleearth.features.cooking.block.LayeredCakeBlock;
 import net.sevenstars.middleearth.features.smithing.SmithingBlocks;
 import net.sevenstars.middleearth.features.smithing.ithildin.IthildinDoors;
 import net.sevenstars.middleearth.features.smithing.block.coalforge.CoalForgeBlock;
@@ -54,7 +64,7 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.loot.function.CopyStateLootFunction;
 import net.sevenstars.middleearth.block.special.refinery.RefineryHearthBlock;
 
-public class BlockLootTableProvider extends FabricBlockLootTableProvider {
+public class BlockLootTableProvider extends CraftAndFarmLootTables {
     private final CompletableFuture<RegistryWrapper.WrapperLookup> registryLookup;
     protected static final float[] SAPLING_COMMON_DROP_CHANCE = new float[]{0.1F, 0.1625F, 0.183333336F, 0.2F};
 
@@ -152,19 +162,21 @@ public class BlockLootTableProvider extends FabricBlockLootTableProvider {
             addDrop(cd.crop_block, cropDrops(cd.crop_block, cd.fruit, cd.seeds, cd.builder));
         }
         for (CropDrops.CropDrop cd : CropDrops.wild_crops) {
-            addDrop(cd.crop_block,
-                    LootTable.builder()
-                            .pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0F))
-                                    .conditionally(this.createWithShearsCondition())
-                                    .with(ItemEntry.builder(cd.crop_block)))
-                            .pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0F))
-                                    .conditionally(this.createWithShearsCondition().invert())
-                                    .with(wildFruit(cd)))
-                            // seeds roll on their own, so a full plant can give both
-                            .pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0F))
-                                    .conditionally(this.createWithShearsCondition().invert())
-                                    .conditionally(RandomChanceLootCondition.builder(0.125f))
-                                    .with(ItemEntry.builder(cd.seeds))));
+            LootTable.Builder wild = LootTable.builder()
+                    .pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0F))
+                            .conditionally(this.createWithShearsCondition())
+                            .with(ItemEntry.builder(cd.crop_block)))
+                    .pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0F))
+                            .conditionally(this.createWithShearsCondition().invert())
+                            .with(wildFruit(cd)));
+            // seeds roll on their own, so a full plant can give both
+            if (cd.seedChance != null) {
+                wild.pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0F))
+                        .conditionally(this.createWithShearsCondition().invert())
+                        .conditionally(RandomChanceLootCondition.builder(cd.seedChance))
+                        .with(ItemEntry.builder(cd.seeds)));
+            }
+            addDrop(cd.crop_block, wild);
         }
 
         for (Block pot : PotDrops.pots) {
@@ -172,6 +184,8 @@ public class BlockLootTableProvider extends FabricBlockLootTableProvider {
         }
 
         smithingDrops();
+        plantCakeAndIceDrops();
+        craftAndFarmDrops();
 
         addDrop(NatureBlockRegistryME.CAMPION, shortPlantDrops(NatureBlockRegistryME.CAMPION));
         addDrop(NatureBlockRegistryME.BLUE_BIGLEAF_HYDRANGEA, shortPlantDrops(NatureBlockRegistryME.BLUE_BIGLEAF_HYDRANGEA));
@@ -358,6 +372,57 @@ public class BlockLootTableProvider extends FabricBlockLootTableProvider {
                                 .addProperty(net.sevenstars.middleearth.features.smithing.block.castingbench.CastingBenchBlock.STONE))))));
     }
 
+    // the cheese wheel, set bowl, set drinks, Large Forge and ground tome drop through their own code instead
+    private void plantCakeAndIceDrops() {
+        addDrop(NatureBlockRegistryME.CLOVERS, segmentedDrops(NatureBlockRegistryME.CLOVERS));
+        addDrop(NatureBlockRegistryME.HOBBIT_SUNFLOWERS, dropsWithProperty(NatureBlockRegistryME.HOBBIT_SUNFLOWERS, TallPlantBlock.HALF, DoubleBlockHalf.LOWER));
+        addDrop(NatureBlockRegistryME.HOGWEED, shearedTallPlantDrops(NatureBlockRegistryME.HOGWEED, NatureBlockRegistryME.SHORT_HOGWEED));
+        addDrop(CookingBlocks.LAYERED_CAKE, LootTable.builder().pool(layeredCakePool(CookingBlocks.LAYERED_CAKE)
+                .conditionally(BlockStatePropertyLootCondition.builder(CookingBlocks.LAYERED_CAKE)
+                        .properties(StatePredicate.Builder.create().exactMatch(LayeredCakeBlock.BITES, 0)))));
+        for (Block block : Registries.BLOCK) {
+            if (block instanceof CandleLayeredCakeBlock cake) addDrop(cake, candleLayeredCakeDrops(cake));
+        }
+        // players craft these, so any tool gives them back
+        for (Block icicles : List.of(NatureBlockRegistryME.SHORT_ICICLES, NatureBlockRegistryME.DROOPING_ICICLES)) {
+            addDrop(icicles);
+        }
+        for (Block sticky : List.of(NatureBlockRegistryME.STICKY_ICE, NatureBlockRegistryME.STICKY_SNOW)) {
+            addDrop(sticky, multifaceGrowthDrops(sticky));
+        }
+        addDrop(NatureBlockRegistryME.WEBBING, dropsWithSilkTouchOrShears(NatureBlockRegistryME.WEBBING,
+                addSurvivesExplosionCondition(NatureBlockRegistryME.WEBBING, ItemEntry.builder(Items.STRING))));
+        addDrop(NatureBlockRegistryME.WILLOW_VINES, dropsWithSilkTouchOrShears(NatureBlockRegistryME.WILLOW_VINES));
+    }
+
+    // an uncut cake gives back both itself and its candle
+    private LootTable.Builder candleLayeredCakeDrops(CandleLayeredCakeBlock cake) {
+        return candleCakeDrops(cake.candle()).pool(layeredCakePool(cake));
+    }
+
+    private LootPool.Builder layeredCakePool(Block broken) {
+        return addSurvivesExplosionCondition(broken,
+                LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0F)).with(ItemEntry.builder(CookingBlocks.LAYERED_CAKE)));
+    }
+
+    // tall grass without the seeds: shears give two of the short plant, from whichever half is broken
+    private LootTable.Builder shearedTallPlantDrops(Block tall, Block shortPlant) {
+        RegistryWrapper.Impl<Block> blocks = this.registries.getOrThrow(RegistryKeys.BLOCK);
+        LootPoolEntry.Builder<?> two = ItemEntry.builder(shortPlant).apply(SetCountLootFunction.builder(ConstantLootNumberProvider.create(2.0F)));
+        return LootTable.builder()
+                .pool(tallHalfPool(tall, blocks, two, DoubleBlockHalf.LOWER, DoubleBlockHalf.UPPER, 1))
+                .pool(tallHalfPool(tall, blocks, two, DoubleBlockHalf.UPPER, DoubleBlockHalf.LOWER, -1));
+    }
+
+    private LootPool.Builder tallHalfPool(Block tall, RegistryWrapper.Impl<Block> blocks, LootPoolEntry.Builder<?> entry,
+                                          DoubleBlockHalf half, DoubleBlockHalf other, int otherDy) {
+        return LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0F)).with(entry)
+                .conditionally(createWithShearsCondition())
+                .conditionally(BlockStatePropertyLootCondition.builder(tall).properties(StatePredicate.Builder.create().exactMatch(TallPlantBlock.HALF, half)))
+                .conditionally(LocationCheckLootCondition.builder(LocationPredicate.Builder.create().block(BlockPredicate.Builder.create().blocks(blocks, tall)
+                        .state(StatePredicate.Builder.create().exactMatch(TallPlantBlock.HALF, other))), new BlockPos(0, otherDy, 0)));
+    }
+
     public void cobbleDrops(Block stoneBlock, Block cobbledBlock) {
         addDrop(stoneBlock, this.dropsWithSilkTouch(stoneBlock, this.applyExplosionDecay(cobbledBlock, ((LeafEntry.Builder<?>)
                 ItemEntry.builder(cobbledBlock)))));
@@ -370,6 +435,9 @@ public class BlockLootTableProvider extends FabricBlockLootTableProvider {
     /** A wild plant that is picked by hand gives its produce when broken only while full; seeds drop either way. */
     private LeafEntry.Builder<?> wildFruit(CropDrops.CropDrop cd) {
         LeafEntry.Builder<?> fruit = ItemEntry.builder(cd.fruit);
+        if (cd.fruitMax > 1) {
+            fruit.apply(SetCountLootFunction.builder(UniformLootNumberProvider.create(1.0F, cd.fruitMax)));
+        }
         if (cd.crop_block.getDefaultState().contains(WildHarvest.PICKED)) {
             fruit.conditionally(BlockStatePropertyLootCondition.builder(cd.crop_block)
                     .properties(StatePredicate.Builder.create().exactMatch(WildHarvest.PICKED, false)));

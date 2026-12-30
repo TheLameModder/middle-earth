@@ -20,8 +20,9 @@ public record MealPart(Ingredient item, Optional<String> named) {
         Codec.STRING.optionalFieldOf("named").forGetter(MealPart::named)
     ).apply(instance, MealPart::new));
 
+    // matched on the item alone: Ingredient.test refuses a part-eaten dish, which must still lay its meal again
     public boolean test(ItemStack stack) {
-        if (stack.isEmpty() || !item.test(stack)) return false;
+        if (stack.isEmpty() || !item.acceptsItem(stack.getRegistryEntry())) return false;
         return named.isEmpty() || named.get().equals(nameKey(stack));
     }
 

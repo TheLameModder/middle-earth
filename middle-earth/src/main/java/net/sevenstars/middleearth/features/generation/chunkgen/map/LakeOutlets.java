@@ -10,6 +10,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.world.biome.Biome;
+import net.sevenstars.middleearth.features.generation.biomes.surface.LoreLakes;
 import net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkGenerator;
 import net.sevenstars.middleearth.features.generation.map.MiddleEarthMapConfigs;
 import net.sevenstars.middleearth.features.generation.map.MiddleEarthMapUtils;
@@ -23,7 +24,8 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /**
  * Where a lifted lake spills out. A lake fills its basin and leaves by the painted river at its rim, so the river
- * starts at the lake's own level and falls from there, in steps of at most FALL_STEP, until it meets the river bake.
+ * starts at the lake's own level and falls from there, in steps of at most FALL_STEP (or the lake's own, from
+ * lore_lakes.json), until it meets the river bake.
  * Each lake's channels are walked once, when the lake is levelled, on a NODE-block lattice and from map data only (the
  * paint, the relief and the bake), so the result never depends on what was generated first. Every lattice node at the
  * same distance from the lake gets the same water, so a wide river never steps across its width. The painted margin
@@ -69,13 +71,15 @@ public final class LakeOutlets {
     private static final class Walk {
         final LongOpenHashSet seen;
         final Long2FloatOpenHashMap water;
+        final float fall;
         float running;
         boolean joined;
 
-        Walk(LongArrayList mouth, Long2FloatOpenHashMap water, float level) {
+        Walk(LongArrayList mouth, Long2FloatOpenHashMap water, float level, float fall) {
             this.seen = new LongOpenHashSet(mouth);
             this.water = water;
             this.running = level;
+            this.fall = fall;
         }
     }
 
@@ -255,7 +259,7 @@ public final class LakeOutlets {
     }
 
     private static Outlet walk(String lakeName, int lakeX, int lakeZ, int level, LongArrayList mouth, Long2FloatOpenHashMap water) {
-        Walk walk = new Walk(mouth, water, level);
+        Walk walk = new Walk(mouth, water, level, LoreLakes.fallStep(lakeX, lakeZ, FALL_STEP));
         // a river coming down into the lake keeps its own bake; anything else at the shore stands at the lake's level,
         // cut through whatever rim the relief raises there
         LongArrayList layer = new LongArrayList();
@@ -266,7 +270,7 @@ public final class LakeOutlets {
         List<Float> steps = new ArrayList<>();
         List<long[]> nodes = new ArrayList<>();
         while (!layer.isEmpty() && steps.size() < MAX_LAYERS) {
-            float step = steps.isEmpty() ? walk.running : stepLevel(layer, walk.running);
+            float step = steps.isEmpty() ? walk.running : stepLevel(layer, walk);
             LongArrayList kept = handOver(layer, step, walk);
             if (kept.isEmpty()) break;
             steps.add(step);
@@ -281,11 +285,11 @@ public final class LakeOutlets {
     }
 
     // the whole step stands at one level: the lowest any of its nodes would fall to
-    private static float stepLevel(LongArrayList layer, float running) {
-        float step = Float.MAX_VALUE;
+    private static float stepLevel(LongArrayList layer, Walk walk) {
+        float running = walk.running, step = Float.MAX_VALUE;
         for (long m : layer) {
             int x = nodeX(m), z = nodeZ(m);
-            float own = Math.max(running - FALL_STEP, floor(x, z));
+            float own = Math.max(running - walk.fall, floor(x, z));
             float b = baked(x, z);
             if (!Float.isNaN(b)) own = Math.max(own, b);
             step = Math.min(step, Math.min(running, own));

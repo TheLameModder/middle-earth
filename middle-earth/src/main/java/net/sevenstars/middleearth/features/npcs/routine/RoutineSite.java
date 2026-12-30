@@ -9,11 +9,14 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.random.Random;
 import net.sevenstars.middleearth.block.special.structureManager.marker.MarkerKind;
 import net.sevenstars.middleearth.features.npcs.classes.data.StationKind;
+import net.sevenstars.middleearth.features.world.settlement.HerdBook;
 import net.sevenstars.middleearth.resources.datas.structure_features.StructureFeatureData;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -26,6 +29,7 @@ public class RoutineSite {
     // Matches how far a hunter roams from open ground
     private static final int GAME_MARGIN = 34;
     private static final int GAME_HEIGHT = 24;
+    private static final int MAX_KEPT = 256;
 
     private record Game(AnimalEntity animal, BlockPos pos) {}
 
@@ -45,6 +49,11 @@ public class RoutineSite {
     private List<Game> game = List.of();
     // -GAME_INTERVAL so the first lookup runs at once, without Long.MIN_VALUE overflowing
     private long gameSeenAt = -GAME_INTERVAL;
+    // Whether an animal is penned or by a player's building costs block reads, so it's kept until the next look around
+    private final Map<UUID, Boolean> kept = new HashMap<>();
+    // The herds its hunters know of, when no settlement keeps them; lost on restart, which only means waiting to hunt
+    private final HerdBook herds = new HerdBook();
+    private long herdsCountedDay = -1;
     private long lastUsed;
     private boolean dropped = false;
 
@@ -158,8 +167,19 @@ public class RoutineSite {
 
     // It moves, so it's refreshed regularly
     public List<BlockPos> getGame(ServerWorld world, long time, Predicate<AnimalEntity> prey) {
+        refreshGame(world, time);
+        return game.stream().filter(seen -> prey.test(seen.animal())).map(Game::pos).toList();
+    }
+
+    public List<AnimalEntity> getGameAnimals(ServerWorld world, long time, Predicate<AnimalEntity> prey) {
+        refreshGame(world, time);
+        return game.stream().map(Game::animal).filter(prey).toList();
+    }
+
+    private void refreshGame(ServerWorld world, long time) {
         if(time - gameSeenAt >= GAME_INTERVAL) {
             gameSeenAt = time;
+            kept.clear();
             int range = survey.reach() + GAME_MARGIN;
             int centerX = survey.getCenterX();
             int centerZ = survey.getCenterZ();
@@ -167,7 +187,29 @@ public class RoutineSite {
             Box around = new Box(centerX - range, surfaceY - GAME_HEIGHT, centerZ - range, centerX + range, surfaceY + GAME_HEIGHT, centerZ + range);
             game = world.getEntitiesByClass(AnimalEntity.class, around, animal -> true).stream().map(animal -> new Game(animal, animal.getBlockPos())).toList();
         }
-        return game.stream().filter(seen -> prey.test(seen.animal())).map(Game::pos).toList();
+    }
+
+    boolean isKept(ServerWorld world, AnimalEntity animal) {
+        Boolean known = kept.get(animal.getUuid());
+        if(known != null)
+            return known;
+        if(kept.size() >= MAX_KEPT)
+            kept.clear();
+        boolean now = RoutineHerds.checkKept(world, animal);
+        kept.put(animal.getUuid(), now);
+        return now;
+    }
+
+    HerdBook ownHerds() {
+        return herds;
+    }
+
+    /** True once a day, for the herd count. */
+    boolean takeHerdCount(long day) {
+        if(herdsCountedDay == day)
+            return false;
+        herdsCountedDay = day;
+        return true;
     }
 
     public @Nullable Identifier getFaction() {

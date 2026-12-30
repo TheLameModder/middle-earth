@@ -1,6 +1,0 @@
-{
- "parent": "middle-earth:block/coal_forge/template_corner",
- "textures": {
-  "stone": "middle-earth:block/khagalaban_brickwork"
- }
-}

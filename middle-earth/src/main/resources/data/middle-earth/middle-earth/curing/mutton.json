@@ -1,7 +1,0 @@
-{
-  "input": "minecraft:mutton",
-  "look": "meat",
-  "air": {
-    "id": "middle-earth:dried_meat"
-  }
-}

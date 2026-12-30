@@ -22,6 +22,7 @@ import net.sevenstars.middleearth.features.world.save.WorldSaves;
 import net.sevenstars.middleearth.features.world.settlement.CommandPrices;
 import net.sevenstars.middleearth.features.world.settlement.CommandSettlement;
 import net.sevenstars.middleearth.features.world.settlement.SettlementDays;
+import net.sevenstars.middleearth.features.world.settlement.SettlementProperty;
 import net.sevenstars.middleearth.features.world.settlement.SettlementTicks;
 import net.sevenstars.middleearth.features.world.settlement.Settlements;
 import net.sevenstars.middleearth.features.world.structure.RackFill;
@@ -44,6 +45,7 @@ public class WorldUpdate implements Feature {
         PathQueue.register();
         CommandRegistrationCallback.EVENT.register(CommandWorldPerformance::register);
         Settlements.register();
+        SettlementProperty.register();
         PlacedBlocks.register();
         RegionalStone.register();
         BuildProjects.register();

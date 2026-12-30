@@ -23,6 +23,9 @@
     {
       "type": "single",
       "resource": "middle-earth:model/orc_skull"
+    },
+    {
+      "type": "middle-earth:stored_goods"
     }
   ]
 }

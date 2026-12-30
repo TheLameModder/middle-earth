@@ -53,6 +53,7 @@ import net.sevenstars.middleearth.features.generation.caves.LongbeardMine;
 import net.sevenstars.middleearth.features.generation.chunkgen.map.HelmsDeep;
 import net.sevenstars.middleearth.features.generation.chunkgen.map.LoreStreams;
 import net.sevenstars.middleearth.features.generation.chunkgen.map.MiddleEarthHeightMap;
+import net.sevenstars.middleearth.features.generation.chunkgen.map.ShoreSpread;
 import net.sevenstars.middleearth.features.generation.map.MiddleEarthMapConfigs;
 import net.sevenstars.middleearth.features.generation.map.MiddleEarthMapRuntime;
 import net.sevenstars.middleearth.features.generation.map.MiddleEarthMapUtils;
@@ -262,6 +263,7 @@ public class MiddleEarthChunkGenerator extends ChunkGenerator {
             biomeRegistry.getOrThrow(BiomeKeyRegistryME.LOTHLORIEN_BLOSSOM),
             biomeRegistry.getOrThrow(BiomeKeyRegistryME.OASIS),
             biomeRegistry.getOrThrow(BiomeKeyRegistryME.POND),
+            biomeRegistry.getOrThrow(BiomeKeyRegistryME.MIRRORMERE_LAKE),
             biomeRegistry.getOrThrow(BiomeKeyRegistryME.MANGROVE_POND),
             biomeRegistry.getOrThrow(BiomeKeyRegistryME.MINHIRIATH),
             biomeRegistry.getOrThrow(BiomeKeyRegistryME.MINHIRIATH_WHEAT_FIELD),
@@ -657,12 +659,8 @@ public class MiddleEarthChunkGenerator extends ChunkGenerator {
         out.finish();
     }
 
-    // Each column's water level comes from its own rules (lake, graded river, bank cut-offs), but its ground is blended
-    // between lattice corners that sit at each map pixel's west/north edge while the water mask covers the whole pixel,
-    // so on one side a bank's ground dips under the water up to LATTICE-1 blocks before the mask says water: dry ledges
-    // walled by water. Water spreads from a column whose ground really is under it into side neighbours whose ground is
-    // too, up to SHORE_SPREAD columns; filling still stops at each column's ground, so banks above the water are untouched.
-    private static final int SHORE_SPREAD = 3;
+    // water spread into a chunk's shore columns, by ShoreSpread's rule, from the chunk and SHORE_SPREAD columns round it
+    private static final int SHORE_SPREAD = ShoreSpread.PASSES;
 
     private static int[] shoreWater(int chunkX, int chunkZ, MiddleEarthHeightMap.ChunkHeights heights) {
         int pad = SHORE_SPREAD, side = CHUNK_SIZE + 2 * pad;
@@ -677,17 +675,7 @@ public class MiddleEarthChunkGenerator extends ChunkGenerator {
                 level[i * side + k] = ground[i * side + k] < w ? w : Integer.MIN_VALUE;
             }
         }
-        for(int pass = 1; pass <= SHORE_SPREAD; pass++) {
-            int[] next = level.clone();
-            for(int i = pass; i < side - pass; i++) {
-                for(int k = pass; k < side - pass; k++) {
-                    int c = i * side + k;
-                    int n = Math.max(Math.max(level[c + side], level[c - side]), Math.max(level[c + 1], level[c - 1]));
-                    if(n > level[c] && ground[c] < n) next[c] = n;
-                }
-            }
-            level = next;
-        }
+        level = ShoreSpread.spread(level, ground, side, side, SHORE_SPREAD);
         int[] out = new int[CHUNK_SIZE * CHUNK_SIZE];
         for(int x = 0; x < CHUNK_SIZE; x++)
             for(int z = 0; z < CHUNK_SIZE; z++) out[x * CHUNK_SIZE + z] = level[(x + pad) * side + z + pad];

@@ -1,8 +1,0 @@
-{
-  "values": [
-    "#minecraft:stone_crafting_materials",
-    "minecraft:stone",
-    "minecraft:stone_bricks",
-    { "id": "#c:cobblestones", "required": false }
-  ]
-}

@@ -51,6 +51,8 @@ public class MineableAxe {
 
             add(StorageBlocks.THIN_BARREL);
             add(StorageBlocks.SMALL_CRATE);
+            add(StorageBlocks.GOODS_CRATE);
+            add(StorageBlocks.GOODS_BASKET);
 
             add(StorageBlocks.BEECH_COFFER);
             add(StorageBlocks.CHESTNUT_COFFER);

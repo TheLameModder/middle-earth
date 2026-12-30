@@ -19,9 +19,11 @@ import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtDouble;
+import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtInt;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -34,6 +36,9 @@ import net.minecraft.structure.StructurePlacementData;
 import net.minecraft.structure.StructureStart;
 import net.minecraft.structure.StructureTemplate;
 import net.minecraft.structure.StructureTemplateManager;
+import net.minecraft.structure.pool.SinglePoolElement;
+import net.minecraft.structure.pool.StructurePool;
+import net.minecraft.structure.pool.StructurePoolElement;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.BlockRotation;
 import net.minecraft.util.Identifier;
@@ -43,6 +48,7 @@ import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3i;
+import net.minecraft.util.math.random.Random;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.chunk.ChunkStatus;
 import net.minecraft.world.gen.structure.Structure;
@@ -59,6 +65,8 @@ import net.sevenstars.middleearth.features.generation.placement.SitedSpread;
 import net.sevenstars.middleearth.features.smithing.rack.SmithingRacks;
 import net.sevenstars.middleearth.features.smithing.rack.WeaponRackBlock;
 import net.sevenstars.middleearth.features.smithing.rack.WeaponRackBlockEntity;
+import net.sevenstars.middleearth.features.world.structure.DoorProfiles;
+import net.sevenstars.middleearth.features.world.structure.KnockThrough;
 import net.sevenstars.middleearth.features.world.structure.RackFill;
 import net.sevenstars.middleearth.features.world.structure.StandFill;
 import net.sevenstars.middleearth.features.world.structure.StructureStores;
@@ -80,6 +88,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 /** The dwarf mines' numbers come from their structure JSON: each mine reads what it grew by before they moved there,
  * the Misty mine's peaks tag resolves to the nine peak biomes, and the codecs round-trip and refuse broken values.
@@ -107,6 +116,18 @@ public class MineTests {
     private static final int RELOAD_POLL_TICKS = 5, RELOAD_POLLS = 200;
     private static final Identifier RACK_TABLE = MiddleEarth.id("test/rack"), WORN_RACK_TABLE = MiddleEarth.id("test/rack_worn");
     private static final int RACK_POSITIONS = 200;
+    private static final List<String> DOORWAY_PROFILES = List.of("h6", "h4", "h2");
+    private static final Identifier NO_COPIES_PROJECT = MiddleEarth.id("test/no_doorway_copies");
+    private static final Set<String> ROOM_NAMES = Set.of("middle-earth:longbeards/rooms", "middle-earth:longbeards/hall_room");
+    // the pools rooms are drawn from; passages still link to each other by the name rooms, through their own pools
+    private static final Set<Identifier> ROOM_POOLS = Set.of("hall_room", "hall_lower_room", "deep_room", "deep_top_room", "deep_lower_room",
+            "hold_room", "hold_top_room", "hold_lower_room", "rooms_fallback", "hall_room_fallback").stream()
+            .map(pool -> MiddleEarth.id("longbeards/" + pool)).collect(Collectors.toUnmodifiableSet());
+    private static final Set<Identifier> FALLBACKS = Set.of(MiddleEarth.id("longbeards/rooms/fallback"), MiddleEarth.id("longbeards/hall_room_fallback"));
+    // the two kept weighted until the doorway reshapes remove them
+    private static final Set<Map.Entry<Identifier, Identifier>> WEIGHTED_FALLBACKS = Set.of(
+            Map.entry(MiddleEarth.id("longbeards/hall_room"), MiddleEarth.id("longbeards/hall_room_fallback_h6")),
+            Map.entry(MiddleEarth.id("longbeards/hall_lower_room"), MiddleEarth.id("longbeards/rooms/fallback_h6")));
     private static final Identifier STAND_TABLE = MiddleEarth.id("test/stand");
     private static final int STAND_PLACEMENTS = 40, STAND_ROW = 6;
     private static final List<EquipmentSlot> ARMOUR = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
@@ -211,6 +232,7 @@ public class MineTests {
         Map<Identifier, BuildProject> projects = BuildProjects.all();
         context.assertTrue(!projects.isEmpty(), "no build projects loaded");
         for (Map.Entry<Identifier, BuildProject> entry : projects.entrySet()) {
+            if (entry.getKey().equals(NO_COPIES_PROJECT)) continue;
             BuildProject project = entry.getValue();
             context.assertTrue(manager.getTemplate(project.template()).isPresent(), entry.getKey() + " has no template " + project.template());
             context.assertTrue(!project.replaces().isEmpty(), entry.getKey() + " replaces no alcove");
@@ -218,6 +240,99 @@ public class MineTests {
                 BuildProjects.Anchor anchor = ownAnchor(context, manager, alcove);
                 context.assertTrue(BuildProjects.placement(entry.getKey(), manager, anchor) != null,
                         entry.getKey() + " has no jigsaw named " + anchor.name() + " facing " + anchor.facing() + " to grow from " + alcove);
+                fitsEveryDoorwayCopy(context, manager, entry.getKey(), alcove);
+            }
+        }
+        context.complete();
+    }
+
+    // each doorway copy of the alcove takes the project's copy for that doorway, at the copy's own anchor
+    private static void fitsEveryDoorwayCopy(TestContext context, StructureTemplateManager manager, Identifier project, Identifier alcove) {
+        int copies = 0;
+        for (String profile : DOORWAY_PROFILES) {
+            Identifier copy = Identifier.of(alcove.getNamespace(), alcove.getPath() + "_" + profile);
+            if (manager.getTemplate(copy).isEmpty()) continue;
+            copies++;
+            BuildProjects.Anchor anchor = ownAnchor(context, manager, copy);
+            BuildProjects.Placement placement = BuildProjects.placement(project, manager, anchor);
+            Identifier wanted = DoorProfiles.variant(BuildProjects.all().get(project).template(), anchor.name());
+            context.assertTrue(placement != null && placement.templateId().equals(wanted),
+                    project + " grows from " + copy + " as " + (placement == null ? "nothing" : placement.templateId()) + ", not " + wanted);
+        }
+        context.assertTrue(copies > 0, alcove + " has no doorway copies");
+    }
+
+    @GameTest
+    public void theWallCapsDoorwayCopiesAreCapsToo(TestContext context) {
+        Identifier cap = MiddleEarth.id("longbeards/rooms/fallback");
+        context.assertTrue(KnockThrough.isCap(cap), cap + " isn't a cap");
+        for (String profile : DOORWAY_PROFILES) {
+            Identifier copy = Identifier.of(cap.getNamespace(), cap.getPath() + "_" + profile);
+            context.assertTrue(KnockThrough.isCap(copy), copy + " isn't a cap");
+        }
+        context.assertTrue(!KnockThrough.isCap(MiddleEarth.id("longbeards/rooms/brewery_h6")), "a room copy counts as a cap");
+        context.complete();
+    }
+
+    @GameTest
+    public void aProjectWithNoCopyForTheDoorwayIsRefused(TestContext context) {
+        StructureTemplateManager manager = context.getWorld().getServer().getStructureTemplateManager();
+        context.assertTrue(BuildProjects.all().containsKey(NO_COPIES_PROJECT), "the test project isn't loaded");
+        Identifier alcove = MiddleEarth.id("longbeards/rooms/alcove_stores_h6");
+        BuildProjects.Anchor anchor = ownAnchor(context, manager, alcove);
+        context.assertTrue(BuildProjects.placement(NO_COPIES_PROJECT, manager, anchor) == null, "a project with no copy for " + anchor.name() + " was placed");
+        context.complete();
+    }
+
+    @GameTest
+    public void roomCopiesAreTheirSourcesButForTheRoomJigsawName(TestContext context) {
+        StructureTemplateManager manager = context.getWorld().getServer().getStructureTemplateManager();
+        List<Identifier> copies = manager.streamTemplates().filter(id -> id.getNamespace().equals(MiddleEarth.MOD_ID)
+                && id.getPath().startsWith("longbeards/") && DoorProfiles.profile(id).isPresent()).toList();
+        context.assertTrue(!copies.isEmpty(), "no doorway copies");
+        for (Identifier copy : copies) {
+            Identifier source = DoorProfiles.base(copy);
+            context.assertTrue(manager.getTemplate(source).isPresent(), copy + " has no source " + source);
+            NbtCompound copied = withoutRoomNames(manager.getTemplate(copy).orElseThrow().writeNbt(new NbtCompound()));
+            NbtCompound original = withoutRoomNames(manager.getTemplate(source).orElseThrow().writeNbt(new NbtCompound()));
+            context.assertTrue(copied.equals(original), copy + " differs from " + source + " beyond its room jigsaw's name");
+        }
+        context.complete();
+    }
+
+    // a copy of the saved template with every room jigsaw's name blanked; writeNbt shares each block's nbt with the
+    // cached template, so editing it in place would rename the doorways for every later test
+    private static NbtCompound withoutRoomNames(NbtCompound saved) {
+        NbtCompound template = saved.copy();
+        for (NbtElement block : template.getListOrEmpty("blocks")) {
+            if (!(block instanceof NbtCompound compound)) continue;
+            NbtCompound nbt = compound.getCompoundOrEmpty("nbt");
+            String name = nbt.getString("name", "");
+            Identifier id = Identifier.tryParse(name);
+            if (id != null && ROOM_NAMES.contains(DoorProfiles.base(id).toString())) nbt.remove("name");
+        }
+        return template;
+    }
+
+    @GameTest
+    public void longbeardRoomDoorwaysUseOnlyTheProfileNames(TestContext context) {
+        StructureTemplateManager manager = context.getWorld().getServer().getStructureTemplateManager();
+        Registry<StructurePool> pools = context.getWorld().getRegistryManager().getOrThrow(RegistryKeys.TEMPLATE_POOL);
+        for (Map.Entry<RegistryKey<StructurePool>, StructurePool> pool : pools.getEntrySet()) {
+            Identifier id = pool.getKey().getValue();
+            if (!id.getNamespace().equals(MiddleEarth.MOD_ID) || !id.getPath().startsWith("longbeards/")) continue;
+            for (StructurePoolElement element : pool.getValue().getElementIndicesInRandomOrder(Random.create(0)).stream().distinct().toList()) {
+                if (!(element instanceof SinglePoolElement single) || single.location.left().isEmpty()) continue;
+                Identifier template = single.location.left().get();
+                for (StructureTemplate.StructureBlockInfo jigsaw : manager.getTemplateOrBlank(template).getInfosForBlock(BlockPos.ORIGIN, new StructurePlacementData(), Blocks.JIGSAW)) {
+                    if (jigsaw.nbt() == null) continue;
+                    String name = jigsaw.nbt().getString("name", ""), target = jigsaw.nbt().getString("target", "");
+                    Identifier joins = Identifier.tryParse(jigsaw.nbt().getString("pool", ""));
+                    context.assertTrue(!ROOM_POOLS.contains(id) || !ROOM_NAMES.contains(name), template + " in " + id + " still answers to " + name);
+                    context.assertTrue(joins == null || !ROOM_POOLS.contains(joins) || !ROOM_NAMES.contains(target), template + " in " + id + " still asks " + joins + " for " + target);
+                }
+                if (FALLBACKS.contains(DoorProfiles.base(template)) && !WEIGHTED_FALLBACKS.contains(Map.entry(id, template)))
+                    context.assertTrue(id.getPath().endsWith("_fallback"), template + " is a weighted element of " + id);
             }
         }
         context.complete();
@@ -351,6 +466,18 @@ public class MineTests {
         context.assertTrue(merged.size() == 2, "the test overlay gives " + merged);
         context.assertTrue(merged.stream().anyMatch(store -> store.pos().equals(CHEST) && store.kind() == StructureFeatureData.Store.Kind.WORKSHOP
                 && store.station().equals(Optional.of(TABLE))), "the overlay didn't replace the chest's guess: " + merged);
+        context.complete();
+    }
+
+    @GameTest
+    public void aDoorwayCopyTakesItsSourcesStoreOverlay(TestContext context) {
+        List<StructureFeatureData.Store> inferred = List.of(new StructureFeatureData.Store(CHEST, StructureFeatureData.Store.Kind.STOCKROOM, List.of(), Optional.empty()));
+        List<StructureFeatureData.Store> source = StructureStores.merge(STORES_ROOM, UnaryOperator.identity(), inferred);
+        for (String profile : DOORWAY_PROFILES) {
+            Identifier copy = Identifier.of(STORES_ROOM.getNamespace(), STORES_ROOM.getPath() + "_" + profile);
+            List<StructureFeatureData.Store> merged = StructureStores.merge(copy, UnaryOperator.identity(), inferred);
+            context.assertTrue(merged.equals(source), copy + " gives " + merged + ", its source " + source);
+        }
         context.complete();
     }
 

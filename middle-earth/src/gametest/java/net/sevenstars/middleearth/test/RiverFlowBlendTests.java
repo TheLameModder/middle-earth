@@ -11,6 +11,8 @@ import net.sevenstars.middleearth.features.water.RiverFlow;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.concurrent.locks.LockSupport;
+
 /**
  * The river and shore flow as swimmers, boats and the water texture feel it: it still runs downstream mid-river, it has
  * no step between neighbouring columns beyond what a bilinear read across one cell allows, and the coast has no
@@ -25,6 +27,7 @@ public class RiverFlowBlendTests {
     private static final int DOWNSTREAM_LOOK = 6;   // blocks along the flow where the water level is compared
     private static final float DOWNSTREAM_SHARE = 0.8f;
     private static final int POLL = 20, WAIT = 2400;
+    private static final long PAUSE_MS = 500;
     // the Anduin vale window RiverSourceTests sweeps, and the southern coasts searched for a shore
     private static final int X0 = 60011, X1 = 120000, Z0 = 48007, Z1 = 96000;
     private static final int COAST_Z0 = 110000, COAST_Z1 = 160000, COAST_STEP = 499, COAST_WINDOW = 96;
@@ -37,13 +40,15 @@ public class RiverFlowBlendTests {
         await(ctx, 0);
     }
 
-    // the river field is traced off-thread at first use; check again until it is
+    // the river field is traced off-thread at first use; check again until it is. An idle test server runs WAIT ticks in
+    // about two seconds, so each look that finds it unfinished gives the tracing PAUSE_MS of real time
     private void await(TestContext ctx, int waited) {
         if (RiverFlow.ready()) {
             check(ctx);
             return;
         }
         ctx.assertTrue(waited < WAIT, "the river field was not traced within " + WAIT + " ticks");
+        LockSupport.parkNanos(PAUSE_MS * 1_000_000L);
         ctx.waitAndRun(POLL, () -> await(ctx, waited + POLL));
     }
 

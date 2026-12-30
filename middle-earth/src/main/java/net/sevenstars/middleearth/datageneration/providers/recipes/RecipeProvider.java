@@ -5,13 +5,22 @@ import net.sevenstars.middleearth.features.building.StoneBlockSetRegistryME;
 import net.sevenstars.middleearth.features.building.WoodBlockSetRegistryME;
 
 import net.sevenstars.middleearth.features.crystals.LuminousBlocks;
+import net.sevenstars.middleearth.features.crystals.datagen.CrystalRecipeContent;
 import net.sevenstars.middleearth.features.farming.FarmingItems;
+import net.sevenstars.middleearth.features.farming.datagen.FarmRecipeContent;
 
 import net.sevenstars.middleearth.features.smithing.ithildin.IthildinDoors;
 import net.sevenstars.middleearth.features.storage.StorageBlocks;
 import net.sevenstars.middleearth.features.storage.StorageItems;
 
 import net.sevenstars.middleearth.features.cooking.CookingBlocks;
+import net.sevenstars.middleearth.features.cooking.datagen.CookingRecipeContent;
+import net.sevenstars.middleearth.features.cooking.datagen.ButcheringRecipeContent;
+import net.sevenstars.middleearth.features.cooking.datagen.CrockpotRecipeContent;
+import net.sevenstars.middleearth.features.artisan.datagen.GaurhothGearRecipeContent;
+import net.sevenstars.middleearth.features.instruments.datagen.InstrumentRecipeContent;
+import net.sevenstars.middleearth.features.dishes.datagen.DishRecipeContent;
+import net.sevenstars.middleearth.features.ruinworks.datagen.RuinRecipeContent;
 
 import net.sevenstars.middleearth.features.smithing.SmithingItems;
 import net.sevenstars.middleearth.features.smithing.rack.SmithingRacks;
@@ -19,6 +28,7 @@ import net.sevenstars.middleearth.features.smithing.block.coalforge.CoalForgeBlo
 import net.sevenstars.middleearth.features.smithing.block.coalforge.ForgeStone;
 
 import net.sevenstars.middleearth.features.smithing.datagen.HotMetalsModel;
+import net.sevenstars.middleearth.features.smithing.datagen.SmithingRecipeContent;
 
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricRecipeProvider;
@@ -1356,8 +1366,20 @@ public class RecipeProvider extends FabricRecipeProvider {
                 createAnvilRecipe(exporter, BlockRegistryME.EDHEL_STEEL_BLOCK.asItem(), ResourceItemsME.EDHEL_STEEL_INGOT, SmithingItems.ELVEN_TREATED_ANVIL);
                 createAnvilRecipe(exporter, BlockRegistryME.BURZUM_STEEL_BLOCK.asItem(), ResourceItemsME.BURZUM_STEEL_INGOT, SmithingItems.ORCISH_TREATED_ANVIL);
 
+                RecipeKit kit = new RecipeKit(this, exporter, registries);
+                CookingRecipeContent.generate(kit);
+                CrockpotRecipeContent.generate(kit);
+                ButcheringRecipeContent.generate(kit);
+                GaurhothGearRecipeContent.generate(kit);
+                InstrumentRecipeContent.generate(kit);
+                DishRecipeContent.generate(kit);
+                FarmRecipeContent.generate(kit);
+                SmithingRecipeContent.generate(kit);
+                CrystalRecipeContent.generate(kit);
+                RuinRecipeContent.generate(kit);
+
                 createFoundryRecipes(exporter);
-                createCoalForgeRecipes(exporter);
+                createCoalForgeRecipes(kit);
                 createCastingBenchRecipes(exporter);
 
                 ShapedRecipeJsonBuilder.create(itemLookup, RecipeCategory.BUILDING_BLOCKS, SmithingItems.BELLOWS, 1)
@@ -2804,6 +2826,26 @@ public class RecipeProvider extends FabricRecipeProvider {
                                 conditionsFromItem(Items.BOOK))
                         .offerTo(exporter);
 
+                // any planks in a U
+                ShapedRecipeJsonBuilder.create(itemLookup, RecipeCategory.DECORATIONS, StorageBlocks.GOODS_CRATE, 1)
+                        .pattern("P P")
+                        .pattern("P P")
+                        .pattern("PPP")
+                        .input('P', TagKey.of(RegistryKeys.ITEM, Identifier.of("planks")))
+                        .criterion(hasItem(Items.OAK_PLANKS),
+                                conditionsFromItem(Items.OAK_PLANKS))
+                        .offerTo(exporter);
+
+                // sticks in the two bottom rows and the top corners
+                ShapedRecipeJsonBuilder.create(itemLookup, RecipeCategory.DECORATIONS, StorageBlocks.GOODS_BASKET, 1)
+                        .pattern("S S")
+                        .pattern("SSS")
+                        .pattern("SSS")
+                        .input('S', TagKey.of(RegistryKeys.ITEM, Identifier.of("c", "rods/wooden")))
+                        .criterion(hasItem(Items.STICK),
+                                conditionsFromItem(Items.STICK))
+                        .offerTo(exporter);
+
                 ShapedRecipeJsonBuilder.create(itemLookup, RecipeCategory.BUILDING_BLOCKS, StorageBlocks.SMALL_CRATE, 1)
                         .pattern("SSS")
                         .pattern("PPP")
@@ -3759,6 +3801,10 @@ public class RecipeProvider extends FabricRecipeProvider {
                         .input('S', Items.SMOOTH_STONE)
                         .criterion(hasItem(SmithingItems.CRUCIBLE),
                                 conditionsFromItem(SmithingItems.CRUCIBLE))
+                        .criterion(hasItem(Items.CAULDRON),
+                                conditionsFromItem(Items.CAULDRON))
+                        .criterion(hasItem(Items.BRICKS),
+                                conditionsFromItem(Items.BRICKS))
                         .offerTo(exporter);
                 createRacialUpgradeRecipe(exporter, SmithingItems.FORGE, ResourceItemsME.KHAZAD_STEEL_INGOT, "smooth_dolomite", SmithingItems.DWARVEN_FORGE);
                 createRacialUpgradeRecipe(exporter, SmithingItems.FORGE, ResourceItemsME.EDHEL_STEEL_INGOT, "smooth_diorite", SmithingItems.ELVEN_FORGE);
@@ -3785,14 +3831,14 @@ public class RecipeProvider extends FabricRecipeProvider {
             }
 
             // a Forge Hearth of each stone: a coal block ringed by it, the stone kept on the item
-            private void createCoalForgeRecipes(RecipeExporter exporter) {
+            private void createCoalForgeRecipes(RecipeKit kit) {
                 for (ForgeStone stone : ForgeStone.values()) {
                     ItemStack forge = new ItemStack(SmithingItems.COAL_FORGE);
                     forge.set(DataComponentTypes.BLOCK_STATE, BlockStateComponent.DEFAULT.with(CoalForgeBlock.STONE, stone));
                     RawShapedRecipe pattern = RawShapedRecipe.create(Map.of('S', Ingredient.ofItem(stone.block()), 'C', Ingredient.ofItem(Items.COAL_BLOCK)),
                             "SSS", "SCS", "SSS");
-                    exporter.accept(RegistryKey.of(RegistryKeys.RECIPE, Identifier.of(MiddleEarth.MOD_ID, "coal_forge_" + stone.asString())),
-                            new ShapedRecipe("coal_forge", CraftingRecipeCategory.MISC, pattern, forge), null);
+                    kit.unlockedBy("coal_forge_" + stone.asString(), RecipeCategory.DECORATIONS,
+                            new ShapedRecipe("coal_forge", CraftingRecipeCategory.MISC, pattern, forge), Items.COAL_BLOCK);
                 }
             }
 

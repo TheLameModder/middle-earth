@@ -7,6 +7,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
@@ -81,13 +82,15 @@ public class SetDrinksTests {
     @GameTest
     public void pickingUpTheLargeVesselClearsTheBlock(TestContext context) {
         context.setBlockState(TABLE, Blocks.STONE.getDefaultState());
-        PlayerEntity player = context.createMockPlayer(GameMode.SURVIVAL);
+        // only a server player is handed items
+        ServerPlayerEntity player = context.createMockCreativeServerPlayerInWorld();
         setDown(context, player, TABLE, 0.5, 0.5, BrewItems.DECANTER);
         player.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
         player.setSneaking(true);
         // a hit anywhere on the block means the large vessel
         BlockState state = context.getBlockState(DRINKS);
         state.onUse(context.getWorld(), player, hit(context, DRINKS, 0.9, 0.9));
+        MockPlayers.logOut(context, player);
         context.assertTrue(context.getBlockState(DRINKS).isAir(), "the block goes with its only vessel");
         context.assertTrue(player.getInventory().contains(new ItemStack(BrewItems.DECANTER)), "the decanter comes back to hand");
         context.assertFalse(context.getWorld().getBlockEntity(context.getAbsolutePos(DRINKS)) instanceof SetDrinksBlockEntity, "no block entity is left");

@@ -48,6 +48,7 @@ public class BiomeTagProvider extends FabricTagProvider<Biome> {
                 BiomeKeyRegistryME.LOTHLORIEN_GLADE, BiomeKeyRegistryME.MIRKWOOD, BiomeKeyRegistryME.DARK_MIRKWOOD, BiomeKeyRegistryME.WOODLAND_REALM,
                 BiomeKeyRegistryME.TROLLSHAWS, BiomeKeyRegistryME.THE_OLD_FOREST, BiomeKeyRegistryME.DRUWAITH_IAUR,
                 BiomeKeyRegistryME.TOL_FUIN_HIGHLANDS, BiomeKeyRegistryME.TAUR_NU_FUIN);
+        builder(BiomeTagsME.EDGE_ICE_ONLY).add(BiomeKeyRegistryME.MIRRORMERE_LAKE);
         builder(BiomeTagsME.YOUNG_TREES).add(BiomeKeyRegistryME.MIRKWOOD_EDGE, BiomeKeyRegistryME.LORIEN_EDGE, BiomeKeyRegistryME.DARK_MIRKWOOD_EDGE,
                 BiomeKeyRegistryME.NURN_EDGE_WOODS);
     }

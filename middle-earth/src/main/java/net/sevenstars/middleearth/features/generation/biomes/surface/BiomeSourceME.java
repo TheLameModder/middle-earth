@@ -1,5 +1,6 @@
 package net.sevenstars.middleearth.features.generation.biomes.surface;
 
+import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.features.generation.caves.Aglarond;
 import net.sevenstars.middleearth.features.generation.caves.LavaTubes;
 
@@ -18,7 +19,9 @@ import net.sevenstars.middleearth.features.generation.chunkgen.map.HaradDesert;
 import net.sevenstars.middleearth.features.generation.chunkgen.map.MiddleEarthHeightMap;
 import net.sevenstars.middleearth.features.generation.map.MiddleEarthMapRuntime;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.tag.TagKey;
 import net.minecraft.util.math.Vec2f;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.source.BiomeCoords;
@@ -26,8 +29,10 @@ import net.minecraft.world.biome.source.BiomeSource;
 import net.minecraft.world.biome.source.util.MultiNoiseUtil;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 public class BiomeSourceME extends BiomeSource {
@@ -42,6 +47,10 @@ public class BiomeSourceME extends BiomeSource {
     public static final int SUB_BIOME_OFFSET = 8240;
     private MiddleEarthMapRuntime middleEarthMapRuntime;
     private final Map<RegistryKey<Biome>, RegistryEntry<Biome>> entriesByKey = new HashMap<>();
+    /** Painted shore biomes that keep a river's dry banks when they lie close by (see RiverStyles.landAt). */
+    public static final TagKey<Biome> RIVER_SHORES = TagKey.of(RegistryKeys.BIOME, MiddleEarth.id("river_shores"));
+    // read from the bound tag on first use and kept once found; two threads may build it at once, and both build the same set
+    private volatile Set<RegistryKey<Biome>> riverShores;
     public BiomeSourceME(List<RegistryEntry<Biome>> biomes) {
         this.biomes = biomes;
         for (RegistryEntry<Biome> entry : biomes) {
@@ -211,13 +220,27 @@ public class BiomeSourceME extends BiomeSource {
             } else if(biome.getBiomeRegistryKey().isOf(BiomeKeyRegistryME.NAN_CURUNIR.getRegistryRef()) && ProceduralStructures.isInsideIsengard(i, k)) {
                 column.surfaceBiome = BiomeKeyRegistryME.ISENGARD;
             } else if(biomeRegistryKey == BiomeKeyRegistryME.GREAT_RIVER) { // dry ground beside the Great River's cut channel
-                column.surfaceBiome = RiverStyles.landAt(middleEarthMapRuntime, i, k, biomeRegistryKey);
+                column.surfaceBiome = RiverStyles.landAt(middleEarthMapRuntime, i, k, biomeRegistryKey, riverShores());
             } else {
                 column.surfaceBiome = getSubBiome(i, k, biome);
             }
         } else if(RiverStyles.styled(biome.getBiomeRegistryKey()) && height > waterY + Coasts.WATER_RISE) {
-            column.surfaceBiome = RiverStyles.landAt(middleEarthMapRuntime, i, k, biome.getBiomeRegistryKey());
+            column.surfaceBiome = RiverStyles.landAt(middleEarthMapRuntime, i, k, biome.getBiomeRegistryKey(), riverShores());
         } else column.surfaceBiome = RiverStyles.styleAt(middleEarthMapRuntime, i, k, biome.getBiomeRegistryKey());
+        column.surfaceBiome = LoreLakes.surface(column.surfaceBiome, i, k);
+    }
+
+    private Set<RegistryKey<Biome>> riverShores() {
+        Set<RegistryKey<Biome>> shores = riverShores;
+        if (shores == null) {
+            HashSet<RegistryKey<Biome>> found = new HashSet<>();
+            for (RegistryEntry<Biome> entry : biomes) {
+                if (entry.isIn(RIVER_SHORES)) entry.getKey().ifPresent(found::add);
+            }
+            shores = Set.copyOf(found);
+            if (!shores.isEmpty()) riverShores = shores; // an empty read means the tags are not bound yet
+        }
+        return shores;
     }
 
     private RegistryEntry<Biome> toEntry(RegistryKey<Biome> key) {

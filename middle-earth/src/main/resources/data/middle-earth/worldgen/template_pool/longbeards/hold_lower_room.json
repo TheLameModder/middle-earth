@@ -6,7 +6,7 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/hold_lower_corridor_straight",
+        "location": "middle-earth:longbeards/hold_lower_corridor_straight_h2",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -19,7 +19,7 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/hold_lower_corridor_left",
+        "location": "middle-earth:longbeards/hold_lower_corridor_straight_h4",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -32,7 +32,7 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/hold_lower_corridor_right",
+        "location": "middle-earth:longbeards/hold_lower_corridor_straight_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -45,7 +45,111 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/hold_lower_gallery",
+        "location": "middle-earth:longbeards/hold_lower_corridor_left_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_lower_hub",
+        "max_count": 1,
+        "priority": true
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_corridor_left_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_lower_hub",
+        "max_count": 1,
+        "priority": true
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_corridor_left_h6",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_lower_hub",
+        "max_count": 1,
+        "priority": true
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_corridor_right_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_lower_hub",
+        "max_count": 1,
+        "priority": true
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_corridor_right_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_lower_hub",
+        "max_count": 1,
+        "priority": true
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_corridor_right_h6",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_lower_hub",
+        "max_count": 1,
+        "priority": true
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_gallery_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_lower_hub",
+        "max_count": 1,
+        "priority": true
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_gallery_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_lower_hub",
+        "max_count": 1,
+        "priority": true
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_gallery_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -58,7 +162,7 @@
       "weight": 3,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/hold_lower_corridor_straight",
+        "location": "middle-earth:longbeards/hold_lower_corridor_straight_h2",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -70,7 +174,7 @@
       "weight": 3,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/hold_lower_corridor_left",
+        "location": "middle-earth:longbeards/hold_lower_corridor_straight_h4",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -82,7 +186,7 @@
       "weight": 3,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/hold_lower_corridor_right",
+        "location": "middle-earth:longbeards/hold_lower_corridor_straight_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -94,7 +198,7 @@
       "weight": 3,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/hold_lower_corridor_bridge",
+        "location": "middle-earth:longbeards/hold_lower_corridor_left_h2",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -106,7 +210,127 @@
       "weight": 3,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/hold_lower_gallery",
+        "location": "middle-earth:longbeards/hold_lower_corridor_left_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_corridor",
+        "max_count": 10
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_corridor_left_h6",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_corridor",
+        "max_count": 10
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_corridor_right_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_corridor",
+        "max_count": 10
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_corridor_right_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_corridor",
+        "max_count": 10
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_corridor_right_h6",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_corridor",
+        "max_count": 10
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_corridor_bridge_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_corridor",
+        "max_count": 10
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_corridor_bridge_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_corridor",
+        "max_count": 10
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_corridor_bridge_h6",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_corridor",
+        "max_count": 10
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_gallery_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_corridor",
+        "max_count": 10
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_gallery_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_corridor",
+        "max_count": 10
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/hold_lower_gallery_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -118,7 +342,27 @@
       "weight": 4,
       "element": {
         "element_type": "minecraft:single_pool_element",
-        "location": "middle-earth:longbeards/rooms/miner_quarters",
+        "location": "middle-earth:longbeards/rooms/miner_quarters_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging"
+      }
+    },
+    {
+      "weight": 4,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "middle-earth:longbeards/rooms/miner_quarters_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging"
+      }
+    },
+    {
+      "weight": 4,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "middle-earth:longbeards/rooms/miner_quarters_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging"
@@ -128,7 +372,27 @@
       "weight": 3,
       "element": {
         "element_type": "minecraft:single_pool_element",
-        "location": "middle-earth:longbeards/rooms/storage_room",
+        "location": "middle-earth:longbeards/rooms/storage_room_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging"
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "middle-earth:longbeards/rooms/storage_room_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging"
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "middle-earth:longbeards/rooms/storage_room_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging"
@@ -138,7 +402,27 @@
       "weight": 2,
       "element": {
         "element_type": "minecraft:single_pool_element",
-        "location": "middle-earth:longbeards/rooms/quarters",
+        "location": "middle-earth:longbeards/rooms/quarters_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "middle-earth:longbeards/rooms/quarters_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "middle-earth:longbeards/rooms/quarters_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging"
@@ -148,7 +432,31 @@
       "weight": 2,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/rooms/smith_room",
+        "location": "middle-earth:longbeards/rooms/smith_room_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_smithy",
+        "max_count": 3
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/rooms/smith_room_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_smithy",
+        "max_count": 3
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/rooms/smith_room_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -160,7 +468,33 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/rooms/great_forge",
+        "location": "middle-earth:longbeards/rooms/great_forge_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_great_forge",
+        "max_count": 1,
+        "priority": true
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/rooms/great_forge_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_great_forge",
+        "max_count": 1,
+        "priority": true
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/rooms/great_forge_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -173,7 +507,33 @@
       "weight": 2,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/rooms/mine_entrance",
+        "location": "middle-earth:longbeards/rooms/mine_entrance_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_mine_entrance",
+        "max_count": 2,
+        "priority": true
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/rooms/mine_entrance_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_mine_entrance",
+        "max_count": 2,
+        "priority": true
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/rooms/mine_entrance_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -186,7 +546,7 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/rooms/vault",
+        "location": "middle-earth:longbeards/rooms/vault_h2",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -199,7 +559,57 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/rooms/herb_cellar",
+        "location": "middle-earth:longbeards/rooms/vault_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_vault",
+        "max_count": 1,
+        "priority": true
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/rooms/vault_h6",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_vault",
+        "max_count": 1,
+        "priority": true
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/rooms/herb_cellar_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_herb_cellar",
+        "max_count": 1
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/rooms/herb_cellar_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_herb_cellar",
+        "max_count": 1
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/rooms/herb_cellar_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",

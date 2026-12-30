@@ -6,7 +6,7 @@
       "weight": 2,
       "element": {
         "element_type": "minecraft:single_pool_element",
-        "location": "middle-earth:longbeards/hall_storage_room",
+        "location": "middle-earth:longbeards/hall_storage_room_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging"
@@ -16,7 +16,7 @@
       "weight": 2,
       "element": {
         "element_type": "minecraft:single_pool_element",
-        "location": "middle-earth:longbeards/hall_living_room",
+        "location": "middle-earth:longbeards/hall_living_room_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging"
@@ -26,7 +26,7 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/hall_smith_room",
+        "location": "middle-earth:longbeards/hall_smith_room_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -39,7 +39,7 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/hall_feast_room",
+        "location": "middle-earth:longbeards/hall_feast_room_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -52,7 +52,7 @@
       "weight": 1,
       "element": {
         "element_type": "middle-earth:rule_pool_element",
-        "location": "middle-earth:longbeards/hall_barracks_room",
+        "location": "middle-earth:longbeards/hall_barracks_room_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging",
@@ -64,7 +64,7 @@
       "weight": 1,
       "element": {
         "element_type": "minecraft:single_pool_element",
-        "location": "middle-earth:longbeards/hall_room_fallback",
+        "location": "middle-earth:longbeards/hall_room_fallback_h6",
         "projection": "rigid",
         "processors": "middle-earth:longbeards_regional",
         "override_liquid_settings": "ignore_waterlogging"

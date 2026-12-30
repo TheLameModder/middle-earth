@@ -5,13 +5,17 @@ import net.minecraft.world.biome.Biome;
 import net.sevenstars.middleearth.features.generation.biomes.BiomeKeyRegistryME;
 import net.sevenstars.middleearth.features.generation.map.MiddleEarthMapRuntime;
 
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * A painted river takes the character of the land it runs through: the map only says "river", and this picks the
  * river biome (water colour, bed, banks' plants) from the land biomes found in rings round it. The Great River,
  * the Morgulduin and Nurn's waters are painted as their own and keep it. Picks are remembered per 8-block cell.
+ * A river's dry ground next to a painted shore (a river_shores biome within 32 blocks) takes that shore, so a
+ * riverside strip narrower than the land search's first ring still reaches the water.
  */
 public final class RiverStyles {
     public enum Style {
@@ -69,6 +73,61 @@ public final class RiverStyles {
     public static RegistryKey<Biome> landAt(MiddleEarthMapRuntime map, int x, int z, RegistryKey<Biome> painted) {
         RegistryKey<Biome> land = pick(map, x, z, painted).land;
         return land != null ? land : painted;
+    }
+
+    /**
+     * As landAt, but the nearest painted shore within 32 blocks wins over the commonest land, so a shore strip still
+     * meets its water. Searched outwards in rings of 16 bearings and remembered per 4-block cell.
+     */
+    public static RegistryKey<Biome> landAt(MiddleEarthMapRuntime map, int x, int z, RegistryKey<Biome> painted, Set<RegistryKey<Biome>> shores) {
+        if (!shores.isEmpty()) {
+            RegistryKey<Biome> shore = shoreNear(map, x, z, shores);
+            if (shore != null) return shore;
+        }
+        return landAt(map, x, z, painted);
+    }
+
+    private static final int[] SHORE_RADII = {4, 8, 16, 24, 32};
+    private static final int SHORE_DIRECTIONS = 16;
+    private static final int SHORE_CELL_SHIFT = 2;
+    private static final int[] SHORE_DX = new int[SHORE_RADII.length * SHORE_DIRECTIONS];
+    private static final int[] SHORE_DZ = new int[SHORE_DX.length];
+    private static final ThreadLocal<long[]> SHORE_KEYS = ThreadLocal.withInitial(() -> {
+        long[] k = new long[CACHE];
+        Arrays.fill(k, Long.MIN_VALUE);
+        return k;
+    });
+    @SuppressWarnings("unchecked")
+    private static final ThreadLocal<RegistryKey<Biome>[]> SHORE_VALUES = ThreadLocal.withInitial(() -> (RegistryKey<Biome>[]) new RegistryKey[CACHE]);
+
+    static {
+        for (int r = 0; r < SHORE_RADII.length; r++) {
+            for (int d = 0; d < SHORE_DIRECTIONS; d++) {
+                double angle = d * (Math.PI * 2 / SHORE_DIRECTIONS);
+                SHORE_DX[r * SHORE_DIRECTIONS + d] = (int) Math.round(Math.cos(angle) * SHORE_RADII[r]);
+                SHORE_DZ[r * SHORE_DIRECTIONS + d] = (int) Math.round(Math.sin(angle) * SHORE_RADII[r]);
+            }
+        }
+    }
+
+    // the first shore met going outwards from the cell's middle, ring by ring and bearing by bearing; null for none
+    private static RegistryKey<Biome> shoreNear(MiddleEarthMapRuntime map, int x, int z, Set<RegistryKey<Biome>> shores) {
+        int cx = x >> SHORE_CELL_SHIFT, cz = z >> SHORE_CELL_SHIFT;
+        long key = ((long) cx << 32) | (cz & 0xFFFFFFFFL);
+        int slot = (int) ((key * 0x9E3779B97F4A7C15L) >>> 54) & (CACHE - 1);
+        long[] keys = SHORE_KEYS.get();
+        RegistryKey<Biome>[] values = SHORE_VALUES.get();
+        if (keys[slot] != key) {
+            int mx = (cx << SHORE_CELL_SHIFT) + 2, mz = (cz << SHORE_CELL_SHIFT) + 2;
+            RegistryKey<Biome> found = null;
+            for (int i = 0; i < SHORE_DX.length && found == null; i++) {
+                MapBasedCustomBiome b = map.getBiome(mx + SHORE_DX[i], mz + SHORE_DZ[i]);
+                if (b != null && b.getBiomeKey() != null && shores.contains(b.getBiomeKey())) found = b.getBiomeKey();
+            }
+            keys[slot] = key;
+            values[slot] = found;
+        }
+        return values[slot];
     }
 
     private static final int[] NEAR_RADII = {8, 16, 24};

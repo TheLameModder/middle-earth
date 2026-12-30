@@ -100,6 +100,7 @@ import net.sevenstars.middleearth.item.utils.armor.ArmorModelsME;
 import net.sevenstars.middleearth.network.ClientNetworkHandlerME;
 import net.sevenstars.api.network.connections.ConnectionToServer;
 import net.sevenstars.middleearth.particles.ParticleTypeRegistryME;
+import net.sevenstars.middleearth.client.render.FallParticle;
 import net.sevenstars.middleearth.particles.custom.BiomeFogParticle;
 import net.sevenstars.middleearth.particles.custom.MistField;
 import net.sevenstars.middleearth.registries.AtlasesME;
@@ -327,6 +328,8 @@ public class MiddleEarthClient implements ClientModInitializer {
         });
 
         ParticleFactoryRegistry.getInstance().register(ParticleTypeRegistryME.BIOME_FOG_PARTICLE, BiomeFogParticle.Factory::new);
+        ParticleFactoryRegistry.getInstance().register(ParticleTypeRegistryME.FALL_MIST, sprites -> new FallParticle.Factory(sprites, true));
+        ParticleFactoryRegistry.getInstance().register(ParticleTypeRegistryME.FALL_SPRAY, sprites -> new FallParticle.Factory(sprites, false));
 
         initializeRenderLayerMap();
         ClientFeatures.ALL.forEach(ClientFeature::registerClient);

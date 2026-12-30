@@ -1,7 +1,0 @@
-{
-  "parent": "middle-earth:block/zigilaban_statue_top",
-  "textures": {
-    "0": "middle-earth:block/zigilaban_statue_cracked_aged",
-    "particle": "middle-earth:block/zigilaban_statue_cracked_aged"
-  }
-}

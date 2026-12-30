@@ -75,7 +75,7 @@ public class DishIngredients implements Feature {
     public static final Item SMOKED_STURGEON = roadFood("smoked_sturgeon", 8, 11.2F);
 
     // the cool, wet north where wild oats grow; the biomes are listed in the tag
-    private static final TagKey<Biome> HAS_WILD_OATS = TagKey.of(RegistryKeys.BIOME, MiddleEarth.id("has_wild_oats"));
+    public static final TagKey<Biome> HAS_WILD_OATS = TagKey.of(RegistryKeys.BIOME, MiddleEarth.id("has_wild_oats"));
 
     private static final Map<String, String> NAMES = Map.ofEntries(
         Map.entry("block.middle-earth.oats_crop", "Oats"),

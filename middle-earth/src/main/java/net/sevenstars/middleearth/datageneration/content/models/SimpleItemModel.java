@@ -6,7 +6,6 @@ import net.sevenstars.middleearth.features.cooking.CookingItems;
 
 import net.sevenstars.middleearth.common.registration.RegistrationLists;
 import net.minecraft.item.Item;
-import net.sevenstars.middleearth.block.registration.BlockRegistryME;
 import net.sevenstars.middleearth.block.registration.DecorativeBlockRegistryME;
 import net.sevenstars.middleearth.item.DecorativeItemsME;
 import net.sevenstars.middleearth.item.FoodItemsME;
@@ -150,9 +149,7 @@ public class SimpleItemModel {
             add(ResourceItemsME.BARROW_WIGHT_HAND);
 
             add(DecorativeBlockRegistryME.SMALL_BRONZE_CHANDELIER.asItem());
-            add(DecorativeBlockRegistryME.SMALL_BRASS_CHANDELIER.asItem());
             add(DecorativeBlockRegistryME.BRONZE_CHANDELIER.asItem());
-            add(DecorativeBlockRegistryME.BRASS_CHANDELIER.asItem());
             add(DecorativeBlockRegistryME.SMALL_CHANDELIER.asItem());
             add(DecorativeBlockRegistryME.CHANDELIER.asItem());
 
@@ -193,23 +190,6 @@ public class SimpleItemModel {
             add(DecorativeBlockRegistryME.ROTTEN_CURTAIN.asItem());
             add(DecorativeBlockRegistryME.WHITE_CURTAIN.asItem());
             add(DecorativeBlockRegistryME.YELLOW_CURTAIN.asItem());
-
-            add(BlockRegistryME.QUARTZ_CLUSTER.asItem());
-            add(BlockRegistryME.SMALL_QUARTZ_BUD.asItem());
-            add(BlockRegistryME.MEDIUM_QUARTZ_BUD.asItem());
-            add(BlockRegistryME.LARGE_QUARTZ_BUD.asItem());
-            add(BlockRegistryME.RED_AGATE_CLUSTER.asItem());
-            add(BlockRegistryME.SMALL_RED_AGATE_BUD.asItem());
-            add(BlockRegistryME.MEDIUM_RED_AGATE_BUD.asItem());
-            add(BlockRegistryME.LARGE_RED_AGATE_BUD.asItem());
-            add(BlockRegistryME.CITRINE_CLUSTER.asItem());
-            add(BlockRegistryME.SMALL_CITRINE_BUD.asItem());
-            add(BlockRegistryME.MEDIUM_CITRINE_BUD.asItem());
-            add(BlockRegistryME.LARGE_CITRINE_BUD.asItem());
-            add(BlockRegistryME.GLOWSTONE_CLUSTER.asItem());
-            add(BlockRegistryME.SMALL_GLOWSTONE_BUD.asItem());
-            add(BlockRegistryME.MEDIUM_GLOWSTONE_BUD.asItem());
-            add(BlockRegistryME.LARGE_GLOWSTONE_BUD.asItem());
         }
     });
     }

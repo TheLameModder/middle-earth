@@ -23,6 +23,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.biome.Biome;
 import net.sevenstars.middleearth.MiddleEarth;
+import net.sevenstars.middleearth.features.generation.biomes.BiomeTagsME;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -43,6 +44,9 @@ public final class WeatherSetup implements ModInitializer {
 
     // biomes marked never_freezes: their water stays open, however cold the air
     public static final Set<Biome> OPEN_SEA = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+
+    // biomes tagged edge_ice_only: their water ices only along the banks, and never at worldgen
+    public static final Set<Biome> EDGE_ICE = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
 
     // biomes of the ranges with their own lasting-snow line in the climate data (snow_line, snow_lift)
     public static final Set<Biome> SNOW_CORRECTED = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
@@ -139,6 +143,12 @@ public final class WeatherSetup implements ModInitializer {
             if (c.snowCorrected()) SNOW_CORRECTED.add(b);
             else SNOW_CORRECTED.remove(b);
         }));
+        registries.getOptional(RegistryKeys.BIOME).ifPresent(reg -> {
+            Set<Biome> edge = Collections.newSetFromMap(new IdentityHashMap<>());
+            reg.iterateEntries(BiomeTagsME.EDGE_ICE_ONLY).forEach(entry -> edge.add(entry.value()));
+            EDGE_ICE.retainAll(edge);
+            EDGE_ICE.addAll(edge);
+        });
     }
 
     public static MinecraftServer server() {

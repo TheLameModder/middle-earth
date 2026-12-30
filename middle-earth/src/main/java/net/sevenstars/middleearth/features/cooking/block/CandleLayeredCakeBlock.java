@@ -44,6 +44,10 @@ public class CandleLayeredCakeBlock extends AbstractCandleBlock {
     private static final Iterable<Vec3d> PARTICLE_OFFSETS;
     private final CandleBlock candle;
 
+    public CandleBlock candle() {
+        return candle;
+    }
+
     public MapCodec<CandleLayeredCakeBlock> getCodec() {
         return CODEC;
     }
@@ -92,7 +96,8 @@ public class CandleLayeredCakeBlock extends AbstractCandleBlock {
     protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
         ActionResult actionResult = LayeredCakeBlock.tryEat(world, pos, CookingBlocks.LAYERED_CAKE.getDefaultState(), player);
         if (actionResult.isAccepted()) {
-            dropStacks(state, world, pos);
+            // eating takes the cake; only the candle comes off
+            Block.dropStack(world, pos, new ItemStack(candle));
         }
 
         return actionResult;

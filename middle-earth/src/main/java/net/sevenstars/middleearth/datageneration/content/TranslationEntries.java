@@ -277,6 +277,9 @@ public class TranslationEntries {
             put(of(LangCategory.BLOCK, "willow_coffer"), "Willow Coffer");
             put(of(LangCategory.BLOCK, "reinforced_chest"), "Reinforced Chest");
             put(of(LangCategory.BLOCK, "small_crate"), "Small Crate");
+            put(of(LangCategory.BLOCK, "goods_crate"), "Goods Crate");
+            put(of(LangCategory.BLOCK, "goods_basket"), "Basket");
+            put("item.middle-earth.goods_basket", "Basket");
             put(of(LangCategory.BLOCK, "thin_barrel"), "Thin Barrel");
 
             put(of(LangCategory.BLOCK, "fire_of_orthanc"), "Fire of Orthanc");
@@ -1198,6 +1201,10 @@ public class TranslationEntries {
             put("tooltip.middle-earth.keg.ready", "%s: %s servings, ready");
             put("message.middle-earth.keg.aging", "This keg is already aging: draw it all off before adding more");
             put("message.middle-earth.keg.other_brew", "This keg holds another brew");
+            put("message.middle-earth.goods_box.not_storable", "That doesn't go in here");
+            put("message.middle-earth.goods_box.plain_only", "Only plain goods go in here");
+            put("message.middle-earth.goods_box.holds_only", "This holds only %s");
+            put("message.middle-earth.goods_box.full", "It's full");
             put("message.middle-earth.keg.full", "The keg is full");
             put("message.middle-earth.keg.empty", "The keg is empty");
             put("message.middle-earth.keg.fermenting", "Still fermenting: give it time");

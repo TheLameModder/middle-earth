@@ -55,7 +55,7 @@ public final class LongbeardMineDressProcessor extends StructureProcessor {
         static final Family IRONSTONE = new Family("ironstone_tiles", "chiseled_hematite_tiles", "ironstone_bricks", "chiseled_ironstone", "chiseled_hematite",
                 "ironstone_tile_stairs", "ironstone_pillar_wall", "chiseled_hematite_wall", "polished_ironstone");
 
-        private static final TagKey<Biome> IRON_HILLS = TagKey.of(RegistryKeys.BIOME, MiddleEarth.id("regional_stone/iron_hills"));
+        public static final TagKey<Biome> IRON_HILLS = TagKey.of(RegistryKeys.BIOME, MiddleEarth.id("regional_stone/iron_hills"));
 
         public BlockState state(String name) {
             return Registries.BLOCK.get(MiddleEarth.id(name)).getDefaultState();

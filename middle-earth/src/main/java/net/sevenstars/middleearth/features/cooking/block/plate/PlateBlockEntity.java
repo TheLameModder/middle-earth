@@ -100,6 +100,10 @@ public class PlateBlockEntity extends BlockEntity implements SingleStackInventor
         blockPlaced = true;
     }
 
+    public boolean hasPendingLoot() {
+        return lootTable != null;
+    }
+
     public boolean isBlockPlaced() {
         return blockPlaced;
     }

@@ -1,7 +1,0 @@
-{
-  "parent": "middle-earth:block/deepslate_statue_top",
-  "textures": {
-    "0": "middle-earth:block/deepslate_statue_cracked_aged",
-    "particle": "middle-earth:block/deepslate_statue_cracked_aged"
-  }
-}

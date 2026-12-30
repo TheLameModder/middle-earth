@@ -15,6 +15,7 @@ import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.block.registration.DecorativeBlockRegistryME;
 import net.sevenstars.middleearth.item.DecorativeItemsME;
 import net.sevenstars.middleearth.item.EquipmentItemsME;
+import net.sevenstars.middleearth.item.ResourceItemsME;
 import net.sevenstars.middleearth.light.HeldLight;
 import net.sevenstars.middleearth.registries.DynamicRegistriesME;
 import net.sevenstars.middleearth.resources.datas.held_lights.HeldLightData;
@@ -34,6 +35,9 @@ public class HeldLightRegistry {
     private static final int CANDLE_HELMET_LEVEL = 12;
     private static final int PLACED = HeldLight.Glow.PLACED;
     private static final Identifier SOUL_FIRE = Identifier.ofVanilla("soul_fire_flame");
+    private static final int BEAM_LAMP_GRIP = 14;
+    private static final int CITRINE_BEAM_COLOR = 0xFFD98A;
+    private static final int MIRDAIN_BEAM_COLOR = 0xD6E8FF;
 
     public static void bootstrap(Registerable<HeldLightData> context) {
         RegistryEntryLookup<HeldLightData> lookup = context.getRegistryLookup(KEY);
@@ -73,10 +77,20 @@ public class HeldLightRegistry {
 
         worn(context, lookup, EquipmentItemsME.DWARVEN_MINER_HELMET, new Vector3f(-5.5F, -11, -6.5F), new Vector3f(5.5F, -11, -6.5F));
         worn(context, lookup, EquipmentItemsME.GOBLIN_TOWN_TUNNELER_HELMET, new Vector3f(1.4F, -13, 1.5F), new Vector3f(-1.6F, -14, -0.6F));
+
+        beam(context, lookup, ResourceItemsME.CITRINE_BULLSEYE_LAMP, new HeldLight.Beam(24, 12, 12, CITRINE_BEAM_COLOR, true), new Vector3f(8, 4, 6));
+        beam(context, lookup, ResourceItemsME.MIRDAIN_BEAM_LAMP, new HeldLight.Beam(36, 15, 14, MIRDAIN_BEAM_COLOR, true), new Vector3f(8, 7, 7));
     }
 
     private static void lantern(Registerable<HeldLightData> context, RegistryEntryLookup<HeldLightData> lookup, Item item, float grip) {
         register(context, lookup, name(item), held(List.of(id(item)), HeldLight.Glow.lantern(PLACED), grip(grip), Display.DEFAULT, Optional.empty()));
+    }
+
+    // a beam lamp, its light thrown from the lens
+    private static void beam(Registerable<HeldLightData> context, RegistryEntryLookup<HeldLightData> lookup, Item lamp, HeldLight.Beam light,
+                             Vector3f lens) {
+        register(context, lookup, name(lamp), new HeldLightData(List.of(id(lamp)), Slot.OFFHAND, light, grip(BEAM_LAMP_GRIP), lens,
+            Display.DEFAULT, Optional.empty(), Optional.empty()));
     }
 
     private static void worn(Registerable<HeldLightData> context, RegistryEntryLookup<HeldLightData> lookup, Item helmet, Vector3f... wicks) {

@@ -71,9 +71,14 @@ public class EventRegistryME {
 
             StartInMiddleEarth.onJoin(player);
 
+            // before the record lookup: a new player has no record yet
+            if(!player.getCommandTags().contains(GOT_STARTER_ITEM)) {
+                ItemStack starterItem = new ItemStack(ResourceItemsME.PLAYER_BOOK);
+                player.getInventory().offerOrDrop(starterItem);
+                player.addCommandTag(GOT_STARTER_ITEM);
+            }
+
             PlayerData data = StateSaverAndLoader.findPlayerState(player);
-            if(data == null)
-                return;
             if(data != null && data.getRace() != null){
                 RaceUtil.reset(player);
                 boolean isInMiddleEarth = DimensionRegistryME.isInMiddleEarth(player.getEntityWorld());
@@ -82,12 +87,6 @@ public class EventRegistryME {
                 } else if(ServerConfigME.ENABLE_KEEP_RACE_ON_DIMENSION_SWAP){
                     RaceUtil.initializeRace(player);
                 }
-            }
-
-            if(!player.getCommandTags().contains(GOT_STARTER_ITEM)) {
-                ItemStack starterItem = new ItemStack(ResourceItemsME.PLAYER_BOOK);
-                player.getInventory().offerOrDrop(starterItem);
-                player.addCommandTag(GOT_STARTER_ITEM);
             }
         });
 

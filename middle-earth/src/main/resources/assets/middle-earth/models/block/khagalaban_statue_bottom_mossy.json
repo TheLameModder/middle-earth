@@ -1,7 +1,0 @@
-{
-  "parent": "middle-earth:block/khagalaban_statue_bottom",
-  "textures": {
-    "1": "middle-earth:block/khagalaban_statue_mossy",
-    "particle": "middle-earth:block/khagalaban_statue_mossy"
-  }
-}

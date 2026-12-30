@@ -14,4 +14,6 @@ public class BiomeTagsME {
     // forest age tiers for procedural trees: ancient forests lean old, young_trees lean young (edges, light woods)
     public static TagKey<Biome> ANCIENT_FORESTS = TagKey.of(RegistryKeys.BIOME, Identifier.of(MiddleEarth.MOD_ID, "ancient_forests"));
     public static TagKey<Biome> YOUNG_TREES = TagKey.of(RegistryKeys.BIOME, Identifier.of(MiddleEarth.MOD_ID, "young_trees"));
+    // still water that only ever ices along its banks, its middle open in any cold
+    public static final TagKey<Biome> EDGE_ICE_ONLY = TagKey.of(RegistryKeys.BIOME, Identifier.of(MiddleEarth.MOD_ID, "edge_ice_only"));
 }

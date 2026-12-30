@@ -35,6 +35,11 @@ public class InscriptionWordLootFunction extends ConditionalLootFunction {
     public static void register() {
     }
 
+    /** The function as a loot table step, for data generation. */
+    public static ConditionalLootFunction.Builder<?> builder() {
+        return builder(InscriptionWordLootFunction::new);
+    }
+
     @Override
     public LootFunctionType<InscriptionWordLootFunction> getType() {
         return TYPE;

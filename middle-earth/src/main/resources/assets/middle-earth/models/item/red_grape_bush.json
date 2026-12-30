@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "middle-earth:block/red_grape_bush_stage3"
-  }
-}

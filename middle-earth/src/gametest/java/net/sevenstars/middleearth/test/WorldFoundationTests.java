@@ -1,6 +1,7 @@
 package net.sevenstars.middleearth.test;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.entity.EntityType;
@@ -47,6 +48,15 @@ public class WorldFoundationTests {
                 Codec.INT.fieldOf("z").forGetter(TestRecord::z),
                 Codec.STRING.fieldOf("name").forGetter(TestRecord::name)
         ).apply(i, TestRecord::new));
+    }
+
+    @GameTest
+    public void worldStateSavesItsVersionAndStillReadsASaveWithout(TestContext context) {
+        var json = WorldState.CODEC.encodeStart(JsonOps.INSTANCE, new WorldState()).getOrThrow().getAsJsonObject();
+        context.assertTrue(json.has("version"), "the save carries a version");
+        json.remove("version");
+        context.assertTrue(WorldState.CODEC.parse(JsonOps.INSTANCE, json).isSuccess(), "a save without one still reads");
+        context.complete();
     }
 
     @GameTest

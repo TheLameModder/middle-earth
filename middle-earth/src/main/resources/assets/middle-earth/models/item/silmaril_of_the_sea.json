@@ -1,8 +1,0 @@
-{
-  "parent": "middle-earth:item/gem",
-  "textures": {
-    "layer0": "middle-earth:item/silmaril/silmaril_of_the_sea",
-    "layer1": "middle-earth:item/silmaril/silmaril_of_the_sea_fire",
-    "layer2": "middle-earth:item/silmaril/silmaril_of_the_sea_glint"
-  }
-}

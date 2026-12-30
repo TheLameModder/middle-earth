@@ -15,7 +15,7 @@ import java.util.Set;
 /**
  * The settlement's work in progress, saved with its economy: the fractions of goods its residents have half-made,
  * the stacks (items with components) still to be put in its chests, what each need's goods it made over the last
- * DAYS days, how many days in a row it has been prosperous, and its demand board. Every part is bounded.
+ * DAYS days, how many days in a row it has been prosperous, its demand board and its hunters' herd book. Every part is bounded.
  */
 public final class SettlementWork {
     /** Days of production the sustained check looks back over. */
@@ -38,26 +38,30 @@ public final class SettlementWork {
             Lot.CODEC.listOf().optionalFieldOf("lots", List.of()).forGetter(w -> w.lots),
             Codec.unboundedMap(Identifier.CODEC, Codec.INT.listOf()).optionalFieldOf("made", Map.of()).forGetter(w -> w.made),
             Codec.INT.optionalFieldOf("prosperous_days", 0).forGetter(w -> w.prosperousDays),
-            DemandBoard.CODEC.optionalFieldOf("demands").forGetter(w -> Optional.of(w.demands))
-    ).apply(i, (remainders, lots, made, days, demands) -> new SettlementWork(remainders, lots, made, days, demands.orElseGet(DemandBoard::new))));
+            DemandBoard.CODEC.optionalFieldOf("demands").forGetter(w -> Optional.of(w.demands)),
+            HerdBook.CODEC.optionalFieldOf("herds").forGetter(w -> Optional.of(w.herds).filter(book -> !book.isEmpty()))
+    ).apply(i, (remainders, lots, made, days, demands, herds) -> new SettlementWork(remainders, lots, made, days, demands.orElseGet(DemandBoard::new),
+            herds.orElseGet(HerdBook::new))));
 
     private final Map<String, Double> remainders = new HashMap<>();
     private final List<Lot> lots = new ArrayList<>();
     private final Map<Identifier, List<Integer>> made = new HashMap<>();
     private int prosperousDays;
     private final DemandBoard demands;
+    private final HerdBook herds;
 
     public SettlementWork() {
-        this(Map.of(), List.of(), Map.of(), 0, new DemandBoard());
+        this(Map.of(), List.of(), Map.of(), 0, new DemandBoard(), new HerdBook());
     }
 
     private SettlementWork(Map<String, Double> remainders, List<Lot> lots, Map<Identifier, List<Integer>> made, int prosperousDays,
-                           DemandBoard demands) {
+                           DemandBoard demands, HerdBook herds) {
         this.remainders.putAll(remainders);
         this.lots.addAll(lots.subList(Math.max(0, lots.size() - MAX_LOTS), lots.size()));
         made.forEach((need, days) -> this.made.put(need, new ArrayList<>(days.subList(0, Math.min(days.size(), DAYS)))));
         this.prosperousDays = prosperousDays;
         this.demands = demands;
+        this.herds = herds;
     }
 
     /**
@@ -140,10 +144,14 @@ public final class SettlementWork {
         return demands;
     }
 
+    public HerdBook herds() {
+        return herds;
+    }
+
     @Override
     public boolean equals(Object o) {
         return o instanceof SettlementWork w && remainders.equals(w.remainders) && lotsEqual(lots, w.lots) && made.equals(w.made)
-                && prosperousDays == w.prosperousDays && demands.equals(w.demands);
+                && prosperousDays == w.prosperousDays && demands.equals(w.demands) && herds.equals(w.herds);
     }
 
     private static boolean lotsEqual(List<Lot> a, List<Lot> b) {

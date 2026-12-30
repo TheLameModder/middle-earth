@@ -68,6 +68,17 @@ public final class RoutineStores {
         return null;
     }
 
+    /** Whether some of the stack would go in, by the slot rules a hopper's insert follows: a free slot that takes it, or a matching stack with space. */
+    public static boolean hasRoomFor(Inventory inventory, ItemStack stack) {
+        for(int slot = 0; slot < inventory.size(); slot++) {
+            ItemStack held = inventory.getStack(slot);
+            if(held.isEmpty() ? inventory.isValid(slot, stack)
+                    : ItemStack.areItemsAndComponentsEqual(held, stack) && held.getCount() < Math.min(held.getMaxCount(), inventory.getMaxCount(held)))
+                return true;
+        }
+        return false;
+    }
+
     // All or nothing, since someone else may have got there first
     public static boolean take(ServerWorld world, BlockPos place, Item item, int count) {
         Inventory inventory = inventoryAt(world, place);

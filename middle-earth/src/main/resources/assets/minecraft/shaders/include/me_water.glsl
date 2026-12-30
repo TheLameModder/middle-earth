@@ -17,8 +17,9 @@ uniform vec4 MeWaterSky;       // rgb the sky overhead, a the speed where rapids
 uniform vec4 MeWaterGlow;      // rgb the sunrise / sunset glow, a the speed where calm reaches end
 uniform vec4 MeWaterWind;      // xy wind, z rain, w day phase
 uniform sampler2D MeWaterRipples; // the ripple tile: rg slope, b height, a a second height
-uniform vec4 MeWaterShade;     // x 1 while the shadow pass's terms are bound, yzw spare
+uniform vec4 MeWaterShade;     // x 1 while the shadow pass's terms are bound, y the falls in MeWaterFalls, zw spare
 uniform sampler2D MeWaterShadeTerms; // the shadow pass's half-resolution terms: r the sun's light, 1 lit
+uniform vec4 MeWaterFalls[8];  // the nearest falls' feet: xyz the pool from the camera's block, w the fall's height
 
 // reflectance of water seen head-on (index of refraction 1.33)
 const float ME_WATER_F0 = 0.02;
@@ -84,6 +85,15 @@ const float ME_WHITE_RAMP = 1.5;
 const float ME_FALL_TILE = 4.0;
 const float ME_FALL_STRETCH = 5.0;
 const float ME_FALL_CYCLES = 1200.0;
+// the fine threads: three times as many across, half again as long, and faster (whole cycles a day, as above)
+const vec2 ME_FALL_FINE = vec2(3.0, 1.5);
+const float ME_FALL_FINE_CYCLES = 1920.0;
+// how far down a fall its streaks are taken to be when it isn't one of the listed falls (0 the lip, 1 the foot)
+const float ME_FALL_UNLISTED = 0.35;
+// a listed fall's pool sits this far above the lowest falling block's floor (WaterAmbience.FOOT_Y)
+const float ME_FOOT_Y = 0.4;
+// the churn at a fall's foot boils outward this many times a day (a whole number, so the day's wrap is seamless)
+const float ME_FOOT_CYCLES = 1500.0;
 
 // highlight: how rough each kind of water is, and the glassy roughness a full frost rim tends to
 const float ME_ROUGH_STILL = 0.06;
@@ -340,20 +350,71 @@ vec4 me_water_highlight(vec4 color, vec3 rel, vec3 normal, vec4 water, float sky
     return me_water_add_light(color, glint * MeWaterSunColor.rgb);
 }
 
-// A fall's side face: the share of white streak pouring down it at this point (0..1). local: the wrapped world
-// position, gx and gy its screen derivatives
-float me_water_fall(vec3 local, vec3 normal, vec3 gx, vec3 gy, float dist) {
-    if (MeWaterSunColor.a < 1.5) return 0.0;
+// The whitewater churned up on the pool at a fall's foot (0..1): strongest where the fall lands, boiling outward in
+// rings that the ripple tile's heights break up so they never close into circles. pos: the position from the
+// camera's block
+float me_water_foot(vec3 pos) {
+    int count = int(MeWaterShade.y + 0.5);
+    float white = 0.0;
+    float boil = MeWaterWind.w * ME_FOOT_CYCLES;
+    for (int i = 0; i < 8; i++) {
+        if (i >= count) break;
+        vec4 f = MeWaterFalls[i];
+        if (abs(pos.y - f.y) > 1.5) continue;
+        // the whitewater reaches further from a higher fall (2 to 5 blocks)
+        float d = length(pos.xz - f.xz) / clamp(1.5 + 0.5 * sqrt(f.w - 1.0), 2.0, 5.0);
+        if (d >= 1.0) continue;
+        float rings = 0.5 + 0.5 * sin(d * 9.0 - boil * 6.2831853);
+        float breakup = textureLod(MeWaterRipples, pos.xz * 0.21 + vec2(fract(boil * 0.01)), 0.0).b;
+        white = max(white, (1.0 - smoothstep(0.25, 1.0, d)) * mix(0.55, 1.0, rings) * mix(0.6, 1.25, breakup));
+    }
+    return clamp(white, 0.0, 1.0);
+}
+
+// The listed fall (MeWaterFalls) whose column holds pos, the position from the camera's block: x how far below its
+// lip, y its height, both in blocks; y is 0 when none does. Falls are listed a column apiece, so a wide fall's
+// neighbouring columns are taken as part of the nearest one
+vec2 me_water_fall_column(vec3 pos) {
+    int count = int(MeWaterShade.y + 0.5);
+    for (int i = 0; i < 8; i++) {
+        if (i >= count) break;
+        vec4 f = MeWaterFalls[i];
+        vec2 off = abs(pos.xz - f.xz);
+        if (max(off.x, off.y) > 1.75) continue;
+        float depth = f.y - ME_FOOT_Y + f.w - pos.y;
+        if (depth < -0.1 || depth > f.w + 0.1) continue;
+        return vec2(depth, f.w);
+    }
+    return vec2(0.0);
+}
+
+// A fall's side face: x the share of white pouring down it at this point (0..1), y how much of the falling water's
+// darker, denser body to show. Coarse streaks and fine threads scroll down at their own speeds; on a listed fall a
+// white band marks the lip and the streaks spread towards the foot. local: the wrapped world position, gx and gy its
+// screen derivatives; pos: the position from the camera's block
+vec2 me_water_fall(vec3 local, vec3 normal, vec3 gx, vec3 gy, float dist, vec3 pos) {
+    if (MeWaterSunColor.a < 1.5) return vec2(0.0);
     float distFade = 1.0 - smoothstep(ME_RIPPLE_NEAR, ME_RIPPLE_FAR, dist);
-    if (distFade <= 0.0) return 0.0;
+    if (distFade <= 0.0) return vec2(0.0);
     bool acrossZ = abs(normal.x) > abs(normal.z);
     vec2 p = vec2(acrossZ ? local.z : local.x, local.y);
     vec2 dx = vec2(acrossZ ? gx.z : gx.x, gx.y), dy = vec2(acrossZ ? gy.z : gy.x, gy.y);
     if (ME_RIPPLE_SNAP) p = (floor(p * 16.0) + 0.5) / 16.0;
     vec2 scale = vec2(1.0 / ME_FALL_TILE, 1.0 / (ME_FALL_TILE * ME_FALL_STRETCH));
-    vec2 uv = p * scale + vec2(0.0, fract(MeWaterWind.w * ME_FALL_CYCLES));
-    float streak = textureGrad(MeWaterRipples, uv, dx * scale, dy * scale).a;
-    return smoothstep(0.55, 0.85, streak) * distFade;
+    vec2 fineScale = scale * vec2(ME_FALL_FINE.x, 1.0 / ME_FALL_FINE.y);
+    float coarse = textureGrad(MeWaterRipples, p * scale + vec2(0.0, fract(MeWaterWind.w * ME_FALL_CYCLES)),
+            dx * scale, dy * scale).a;
+    float fine = textureGrad(MeWaterRipples, p * fineScale + vec2(0.37, fract(MeWaterWind.w * ME_FALL_FINE_CYCLES)),
+            dx * fineScale, dy * fineScale).a;
+    // threads where the fine height crosses its middle
+    float thread = smoothstep(0.80, 0.94, 1.0 - abs(fine - 0.5) * 2.0);
+    vec2 column = me_water_fall_column(pos);
+    bool listed = column.y > 0.0;
+    float down = listed ? clamp(column.x / max(column.y, 1.0), 0.0, 1.0) : ME_FALL_UNLISTED;
+    float lo = 0.68 - 0.16 * down;
+    float streak = max(smoothstep(lo, lo + 0.18, coarse), (0.55 + 0.35 * down) * thread);
+    float lip = listed ? (1.0 - smoothstep(0.0, 0.45, column.x)) * (0.75 + 0.35 * fine) : 0.0;
+    return vec2(clamp(max(streak, lip), 0.0, 1.0) * distFade, distFade);
 }
 
 // Lays the sky's reflection over a water fragment. rel: camera-relative position; normal: the face's normal, towards

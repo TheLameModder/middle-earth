@@ -162,6 +162,10 @@ public final class RiverIceTicker {
         int[] banks = banks(world, water);
         RiverIce.Stage want = RiverIce.target(kind, t, banks[0], banks[1], x, z);
         RiverIce.Stage keep = RiverIce.target(kind, t - RiverIce.THAW_MARGIN, banks[0], banks[1], x, z);
+        if (WeatherSetup.EDGE_ICE.contains(world.getBiome(water).value())) {
+            want = RiverIce.edgeOnly(want, banks[0]);
+            keep = RiverIce.edgeOnly(keep, banks[0]);
+        }
         switch (now) {
             case OPEN -> {
                 if (want == RiverIce.Stage.ICE) {

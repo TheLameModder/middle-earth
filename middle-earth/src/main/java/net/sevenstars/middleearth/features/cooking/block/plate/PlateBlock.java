@@ -78,10 +78,11 @@ public class PlateBlock extends BlockWithEntity {
     protected void scheduledTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
         super.scheduledTick(state, world, pos, random);
         PlateBlockEntity plateBlockEntity = (PlateBlockEntity) world.getBlockEntity(pos);
-        if(plateBlockEntity != null && plateBlockEntity.isBlockPlaced()) {
+        if(plateBlockEntity == null) return;
+        if(plateBlockEntity.isBlockPlaced()) {
             plateBlockEntity.generateItem(world);
         }
-        plateBlockEntity.setBlockPlaced();
+        if(plateBlockEntity.hasPendingLoot()) plateBlockEntity.setBlockPlaced();
     }
 
     @Override

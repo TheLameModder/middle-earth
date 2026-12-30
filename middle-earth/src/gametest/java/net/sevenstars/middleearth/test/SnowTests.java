@@ -13,12 +13,13 @@ import net.sevenstars.middleearth.common.weather.ClimateData;
 import net.sevenstars.middleearth.common.weather.WeatherSetup;
 import net.sevenstars.middleearth.features.generation.biomes.BiomeKeyRegistryME;
 import net.sevenstars.middleearth.features.generation.chunkgen.Snowline;
+import net.sevenstars.middleearth.features.generation.placement.SitedSpread;
 import net.sevenstars.middleearth.features.generation.worldfeatures.snow.SnowCoverPlacementModifier;
 
 /** The snow line: cover only grows with height, patchy snow starts below lasting snow, the snow correction reaches
  * the snow readers on the corrected ranges and nowhere else, and the snow_cover placement reads back as written. */
 public class SnowTests {
-    private static final int CARADHRAS_X = 48464, CARADHRAS_Z = 35970;
+    private static final int CARADHRAS_X = SitedSpread.scaled(48464), CARADHRAS_Z = SitedSpread.scaled(35970);
     private static final int LOW_Y = 63, HIGH_Y = 900;
 
     @GameTest

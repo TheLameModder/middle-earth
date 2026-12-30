@@ -1,4 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": { "layer0": "middle-earth:item/thrush_spawn_egg" }
-}

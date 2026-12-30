@@ -2,25 +2,38 @@ package net.sevenstars.middleearth.features.npcs.routine;
 
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.passive.AbstractHorseEntity;
 import net.minecraft.entity.passive.AnimalEntity;
-import net.minecraft.entity.passive.TameableEntity;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.random.Random;
 import net.sevenstars.middleearth.block.special.structureManager.features.NestHost;
-import net.sevenstars.middleearth.entity.EntityTypeTagsME;
 import net.sevenstars.middleearth.entity.goals.FollowHerderGoal;
 import net.sevenstars.middleearth.features.npcs.NpcEntity;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJobs;
+import net.sevenstars.middleearth.features.npcs.jobs.NpcTier;
 import net.sevenstars.middleearth.features.npcs.classes.data.RoutineData;
+import net.sevenstars.middleearth.features.npcs.classes.data.StationKind;
+import net.sevenstars.middleearth.features.world.settlement.Demand;
+import net.sevenstars.middleearth.features.world.settlement.HerdBook;
+import net.sevenstars.middleearth.features.world.settlement.SettlementNeeds;
+import net.sevenstars.middleearth.features.world.settlement.SettlementRecord;
+import net.sevenstars.middleearth.features.world.settlement.Settlements;
+import net.sevenstars.middleearth.registries.content.structurefeatures.StoreInference;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import static net.sevenstars.middleearth.features.npcs.routine.ForagingActivity.ROAM_SPEED;
 import static net.sevenstars.middleearth.features.npcs.routine.NpcRoutine.SPOT_RANGE;
@@ -34,12 +47,18 @@ class HuntingActivity extends RoutineActivity {
     private static final int CHASE_TIME = 20 * 30;
 
     private static final int HUNT_ROAM = 10;
-    // Past the buildings, so yard and green animals are left alone
-    private static final int SETTLEMENT_MARGIN = 12;
 
     private static final int PREY_RANGE = 24;
     private static final int PREY_HEIGHT_RANGE = 6;
     private static final int BYSTANDER_DISTANCE = 5;
+    // A kind is only hunted while more than a breeding pair of it is about
+    private static final int SPARED = 2;
+    // A camp with no settlement to say what it needs hunts while its store holds less food than this
+    private static final int CAMP_FOOD = 16;
+    // Picks checked for a pen or a player's building before the hunter gives up on this look around
+    private static final int MAX_PICKS = 4;
+
+    private static final List<StationKind> BUTCHER_STATIONS = List.of(StationKind.DRYING_RACK);
 
     private static final int PREY_SEARCH_ONE_IN = 3;
     private static final int HUNT_ROAM_ONE_IN = 4;
@@ -55,7 +74,11 @@ class HuntingActivity extends RoutineActivity {
 
     @Override
     boolean isPossible(ServerWorld world, RoutineData routineData, BlockPos home, long time) {
-        return huntingGround(world, home, time) >= 0 && !leftToHunters(world);
+        if(leftToHunters(world))
+            return false;
+        SettlementRecord record = RoutineHerds.settlementOf(world, npc.getHostPos());
+        RoutineHerds.update(world, routine.site, record, time);
+        return isNeeded(world, record, home) && huntingGround(world, home, time) >= 0;
     }
 
     @Override
@@ -87,9 +110,40 @@ class HuntingActivity extends RoutineActivity {
     boolean begin(ServerWorld world, RoutineData.Activity picked, BlockPos home) {
         int index = huntingGround(world, home, world.getTime());
         if(index < 0)
-            return routine.cannotStart(picked, "no game seen about the place");
+            return routine.cannotStart(picked, "no game about the place to spare");
+        Inventory store = storeAt(world, butcherStore(home));
+        if(store != null && huntingGround(world, home, world.getTime(), animal -> takes(store, animal.getType())) < 0)
+            return routine.cannotStart(picked, "its store is full");
         routine.setSpot(routine.site.getGrounds().get(index));
         return true;
+    }
+
+    // Only a loaded store can be looked in; one out of reach is left to the trip home to find out
+    private @Nullable Inventory storeAt(ServerWorld world, @Nullable BlockPos rackStore) {
+        BlockPos store = rackStore != null ? rackStore : routine.dropOff();
+        return store == null || !isLoaded(world, store) ? null : RoutineStores.inventoryAt(world, store);
+    }
+
+    // Whether the store would take what is carried in hand from this kind of kill
+    private static boolean takes(Inventory store, EntityType<?> kind) {
+        return RoutineStores.hasRoomFor(store, HuntYields.loadOf(kind).getFirst());
+    }
+
+    // The store that serves a butcher's drying rack, so the kill goes where it is cut and cured
+    private @Nullable BlockPos butcherStore(BlockPos near) {
+        BlockPos rack = routine.site.pickStation(BUTCHER_STATIONS, near);
+        if(rack == null)
+            return null;
+        BlockPos best = null;
+        for(BlockPos store : routine.site.getStores()) {
+            if(within(store, rack, StoreInference.REACH) && (best == null || store.getSquaredDistance(rack) < best.getSquaredDistance(rack)))
+                best = store;
+        }
+        return best;
+    }
+
+    private static boolean within(BlockPos a, BlockPos b, int reach) {
+        return Math.abs(a.getX() - b.getX()) <= reach && Math.abs(a.getY() - b.getY()) <= reach && Math.abs(a.getZ() - b.getZ()) <= reach;
     }
 
     @Override
@@ -126,22 +180,28 @@ class HuntingActivity extends RoutineActivity {
         return false;
     }
 
-    // Ground with the most game lately, skipping ones with none seen. -1 if none
     int huntingGround(ServerWorld world, BlockPos home, long time) {
-        List<BlockPos> game = routine.site.getGame(world, time, animal -> isPrey(animal) && FollowHerderGoal.herderOf(animal) == null);
+        return huntingGround(world, home, time, animal -> true);
+    }
+
+    // Ground with the most game lately, skipping ones with none seen or none its herds can spare. -1 if none
+    private int huntingGround(ServerWorld world, BlockPos home, long time, Predicate<AnimalEntity> also) {
+        List<BlockPos> game = routine.site.getGame(world, time, animal -> !animal.isBaby() && RoutineHerds.isWild(world, routine.site, animal) && also.test(animal));
         if(game.isEmpty())
             return -1;
+        HerdBook book = RoutineHerds.bookOf(routine.site, RoutineHerds.settlementOf(world, npc.getHostPos()));
+        long today = RoutineHerds.today(world);
         List<BlockPos> grounds = routine.site.getGrounds();
         int reach = SPOT_RANGE + routine.site.getExtent();
         int best = -1;
         int most = 0;
         for(int i = 0; i < grounds.size(); i++) {
             BlockPos ground = grounds.get(i);
-            if(!ground.isWithinDistance(home, reach))
+            if(!ground.isWithinDistance(home, reach) || !book.hasSpare(ground, today))
                 continue;
             int near = 0;
             for(BlockPos animal : game) {
-                if(animal.isWithinDistance(ground, PREY_RANGE + HUNT_ROAM))
+                if(animal.isWithinDistance(ground, RoutineHerds.GROUND_REACH))
                     near++;
             }
             if(near > most) {
@@ -154,18 +214,91 @@ class HuntingActivity extends RoutineActivity {
 
     private @Nullable LivingEntity findPrey(ServerWorld world) {
         List<AnimalEntity> herd = world.getEntitiesByClass(AnimalEntity.class, npc.getBoundingBox().expand(PREY_RANGE, PREY_HEIGHT_RANGE, PREY_RANGE),
-                animal -> isPrey(animal) && !isKeptByFriend(world, animal));
-        if(herd.isEmpty())
+                animal -> !animal.isBaby() && RoutineHerds.isLoose(routine.site, animal) && !isKeptByFriend(world, animal));
+        Inventory store = storeAt(world, butcherStore(npc.getBlockPos()));
+        SettlementRecord record = RoutineHerds.settlementOf(world, npc.getHostPos());
+        herd = spared(herd, store);
+        herd = allowed(herd, RoutineHerds.bookOf(routine.site, record), RoutineHerds.today(world));
+        List<Demand> open = record == null ? List.of() : record.economy().work.demands().byPriority(kind -> 0);
+        AnimalEntity prey = unkept(world, herd, open, record != null);
+        if(prey == null)
             return null;
-        AnimalEntity nearest = herd.getFirst();
-        for(AnimalEntity animal : herd) {
-            if(npc.squaredDistanceTo(animal) < npc.squaredDistanceTo(nearest))
-                nearest = animal;
-        }
         // No shooting towards people
-        Box shot = new Box(npc.getEyePos(), nearest.getEntityPos()).expand(BYSTANDER_DISTANCE);
+        Box shot = new Box(npc.getEyePos(), prey.getEntityPos()).expand(BYSTANDER_DISTANCE);
         boolean clear = world.getEntitiesByClass(LivingEntity.class, shot, entity -> entity != npc && (entity instanceof NpcEntity || entity instanceof PlayerEntity)).isEmpty();
-        return clear ? nearest : null;
+        return clear ? prey : null;
+    }
+
+    // Leaves every kind with no more than a breeding pair in sight, and any the store has no room for
+    private static List<AnimalEntity> spared(List<AnimalEntity> herd, @Nullable Inventory store) {
+        Map<EntityType<?>, Integer> counts = new HashMap<>();
+        for(AnimalEntity animal : herd)
+            counts.merge(animal.getType(), 1, Integer::sum);
+        Map<EntityType<?>, Boolean> fits = new HashMap<>();
+        List<AnimalEntity> left = new ArrayList<>(herd.size());
+        for(AnimalEntity animal : herd) {
+            if(counts.get(animal.getType()) > SPARED && (store == null || fits.computeIfAbsent(animal.getType(), kind -> takes(store, kind))))
+                left.add(animal);
+        }
+        return left;
+    }
+
+    // Wild kinds only while the ground's herd of them can spare a kill; a beast a foe herds is no part of the wild stock
+    private List<AnimalEntity> allowed(List<AnimalEntity> herd, HerdBook book, long today) {
+        List<AnimalEntity> left = new ArrayList<>(herd.size());
+        for(AnimalEntity animal : herd) {
+            HerdBook.Herd known = book.get(routine.spot(), Registries.ENTITY_TYPE.getId(animal.getType()));
+            if(FollowHerderGoal.herderOf(animal) != null || known != null && known.advance(today).canTake())
+                left.add(animal);
+        }
+        return left;
+    }
+
+    // Only the pick is checked for a pen or a player's building, since that means block reads, and checked afresh so an
+    // animal just fenced in is spared; a kept pick is passed over
+    private @Nullable AnimalEntity unkept(ServerWorld world, List<AnimalEntity> herd, List<Demand> open, boolean needsDemand) {
+        List<AnimalEntity> left = new ArrayList<>(herd);
+        for(int pick = 0; pick < MAX_PICKS; pick++) {
+            AnimalEntity prey = wanted(left, open, needsDemand);
+            if(prey == null || !RoutineHerds.checkKept(world, prey))
+                return prey;
+            left.remove(prey);
+        }
+        return null;
+    }
+
+    // The game whose yield fills the most open demand, the nearest of those; a settlement's hunter takes none it doesn't need
+    private @Nullable AnimalEntity wanted(List<AnimalEntity> herd, List<Demand> open, boolean needsDemand) {
+        Map<EntityType<?>, Integer> scores = new HashMap<>();
+        AnimalEntity best = null;
+        int bestScore = needsDemand ? 0 : -1;
+        for(AnimalEntity animal : herd) {
+            int score = open.isEmpty() ? 0 : scores.computeIfAbsent(animal.getType(),
+                    type -> HerdBook.demandScore(HuntYields.goodsOf(type), open, SettlementNeeds.REGISTRY));
+            if(score > bestScore || best != null && score == bestScore && npc.squaredDistanceTo(animal) < npc.squaredDistanceTo(best)) {
+                best = animal;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
+
+    // A settlement's hunter goes out only for open food or hide demand a kill fills; a camp's while its store runs short
+    private boolean isNeeded(ServerWorld world, @Nullable SettlementRecord record, BlockPos home) {
+        if(record != null)
+            return HuntYields.fillsAny(record.economy().work.demands().byPriority(kind -> 0), SettlementNeeds.REGISTRY);
+        Inventory store = storeAt(world, butcherStore(home));
+        return store == null || foodIn(store) < CAMP_FOOD;
+    }
+
+    private static int foodIn(Inventory store) {
+        int food = 0;
+        for(int slot = 0; slot < store.size(); slot++) {
+            ItemStack stack = store.getStack(slot);
+            if(stack.contains(DataComponentTypes.FOOD))
+                food += stack.getCount();
+        }
+        return food;
     }
 
     // Friend or foe is only known while the herder is about, so until then leave the beast alone
@@ -177,34 +310,48 @@ class HuntingActivity extends RoutineActivity {
                 || !npc.isHostileToFaction(keeper.getFactionIdentifier());
     }
 
-    private boolean isPrey(AnimalEntity animal) {
-        if(!animal.isAlive() || animal.isBaby() || animal.hasPassengers() || animal.hasVehicle() || animal.isLeashed())
-            return false;
-        if(animal instanceof TameableEntity tameable && tameable.isTamed())
-            return false;
-        if(animal instanceof AbstractHorseEntity mount && mount.isTame())
-            return false;
-        if(animal.getType().isIn(EntityTypeTagsME.GAME))
-            return true;
-        return animal.getType().isIn(EntityTypeTagsME.WILD_LIVESTOCK) && isLoose(animal);
-    }
-
-    private boolean isLoose(AnimalEntity animal) {
-        if(routine.site != null && Math.hypot(animal.getX() - routine.site.getCenterX(), animal.getZ() - routine.site.getCenterZ()) < routine.site.getExtent() + SETTLEMENT_MARGIN)
-            return false;
-        return !RoutineGame.isPenned(animal);
-    }
-
     boolean finishHunt(ServerWorld world) {
         if(npc.getHuntTarget() != null)
             return false;
         EntityType<?> kill = npc.takeHuntKill();
-        if(kill == null)
+        if(kill == null) {
             routine.abandoned("the prey got away");
-        routine.setCarried(kill == null ? null : RoutineGame.meatOf(kill));
-        if(routine.carried() != null)
-            routine.did("killed " + Registries.ENTITY_TYPE.getId(kill).getPath() + ", carries " + itemName(routine.carried()));
+            routine.setCarried(null);
+        } else {
+            recordKill(world, kill);
+            carryKill(kill);
+        }
         routine.startReturn(world);
         return npc.getTarget() == null;
+    }
+
+    private void recordKill(ServerWorld world, EntityType<?> kill) {
+        if(routine.site == null)
+            return;
+        SettlementRecord record = RoutineHerds.settlementOf(world, npc.getHostPos());
+        HerdBook book = RoutineHerds.bookOf(routine.site, record);
+        Identifier kind = Registries.ENTITY_TYPE.getId(kill);
+        HerdBook.Herd herd = book.get(routine.spot(), kind);
+        if(herd == null)
+            return;
+        book.put(routine.spot(), kind, herd.advance(RoutineHerds.today(world)).took());
+        if(record != null)
+            Settlements.markChanged(world, record);
+    }
+
+    private void carryKill(EntityType<?> kill) {
+        List<ItemStack> load = HuntYields.loadOf(kill);
+        if(npc.getTier() == NpcTier.MASTER)
+            for(ItemStack stack : load)
+                stack.setCount(HuntYields.masterCount(stack.getCount(), stack.getMaxCount(), npc.getRandom().nextDouble()));
+        routine.setCarried(load.getFirst().getItem());
+        routine.setCarriedCount(load.getFirst().getCount());
+        routine.carryExtras(load.subList(1, load.size()));
+        BlockPos from = npc.getRoutineHome() != null ? npc.getRoutineHome() : npc.getBlockPos();
+        routine.setDropOff(routine.site == null ? null : butcherStore(from));
+        StringBuilder carries = new StringBuilder();
+        for(ItemStack stack : load)
+            carries.append(carries.isEmpty() ? "" : ", ").append(stack.getCount()).append(' ').append(itemName(stack.getItem()));
+        routine.did("killed " + Registries.ENTITY_TYPE.getId(kill).getPath() + ", carries " + carries);
     }
 }

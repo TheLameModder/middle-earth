@@ -6,12 +6,17 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkStatus;
 import net.sevenstars.middleearth.perf.ChunkWait;
 import net.sevenstars.middleearth.perf.ForceloadPrefetch;
 import net.sevenstars.middleearth.perf.GenTraffic;
 import net.sevenstars.middleearth.perf.SaveLanes;
 import net.sevenstars.middleearth.perf.pregen.Pregen;
+
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.locks.LockSupport;
 
 /**
  * /forceload add in the Middle-earth dimension: every chunk of the area is forced and fully generated when the command
@@ -21,6 +26,7 @@ import net.sevenstars.middleearth.perf.pregen.Pregen;
 public class ForceloadCoverageTests {
     // chunks 3200..3207 x 2700..2707, in region 100,84: away from what the other tests generate
     private static final int X0 = 3200, Z0 = 2700, SIDE = 8;
+    private static final long PREFETCH_LIMIT_NS = 60_000_000_000L;
 
     @GameTest(maxTicks = 400)
     public void forceloadAreaIsComplete(TestContext context) {
@@ -56,8 +62,10 @@ public class ForceloadCoverageTests {
     }
 
     // the prefetch ticket alone, radius 0: the chunks it asks for must reach full status, or the batch only
-    // pre-generates part of the way. Chunks 3232..3235 x 2700..2703, region 101,84
-    @GameTest(maxTicks = 2400)
+    // pre-generates part of the way. Chunks 3328..3331 x 2700..2703, region 104,84: clear of the chunks round the
+    // forced area, which may still be waiting to be saved. Waits as the command does, on the server thread and running
+    // its chunk work, so no tick passes and neither the tickets' expiry nor another test's /forceload can drop them
+    @GameTest(maxTicks = 400)
     public void prefetchReachesFull(TestContext context) {
         MinecraftServer server = context.getWorld().getServer();
         ServerWorld world = Pregen.world(server);
@@ -66,31 +74,39 @@ public class ForceloadCoverageTests {
             context.complete();
             return;
         }
-        int x0 = 3232, z0 = 2700, side = 4;
+        int x0 = 3328, z0 = 2700, side = 4;
         TestRegions.clear(context, world, x0 >> 5, z0 >> 5);
         context.assertTrue(ForceloadPrefetch.ask(world, x0, z0, x0 + side - 1, z0 + side - 1), "the area is asked for");
-        awaitFull(context, world, x0, z0, side, 0);
+        long start = System.nanoTime();
+        while (!allFull(world, x0, z0, side) && System.nanoTime() - start < PREFETCH_LIMIT_NS) {
+            if (!world.getChunkManager().executeQueuedTasks()) LockSupport.parkNanos(1_000_000L);
+        }
+        boolean all = allFull(world, x0, z0, side);
+        Map<String, Integer> statuses = statuses(world, x0, z0, side);
+        net.sevenstars.middleearth.MiddleEarth.LOGGER.logInfoMsg("[prefetch] after " + (System.nanoTime() - start) / 1_000_000 + " ms: " + statuses);
+        ForceloadPrefetch.release();
+        context.assertTrue(all, "every prefetched chunk reaches full status (reached " + statuses + ")");
+        context.complete();
     }
 
-    // checks every 20 ticks; logs the statuses reached and fails after 2000 ticks
-    private static void awaitFull(TestContext context, ServerWorld world, int x0, int z0, int side, int waited) {
-        context.waitAndRun(20, () -> {
-            java.util.Map<String, Integer> statuses = new java.util.TreeMap<>();
-            boolean all = true;
-            for (int x = x0; x < x0 + side; x++) {
-                for (int z = z0; z < z0 + side; z++) {
-                    var chunk = world.getChunkManager().getChunk(x, z, ChunkStatus.EMPTY, false);
-                    statuses.merge(chunk == null ? "none" : chunk.getStatus().toString(), 1, Integer::sum);
-                    if (world.getChunkManager().getWorldChunk(x, z) == null) all = false;
-                }
+    private static boolean allFull(ServerWorld world, int x0, int z0, int side) {
+        for (int x = x0; x < x0 + side; x++) {
+            for (int z = z0; z < z0 + side; z++) {
+                if (world.getChunkManager().getWorldChunk(x, z) == null) return false;
             }
-            if (all || waited >= 2000) {
-                net.sevenstars.middleearth.MiddleEarth.LOGGER.logInfoMsg("[prefetch] after " + (waited + 20) + " ticks: " + statuses);
-                ForceloadPrefetch.release();
-                context.assertTrue(all, "every prefetched chunk reaches full status (reached " + statuses + ")");
-                context.complete();
-            } else awaitFull(context, world, x0, z0, side, waited + 20);
-        });
+        }
+        return true;
+    }
+
+    private static Map<String, Integer> statuses(ServerWorld world, int x0, int z0, int side) {
+        Map<String, Integer> statuses = new TreeMap<>();
+        for (int x = x0; x < x0 + side; x++) {
+            for (int z = z0; z < z0 + side; z++) {
+                Chunk chunk = world.getChunkManager().getChunk(x, z, ChunkStatus.EMPTY, false);
+                statuses.merge(chunk == null ? "none" : chunk.getStatus().toString(), 1, Integer::sum);
+            }
+        }
+        return statuses;
     }
 
     @GameTest

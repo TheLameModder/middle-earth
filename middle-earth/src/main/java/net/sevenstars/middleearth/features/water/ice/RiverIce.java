@@ -22,6 +22,8 @@ public final class RiverIce {
     public static final float THAW_MARGIN = 1;
     /** °C of frost below the pond limit at which a pond closes over entirely */
     private static final float POND_CLOSE = 4;
+    /** blocks from the bank an edge-ice-only lake may ice; past this it stays open in any cold */
+    public static final int EDGE_ICE = 2;
     /** °C above a water's limit where the client starts drawing the frost rim */
     public static final float FROST_RIM = 2;
 
@@ -57,6 +59,11 @@ public final class RiverIce {
         if (still) t += 0.5f * Climate.diurnal(x, y, z, timeOfDay);
         if (fronts) t += (still ? 1f : 0.5f) * Climate.frontAnomaly(x, z, tick);
         return t;
+    }
+
+    /** what a column of an edge-ice-only lake holds: the stage the cold asks for near the bank, open water beyond */
+    public static Stage edgeOnly(Stage stage, int bank) {
+        return bank <= EDGE_ICE ? stage : Stage.OPEN;
     }
 
     /** whether this kind of water at this temperature could hold any ice at all, before looking at its banks */

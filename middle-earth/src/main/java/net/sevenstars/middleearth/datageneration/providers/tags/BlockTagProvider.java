@@ -8,6 +8,8 @@ import net.sevenstars.middleearth.features.artisan.ArtisanBlocks;
 import net.sevenstars.middleearth.features.inscription.InscriptionBlocks;
 
 import net.sevenstars.middleearth.features.storage.StorageBlocks;
+import net.sevenstars.middleearth.features.storage.goods.datagen.GoodsTagContent;
+import net.sevenstars.middleearth.datageneration.content.tags.WorldBlockTagContent;
 
 import net.sevenstars.middleearth.features.smithing.SmithingBlocks;
 
@@ -560,5 +562,8 @@ public class BlockTagProvider extends FabricTagProvider.BlockTagProvider {
         mineablePickaxe.add(BlockRegistryME.MEDIUM_GLOWSTONE_BUD);
         mineablePickaxe.add(BlockRegistryME.LARGE_GLOWSTONE_BUD);
         mineablePickaxe.add(BlockRegistryME.GLOWSTONE_CLUSTER);
+
+        GoodsTagContent.blocks(this::valueLookupBuilder);
+        WorldBlockTagContent.blocks(this::valueLookupBuilder);
     }
 }

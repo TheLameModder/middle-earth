@@ -6,6 +6,7 @@ import net.sevenstars.middleearth.block.registration.BlockEntityRegistryME;
 import net.sevenstars.middleearth.features.storage.block.reinforcedChest.ReinforcedChestBlockEntity;
 import net.sevenstars.middleearth.features.storage.block.sack.SackBlockEntity;
 import net.sevenstars.middleearth.features.storage.block.wood_pile.WoodPileBlockEntity;
+import net.sevenstars.middleearth.features.storage.goods.GoodsBoxBlockEntity;
 
 public class StorageBlockEntities {
     public static BlockEntityType<CofferBlockEntity> LARCH_COFFER = BlockEntityRegistryME.register("larch_coffer", (pos, state) -> new CofferBlockEntity(StorageBlockEntities.LARCH_COFFER, pos, state), StorageBlocks.LARCH_COFFER);
@@ -48,4 +49,7 @@ public class StorageBlockEntities {
 
     public static BlockEntityType<WoodPileBlockEntity> WOOD_PILE = BlockEntityRegistryME.register("wood_pile", WoodPileBlockEntity::new,
             StorageBlocks.WOOD_PILE);
+
+    public static BlockEntityType<GoodsBoxBlockEntity> GOODS_BOX = BlockEntityRegistryME.register("goods_box", GoodsBoxBlockEntity::new,
+            StorageBlocks.GOODS_CRATE, StorageBlocks.GOODS_BASKET);
 }

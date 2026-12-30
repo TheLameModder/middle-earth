@@ -9,6 +9,7 @@ import net.sevenstars.middleearth.MiddleEarth;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJob;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcJobs;
 import net.sevenstars.middleearth.features.npcs.jobs.NpcTier;
+import net.sevenstars.middleearth.datageneration.content.CropNames;
 import net.sevenstars.middleearth.datageneration.content.TranslationEntries;
 import net.sevenstars.middleearth.item.utils.armor.backAttachments.BackAttachmentsME;
 import net.sevenstars.middleearth.item.utils.armor.helmetAttachments.HelmetAttachmentsME;
@@ -78,6 +79,8 @@ public class LanguageProvider extends FabricLanguageProvider {
         TranslationEntries.blockEntries.forEach(block -> {
             translateBlock(translationBuilder, block);
         });
+        CropNames.CROPS.forEach(crop -> translationBuilder.add(crop,
+            generateName(Registries.BLOCK.getId(crop).getPath())));
 
         TranslationEntries.spawnEggEntries.forEach(spawnEgg -> {
             var path = spawnEgg.getPath();

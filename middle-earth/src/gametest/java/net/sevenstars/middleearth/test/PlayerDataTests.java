@@ -3,6 +3,8 @@ package net.sevenstars.middleearth.test;
 import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
@@ -12,6 +14,7 @@ import net.minecraft.test.TestContext;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.sevenstars.middleearth.MiddleEarth;
+import net.sevenstars.middleearth.item.ResourceItemsME;
 import net.sevenstars.middleearth.resources.StateSaverAndLoader;
 import net.sevenstars.middleearth.resources.persistent_datas.PlayerData;
 import net.sevenstars.middleearth.resources.persistent_datas.PlayerDataService;
@@ -20,7 +23,8 @@ import java.util.UUID;
 
 /**
  * Player records survive a save and load with every field, including the origin under its older key and the
- * Delver's-fear counter, and a read-only lookup neither creates a record nor marks the saved file changed.
+ * Delver's-fear counter, and a read-only lookup neither creates a record nor marks the saved file changed. A new player
+ * is given the starter book on their first join, before they have a record, and never a second one.
  */
 public class PlayerDataTests {
     private static final Identifier FACTION = MiddleEarth.id("gondor");
@@ -94,6 +98,22 @@ public class PlayerDataTests {
 
         PlayerDataService.setRace(player, player.getEntityWorld(), MiddleEarth.id("human"));
         context.assertTrue(state.isDirty(), "a change did not mark the player file changed");
+        context.complete();
+    }
+
+    @GameTest
+    public void aNewPlayerIsGivenOneStarterBook(TestContext context) {
+        ServerPlayerEntity player = context.createMockCreativeServerPlayerInWorld();
+        try {
+            context.assertTrue(StateSaverAndLoader.findPlayerState(player) == null, "a new player already has a record");
+            context.assertEquals(1, player.getInventory().count(ResourceItemsME.PLAYER_BOOK), "books after the first join");
+
+            ServerPlayConnectionEvents.JOIN.invoker().onPlayReady(player.networkHandler, ServerPlayNetworking.getSender(player),
+                context.getWorld().getServer());
+            context.assertEquals(1, player.getInventory().count(ResourceItemsME.PLAYER_BOOK), "books after a second join");
+        } finally {
+            MockPlayers.logOut(context, player);
+        }
         context.complete();
     }
 }

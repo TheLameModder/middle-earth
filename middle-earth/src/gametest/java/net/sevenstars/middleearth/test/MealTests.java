@@ -365,6 +365,17 @@ public class MealTests {
     }
 
     @GameTest
+    public void aLaidMealSaveWithoutAVersionStillLoads(TestContext context) {
+        LaidMeals laid = new LaidMeals();
+        laid.lay(new LaidMeal(MiddleEarth.id("bree_supper"), List.of(new BlockPos(4, 5, 6)), 2, List.of(), false), lead -> false);
+        var json = LaidMeals.CODEC.encodeStart(JsonOps.INSTANCE, laid).getOrThrow().getAsJsonObject();
+        json.remove("version");
+        LaidMeals back = LaidMeals.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+        context.assertEquals(2, back.at(new BlockPos(4, 5, 6)).map(LaidMeal::servingsLeft).orElse(-1), "an old save reads");
+        context.complete();
+    }
+
+    @GameTest
     public void tableFareLeftAfterAMealCarriesNoCount(TestContext context) {
         ServerWorld world = context.getWorld();
         List<BlockPos> row = plates(context, 1, Items.BREAD, Items.HONEY_BOTTLE, me("clotted_cream"), Items.HONEYCOMB);

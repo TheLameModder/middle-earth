@@ -23,7 +23,8 @@ import java.util.Set;
  * of a mob's age), its age must step by one only on the ticks it runs, and an "age % 20" check must come round for it.
  */
 public class ActivationRangeTests {
-    private static final int PER_TICK = 4, WATCH = 1200, GATE = 20;
+    // long enough that a cow starting no goal is no accident: each check has about a 2% chance to start one
+    private static final int PER_TICK = 4, WATCH = 6000, GATE = 20;
 
     @GameTest(maxTicks = WATCH + 40)
     public void farIdleMobsStillStartGoals(TestContext context) {

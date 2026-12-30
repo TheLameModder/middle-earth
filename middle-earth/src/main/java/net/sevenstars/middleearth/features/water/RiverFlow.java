@@ -12,6 +12,7 @@ import net.sevenstars.middleearth.features.generation.biomes.surface.MapBasedBio
 import net.sevenstars.middleearth.features.generation.biomes.surface.MapBasedCustomBiome;
 import net.sevenstars.middleearth.features.generation.biomes.surface.RiverStyles;
 import net.sevenstars.middleearth.features.generation.chunkgen.MiddleEarthChunkGenerator;
+import net.sevenstars.middleearth.features.generation.chunkgen.map.LoreStreams;
 import net.sevenstars.middleearth.features.generation.chunkgen.map.MiddleEarthHeightMap;
 import net.sevenstars.middleearth.features.generation.map.MiddleEarthMapConfigs;
 import net.sevenstars.middleearth.features.generation.map.MiddleEarthMapRuntime;
@@ -27,6 +28,8 @@ import java.util.concurrent.CompletableFuture;
  * the sea near a shore rolls in towards the land, which draws as waves washing up the beach.
  * Downstream comes from the painted map. Every river and lake pixel takes in the same rain and passes it to its neighbours
  * until it reaches the sea (a Poisson solve over the water network, sea held at 0); water runs down the resulting head.
+ * Lore streams (LoreStreams) are drawn to the block and too narrow for the 4-block cells: each column of one runs down
+ * its drawn course at a mountain stream's strength, steepened by its fall, read per column instead of from the cells.
  * Unlike a plain distance to the sea, this has no false divides where channels braid or loop: each branch of a loop
  * carries the flow from its upstream end to its downstream end, and the bigger river wins at a fork. Built once, off-thread.
  * Flow is worked out at the centre of each 4-block cell and read bilinearly between centres, so it ramps across cells and
@@ -80,6 +83,14 @@ public final class RiverFlow {
     // the four cell vectors round a column (x, z pairs), and a reading handed to callers that only want a result
     private static final ThreadLocal<float[]> CORNERS = ThreadLocal.withInitial(() -> new float[8]);
     private static final ThreadLocal<float[]> SCRATCH = ThreadLocal.withInitial(() -> new float[2]);
+    // lore stream columns: direction (x, z) and push, NaN for a column on no stream
+    private static final ThreadLocal<long[]> LORE_KEYS = ThreadLocal.withInitial(() -> {
+        long[] k = new long[CACHE];
+        java.util.Arrays.fill(k, Long.MIN_VALUE);
+        return k;
+    });
+    private static final ThreadLocal<float[]> LORE_VALUES = ThreadLocal.withInitial(() -> new float[CACHE * 2]);
+    private static final ThreadLocal<float[]> LORE_COURSE = ThreadLocal.withInitial(() -> new float[5]);
 
     private RiverFlow() {
     }
@@ -92,6 +103,7 @@ public final class RiverFlow {
 
     /** The flow at a block column written into out (x, z); false where the water lies still or the field isn't traced yet. */
     public static boolean flow(int x, int z, float[] out) {
+        if (loreStream(x, z, out)) return true;
         int sx = x - CELL_CENTRE, sz = z - CELL_CENTRE;
         int cx = sx >> CELL_SHIFT, cz = sz >> CELL_SHIFT;
         float tx = (sx & (CELL - 1)) / (float) CELL, tz = (sz & (CELL - 1)) / (float) CELL;
@@ -112,6 +124,29 @@ public final class RiverFlow {
     public static Vec3d withFlow(Vec3d velocity, int x, int z) {
         float[] v = SCRATCH.get();
         return flow(x, z, v) ? velocity.add(v[0], 0, v[1]) : velocity;
+    }
+
+    // a lore stream's column: down its course, at a mountain stream's push steepened by its fall
+    private static boolean loreStream(int x, int z, float[] out) {
+        long key = ((long) x << 32) | (z & 0xFFFFFFFFL);
+        int slot = (int) ((key * 0x9E3779B97F4A7C15L) >>> 52) & (CACHE - 1);
+        long[] keys = LORE_KEYS.get();
+        float[] values = LORE_VALUES.get();
+        if (keys[slot] != key) {
+            float[] c = LORE_COURSE.get();
+            keys[slot] = key;
+            if (LoreStreams.course(x, z, c)) {
+                float push = Math.min(MAX_PUSH, strength(BiomeKeyRegistryME.MOUNTAIN_STREAM) * (1 + SLOPE_BOOST * c[2]));
+                values[slot * 2] = c[0] * push;
+                values[slot * 2 + 1] = c[1] * push;
+            } else {
+                values[slot * 2] = Float.NaN;
+            }
+        }
+        if (Float.isNaN(values[slot * 2])) return false;
+        out[0] = values[slot * 2];
+        out[1] = values[slot * 2 + 1];
+        return true;
     }
 
     // one cell's vector, from the cache or worked out at its centre, into c at i; false while the field is being traced

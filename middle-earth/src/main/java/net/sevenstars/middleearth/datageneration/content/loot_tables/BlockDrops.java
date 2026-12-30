@@ -12,6 +12,18 @@ import net.sevenstars.middleearth.features.smithing.SmithingBlocks;
 import net.sevenstars.middleearth.block.registration.BlockRegistryME;
 import net.sevenstars.middleearth.block.registration.DecorativeBlockRegistryME;
 import net.sevenstars.middleearth.block.registration.NatureBlockRegistryME;
+import net.sevenstars.middleearth.features.boardgames.BoardGames;
+import net.sevenstars.middleearth.features.cooking.herb.HerbBlocks;
+import net.sevenstars.middleearth.features.crystals.LuminousBlocks;
+import net.sevenstars.middleearth.features.drinks.DrinkIngredients;
+import net.sevenstars.middleearth.features.dunes.DuneBlocks;
+import net.sevenstars.middleearth.features.entjars.EntJars;
+import net.sevenstars.middleearth.features.farming.stake.StakedCrops;
+import net.sevenstars.middleearth.features.instruments.Instruments;
+import net.sevenstars.middleearth.features.remedies.Remedies;
+import net.sevenstars.middleearth.features.smithing.ithildin.IthildinInlay;
+import net.sevenstars.middleearth.features.smithing.rack.SmithingRacks;
+import net.sevenstars.middleearth.features.wildlife.EastPlants;
 import net.minecraft.block.Block;
 
 import java.util.ArrayList;
@@ -24,6 +36,8 @@ public class BlockDrops {
         {
             add(DecorativeBlockRegistryME.CITRINE_BULLSEYE_LAMP);
             add(DecorativeBlockRegistryME.MIRDAIN_BEAM_LAMP);
+            add(NatureBlockRegistryME.BLUE_GENTIAN);
+            add(NatureBlockRegistryME.NOBLEWHITE);
             add(DecorativeBlockRegistryME.CRYSTAL_MIRROR);
             add(DecorativeBlockRegistryME.LIGHT_CONCENTRATOR);
             add(DecorativeBlockRegistryME.SILVER_LANTERN);
@@ -256,6 +270,8 @@ public class BlockDrops {
 
             add(StorageBlocks.THIN_BARREL);
             add(StorageBlocks.SMALL_CRATE);
+            add(StorageBlocks.GOODS_CRATE);
+            add(StorageBlocks.GOODS_BASKET);
 
             add(DecorativeBlockRegistryME.GOLDEN_CHALICE);
 
@@ -263,6 +279,36 @@ public class BlockDrops {
             add(DecorativeBlockRegistryME.WALL_ARKENSTONE);
 
             add(DecorativeBlockRegistryME.REINFORCED_SCAFFOLDING);
+
+            add(DrinkIngredients.BUTTER_CHURN);
+            add(CookingBlocks.CROCKPOT);
+            add(StakedCrops.CROP_STAKE);
+            add(HerbBlocks.DRYING_RACK);
+            add(Remedies.MORTAR);
+            add(EntJars.ENT_JAR);
+            add(LuminousBlocks.CRYSTAL_BRAZIER);
+            add(LuminousBlocks.LUMINOUS_CRYSTAL_BLOCK);
+            add(DuneBlocks.DUNE_SAND);
+            add(DuneBlocks.DUNE_SAND_SLATE);
+            add(DuneBlocks.DUNE_SANDSTONE);
+            add(DuneBlocks.VARNISHED_DUNE_SANDSTONE);
+            add(Instruments.DWARVEN_DRUM);
+            add(Instruments.ELVEN_FLUTE);
+            add(Instruments.ELVEN_HARP);
+            add(Instruments.SIGNAL_HORN);
+            add(NatureBlockRegistryME.GLOWMOSS_CARPET);
+            add(BlockRegistryME.POINTED_BASALT);
+            add(BlockRegistryME.POINTED_CALCITE);
+            add(BoardGames.KNUCKLEBONES);
+            add(DecorativeBlockRegistryME.NOLDORIN_MOSAIC);
+            add(SmithingRacks.WEAPON_RACK);
+            add(SmithingRacks.WEAPON_RACK_DOUBLE);
+            add(EastPlants.PASQUE_FLOWER);
+            add(EastPlants.RED_STEPPE_TULIP);
+            add(EastPlants.YELLOW_STEPPE_TULIP);
+            add(EastPlants.SAMPHIRE);
+            add(EastPlants.WORMWOOD);
+            addAll(IthildinInlay.INLAID.values());
         }
     });
     }

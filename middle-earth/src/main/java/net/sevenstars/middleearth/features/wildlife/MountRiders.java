@@ -1,9 +1,9 @@
 package net.sevenstars.middleearth.features.wildlife;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.JsonOps;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.player.PlayerEntity;
@@ -23,12 +23,9 @@ import net.sevenstars.middleearth.utils.PlayerUtil;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Which peoples may ride a race-bound mount, read from data/<namespace>/mount_riders/<mount>.json, named after the
@@ -38,7 +35,6 @@ import java.util.Set;
  */
 public final class MountRiders {
     private static final String FOLDER = "mount_riders";
-    private static final String RACES_KEY = "races";
 
     private static volatile Map<Identifier, List<RaceType>> riders = Map.of();
 
@@ -72,37 +68,20 @@ public final class MountRiders {
     /** The valid races in one file, or an empty list (meaning: keep the built-in riders) when there are none. */
     public static List<RaceType> parse(Identifier path, Reader reader) {
         try {
-            JsonElement json = JsonParser.parseReader(reader);
-            if (!json.isJsonObject() || !json.getAsJsonObject().has(RACES_KEY) || !json.getAsJsonObject().get(RACES_KEY).isJsonArray()) {
+            DataResult<MountRiderList> file = MountRiderList.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader));
+            if (file.result().isEmpty()) {
                 MiddleEarth.LOGGER.logWarn("Mount riders file " + path + " has no \"races\" list; the mount keeps its built-in riders");
                 return List.of();
             }
-            List<RaceType> races = parseRaces(path, json.getAsJsonObject().getAsJsonArray(RACES_KEY));
+            MountRiderList riders = file.result().get();
+            for (String unknown : riders.unknown())
+                MiddleEarth.LOGGER.logWarn("Mount riders file " + path + " names an unknown race " + unknown + "; skipped");
+            List<RaceType> races = riders.known();
             if (races.isEmpty()) MiddleEarth.LOGGER.logWarn("Mount riders file " + path + " names no known race; the mount keeps its built-in riders");
             return races;
-        } catch (JsonParseException | IllegalStateException exception) {
+        } catch (JsonParseException exception) {
             MiddleEarth.LOGGER.logWarn("Couldn't read mount riders file " + path + "; the mount keeps its built-in riders: " + exception);
             return List.of();
-        }
-    }
-
-    private static List<RaceType> parseRaces(Identifier path, JsonArray names) {
-        Set<RaceType> races = EnumSet.noneOf(RaceType.class);
-        for (JsonElement element : names) {
-            RaceType race = raceNamed(element);
-            if (race == null) MiddleEarth.LOGGER.logWarn("Mount riders file " + path + " names an unknown race " + element + "; skipped");
-            else races.add(race);
-        }
-        return List.copyOf(races);
-    }
-
-    private static RaceType raceNamed(JsonElement element) {
-        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) return null;
-        try {
-            RaceType race = RaceType.valueOf(element.getAsString().toUpperCase(Locale.ROOT));
-            return race == RaceType.NONE ? null : race;
-        } catch (IllegalArgumentException unknown) {
-            return null;
         }
     }
 

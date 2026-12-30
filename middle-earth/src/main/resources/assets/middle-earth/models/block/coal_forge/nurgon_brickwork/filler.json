@@ -1,6 +1,0 @@
-{
- "parent": "middle-earth:block/coal_forge/template_filler",
- "textures": {
-  "stone": "middle-earth:block/nurgon_brickwork"
- }
-}

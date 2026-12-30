@@ -1,4 +1,0 @@
-{
-  "parent": "middle-earth:block/tinted_cross_flowers",
-  "textures": { "cross": "middle-earth:block/steppe_peony_top", "flowers": "middle-earth:block/steppe_peony_flowers" }
-}

@@ -1,7 +1,0 @@
-{
-  "parent": "middle-earth:block/tinted_cross_flowers",
-  "textures": {
-    "cross": "middle-earth:block/samphire_picked",
-    "flowers": "middle-earth:block/samphire_flowers_picked"
-  }
-}

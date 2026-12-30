@@ -23,6 +23,7 @@ public final class BuildProjectEntries {
         Map<Identifier, BuildProject> entries = new LinkedHashMap<>();
         add(entries, "brewhouse", "brewery", "hall", List.of(HALL, HOLD, DEEP));
         add(entries, "great_forge", "great_forge", "hold", List.of(HOLD, DEEP));
+        add(entries, "arms_forge", "arms_forge", "hall", List.of(HALL, HOLD, DEEP));
         add(entries, "stockroom_food_fuel", "provision_store", "delving", List.of(HALL, HOLD, DEEP));
         add(entries, "stockroom_materials", "storage_room", "hall", List.of(HALL, HOLD, DEEP));
         return entries;

@@ -80,15 +80,19 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** The dwarf mines' numbers come from their structure JSON: each mine reads what it grew by before they moved there,
  * the Misty mine's peaks tag resolves to the nine peak biomes, and the codecs round-trip and refuse broken values.
@@ -119,15 +123,15 @@ public class MineTests {
     private static final List<String> DOORWAY_PROFILES = List.of("h6", "h4", "h2");
     private static final Identifier NO_COPIES_PROJECT = MiddleEarth.id("test/no_doorway_copies");
     private static final Set<String> ROOM_NAMES = Set.of("middle-earth:longbeards/rooms", "middle-earth:longbeards/hall_room");
+    // copies whose doorway was rebuilt for a smaller doorway: they may differ from their source in the doorway wall only
+    private static final Set<Identifier> RESHAPED = Stream.of("alcove_shrine", "alcove_stores", "alcove_tools", "great_forge", "great_hall")
+            .flatMap(room -> Stream.of("_h4", "_h2").map(profile -> MiddleEarth.id("longbeards/rooms/" + room + profile)))
+            .collect(Collectors.toUnmodifiableSet());
     // the pools rooms are drawn from; passages still link to each other by the name rooms, through their own pools
     private static final Set<Identifier> ROOM_POOLS = Set.of("hall_room", "hall_lower_room", "deep_room", "deep_top_room", "deep_lower_room",
             "hold_room", "hold_top_room", "hold_lower_room", "rooms_fallback", "hall_room_fallback").stream()
             .map(pool -> MiddleEarth.id("longbeards/" + pool)).collect(Collectors.toUnmodifiableSet());
     private static final Set<Identifier> FALLBACKS = Set.of(MiddleEarth.id("longbeards/rooms/fallback"), MiddleEarth.id("longbeards/hall_room_fallback"));
-    // the two kept weighted until the doorway reshapes remove them
-    private static final Set<Map.Entry<Identifier, Identifier>> WEIGHTED_FALLBACKS = Set.of(
-            Map.entry(MiddleEarth.id("longbeards/hall_room"), MiddleEarth.id("longbeards/hall_room_fallback_h6")),
-            Map.entry(MiddleEarth.id("longbeards/hall_lower_room"), MiddleEarth.id("longbeards/rooms/fallback_h6")));
     private static final Identifier STAND_TABLE = MiddleEarth.id("test/stand");
     private static final int STAND_PLACEMENTS = 40, STAND_ROW = 6;
     private static final List<EquipmentSlot> ARMOUR = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
@@ -293,11 +297,45 @@ public class MineTests {
         for (Identifier copy : copies) {
             Identifier source = DoorProfiles.base(copy);
             context.assertTrue(manager.getTemplate(source).isPresent(), copy + " has no source " + source);
+            NbtCompound saved = manager.getTemplate(source).orElseThrow().writeNbt(new NbtCompound());
             NbtCompound copied = withoutRoomNames(manager.getTemplate(copy).orElseThrow().writeNbt(new NbtCompound()));
-            NbtCompound original = withoutRoomNames(manager.getTemplate(source).orElseThrow().writeNbt(new NbtCompound()));
-            context.assertTrue(copied.equals(original), copy + " differs from " + source + " beyond its room jigsaw's name");
+            NbtCompound original = withoutRoomNames(saved);
+            if (RESHAPED.contains(copy)) {
+                int wall = doorwayWall(saved);
+                context.assertTrue(wall >= 0, source + " has no room jigsaw");
+                context.assertTrue(sameOffTheDoorwayWall(copied, original, wall), copy + " differs from " + source + " off its doorway wall");
+            } else {
+                context.assertTrue(copied.equals(original), copy + " differs from " + source + " beyond its room jigsaw's name");
+            }
         }
         context.complete();
+    }
+
+    // the x of the room jigsaw, whose column is the room's doorway wall; -1 when there is none
+    private static int doorwayWall(NbtCompound saved) {
+        for (NbtElement block : saved.getListOrEmpty("blocks")) {
+            if (!(block instanceof NbtCompound compound)) continue;
+            Identifier id = Identifier.tryParse(compound.getCompoundOrEmpty("nbt").getString("name", ""));
+            if (id != null && ROOM_NAMES.contains(DoorProfiles.base(id).toString())) return compound.getListOrEmpty("pos").getInt(0, -1);
+        }
+        return -1;
+    }
+
+    // the size, the entities and every block off the doorway wall, each block read through its own palette
+    private static boolean sameOffTheDoorwayWall(NbtCompound copy, NbtCompound source, int wall) {
+        return Objects.equals(copy.get("size"), source.get("size")) && Objects.equals(copy.get("entities"), source.get("entities"))
+                && blocksOffTheWall(copy, wall).equals(blocksOffTheWall(source, wall));
+    }
+
+    private static Map<NbtElement, List<NbtElement>> blocksOffTheWall(NbtCompound template, int wall) {
+        NbtList palette = template.getListOrEmpty("palette");
+        Map<NbtElement, List<NbtElement>> blocks = new HashMap<>();
+        for (NbtElement element : template.getListOrEmpty("blocks")) {
+            if (!(element instanceof NbtCompound block)) continue;
+            NbtList pos = block.getListOrEmpty("pos");
+            if (pos.getInt(0, wall) != wall) blocks.put(pos, Arrays.asList(palette.getCompoundOrEmpty(block.getInt("state", 0)), block.get("nbt")));
+        }
+        return blocks;
     }
 
     // a copy of the saved template with every room jigsaw's name blanked; writeNbt shares each block's nbt with the
@@ -331,7 +369,7 @@ public class MineTests {
                     context.assertTrue(!ROOM_POOLS.contains(id) || !ROOM_NAMES.contains(name), template + " in " + id + " still answers to " + name);
                     context.assertTrue(joins == null || !ROOM_POOLS.contains(joins) || !ROOM_NAMES.contains(target), template + " in " + id + " still asks " + joins + " for " + target);
                 }
-                if (FALLBACKS.contains(DoorProfiles.base(template)) && !WEIGHTED_FALLBACKS.contains(Map.entry(id, template)))
+                if (FALLBACKS.contains(DoorProfiles.base(template)))
                     context.assertTrue(id.getPath().endsWith("_fallback"), template + " is a weighted element of " + id);
             }
         }

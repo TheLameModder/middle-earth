@@ -1,0 +1,10 @@
+{
+  "items": [
+    {"item": "middle-earth:erebor_axe", "weight": 4},
+    {"item": "middle-earth:erebor_sword", "weight": 3},
+    {"item": "middle-earth:erebor_dagger", "weight": 3},
+    {"item": "middle-earth:erebor_spear", "weight": 2}
+  ],
+  "chance": 0.55,
+  "min": 1
+}

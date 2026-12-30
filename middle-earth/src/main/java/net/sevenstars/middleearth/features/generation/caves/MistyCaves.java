@@ -331,7 +331,7 @@ public final class MistyCaves {
                 int span = LAKE_CELL - 2 * LAKE_EDGE;
                 int x = cellX * LAKE_CELL + LAKE_EDGE + (mix(h, 1, 0) & 0xFFFF) % span;
                 int z = cellZ * LAKE_CELL + LAKE_EDGE + (mix(h, 2, 0) & 0xFFFF) % span;
-                if ((h & 0xFF) >= (nearPeaks(x, z) ? LAKE_CHANCE_PEAKS : LAKE_CHANCE)) continue;
+                if ((h & 0xFF) >= (MistyPeaks.nearAny(x, z) ? LAKE_CHANCE_PEAKS : LAKE_CHANCE)) continue;
                 // the tier the hash picks, or the other when that one has no room
                 boolean deep = (mix(h, 3, 0) & 1) == 1;
                 Lake lake = new Lake(this, x, z, h, deep);
@@ -360,7 +360,7 @@ public final class MistyCaves {
                 int span = LAKE_CELL - 2 * LAKE_EDGE;
                 int x = cellX * LAKE_CELL + LAKE_EDGE + (mix(h, 1, 0) & 0xFFFF) % span;
                 int z = cellZ * LAKE_CELL + LAKE_EDGE + (mix(h, 2, 0) & 0xFFFF) % span;
-                if ((h & 0xFF) >= (nearPeaks(x, z) ? LAKE_CHANCE_PEAKS : LAKE_CHANCE)) continue;
+                if ((h & 0xFF) >= (MistyPeaks.nearAny(x, z) ? LAKE_CHANCE_PEAKS : LAKE_CHANCE)) continue;
                 if (weight(map, x, z) < LAKE_RIM_WEIGHT) continue;
                 boolean deep = (mix(h, 3, 0) & 1) == 1;
                 out.add(x + " " + z + "  " + (deep ? "deep" : "medgon") + ": " + why(map, new Lake(this, x, z, h, deep))
@@ -384,17 +384,6 @@ public final class MistyCaves {
         int rivers = Integer.bitCount(fits & 0xFF), openings = Integer.bitCount(fits >>> 8 & 0xFF), passages = Integer.bitCount(fits >>> 16 & 0xFF);
         return "LAKE, water y " + lake.waterTop + ", " + rivers + "/" + lake.rivers + " rivers, " + passages + " spring passages, "
                 + openings + "/" + lake.openings + " side passages";
-    }
-
-    // Gundabad and Moria's three mountains (Caradhras, Celebdil, Fanuidhol)
-    private static final int[][] PEAKS = {{50550, 20010}, {48464, 35970}, {48376, 36657}, {49197, 36254}};
-    private static final int PEAK_REACH = 2500;
-
-    private static boolean nearPeaks(int x, int z) {
-        for (int[] peak : PEAKS) {
-            if ((long) (x - peak[0]) * (x - peak[0]) + (long) (z - peak[1]) * (z - peak[1]) < (long) PEAK_REACH * PEAK_REACH) return true;
-        }
-        return false;
     }
 
     private static final int FIT_CACHE_SIZE = 2048;

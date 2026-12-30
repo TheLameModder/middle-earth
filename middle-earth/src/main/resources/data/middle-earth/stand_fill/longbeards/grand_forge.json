@@ -1,0 +1,9 @@
+{
+  "slots": {
+    "head":  {"chance": 0.6, "items": [{"item": "middle-earth:longbeard_segmented_helmet", "weight": 3}, {"item": "middle-earth:erebor_helmet", "weight": 3}, {"item": "middle-earth:erebor_guard_helmet", "weight": 2}, {"item": "middle-earth:erebor_plate_helmet", "weight": 1}]},
+    "chest": {"chance": 0.85, "items": [{"item": "middle-earth:dwarven_mail_hauberk", "weight": 3}, {"item": "middle-earth:erebor_mail_hauberk", "weight": 3}, {"item": "middle-earth:erebor_scale_hauberk", "weight": 2}, {"item": "middle-earth:erebor_plate_chestplate", "weight": 1}]},
+    "legs":  {"chance": 0.5, "items": [{"item": "middle-earth:erebor_mail_leggings", "weight": 3}, {"item": "middle-earth:erebor_scale_leggings", "weight": 2}, {"item": "middle-earth:erebor_plate_leggings", "weight": 1}]},
+    "feet":  {"chance": 0.5, "items": [{"item": "middle-earth:dwarven_reinforced_boots", "weight": 3}, {"item": "middle-earth:erebor_boots", "weight": 2}, {"item": "middle-earth:erebor_plate_boots", "weight": 1}]}
+  },
+  "min": 1
+}

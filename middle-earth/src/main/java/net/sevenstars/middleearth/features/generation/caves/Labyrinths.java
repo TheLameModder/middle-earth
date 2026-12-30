@@ -54,8 +54,6 @@ public final class Labyrinths {
     private static final int LAKE_CAMP_ONE_IN = 4; // lakes
     private static final float LEDGE_SHARE = 0.95f; // of the outline, out on the ledge path
     private static final int CAMP_FLOOR_REACH = 6;
-    private static final int[] GUNDABAD = {50550, 20010};
-    private static final int[] MORIA = {48600, 36300};
     private static final double GUNDABAD_REACH = 4000;
 
     private static final Direction[] FACINGS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
@@ -71,6 +69,19 @@ public final class Labyrinths {
     private static final Identifier ORC_FOOD = MiddleEarth.id("structures/gundabad/food");
 
     private Labyrinths() {
+    }
+
+    /** the share of orc maze cells kept round a column: most at Gundabad, down to the base share by GUNDABAD_REACH */
+    public static double mazeShare(int x, int z) {
+        double d = Math.hypot(x - MistyPeaks.GUNDABAD_X, z - MistyPeaks.GUNDABAD_Z);
+        return 0.3 + 0.6 * Math.max(0, 1 - d / GUNDABAD_REACH);
+    }
+
+    /** the chance a camp at a column is a dwarf camp: the nearer Moria than Gundabad, the likelier */
+    public static double dwarfShare(int x, int z) {
+        double toGundabad = Math.hypot(x - MistyPeaks.GUNDABAD_X, z - MistyPeaks.GUNDABAD_Z);
+        double toMoria = Math.hypot(x - MistyPeaks.MORIA_X, z - MistyPeaks.MORIA_Z);
+        return toGundabad / (toGundabad + toMoria);
     }
 
     public static Near near(long seed, MiddleEarthMapRuntime map, int startX, int startZ) {
@@ -270,9 +281,7 @@ public final class Labyrinths {
         private int orcLevel(int mx, int mz) {
             long h = hash(seed, mx, mz, 0x0C1);
             int cx = mx * ORC_CELL + ORC_CELL / 2, cz = mz * ORC_CELL + ORC_CELL / 2;
-            double d = Math.hypot(cx - GUNDABAD[0], cz - GUNDABAD[1]);
-            double density = 0.3 + 0.6 * Math.max(0, 1 - d / GUNDABAD_REACH);
-            if ((h & 0xFFFF) / 65536.0 >= density) return Integer.MIN_VALUE;
+            if ((h & 0xFFFF) / 65536.0 >= mazeShare(cx, cz)) return Integer.MIN_VALUE;
             if (DepthBands.deepFloor(map, cx, cz, seed) >= ORC_MIN_FLOOR) return Integer.MIN_VALUE;
             return ORC_LEVEL + (int) ((h >>> 16) % ORC_LEVEL_SPAN);
         }
@@ -414,9 +423,7 @@ public final class Labyrinths {
         }
 
         private boolean dwarf(int x, int z, long h) {
-            double toGundabad = Math.hypot(x - GUNDABAD[0], z - GUNDABAD[1]);
-            double toMoria = Math.hypot(x - MORIA[0], z - MORIA[1]);
-            return (h >>> 20 & 0xFFFF) / 65536.0 < toGundabad / (toGundabad + toMoria);
+            return (h >>> 20 & 0xFFFF) / 65536.0 < dwarfShare(x, z);
         }
 
         // lurker bores

@@ -12,6 +12,7 @@ import net.sevenstars.middleearth.block.special.gems.GemOreStone;
 import net.sevenstars.middleearth.features.building.StoneBlockSetRegistryME;
 import net.sevenstars.middleearth.features.generation.biomes.caves.DepthBands;
 import net.sevenstars.middleearth.features.generation.caves.BlockBuffer;
+import net.sevenstars.middleearth.features.generation.caves.MistyPeaks;
 import net.sevenstars.middleearth.features.generation.map.MiddleEarthMapRuntime;
 
 // Ore veins in the medgon of the deeps. Each vein belongs to a cell and is worked out whole from the cell's seed, then
@@ -28,9 +29,6 @@ final class DeepVeins {
     private static final int MITHRIL_TOP = -120;
     private static final int MITHRIL_REACH = 24;
     private static final int TOP = -48;
-
-    private static final int[][] MORIA_PEAKS = {{48464, 35970}, {48376, 36657}, {49197, 36254}};
-    private static final int PEAK_REACH = 2500;
 
     private enum Kind { IRON, GALENA, GOLD }
 
@@ -55,7 +53,7 @@ final class DeepVeins {
                 Random random = Random.create(hash(seed, cx, cz, 0x3A7F11L));
                 int x = cx * MITHRIL_CELL + random.nextInt(MITHRIL_CELL);
                 int z = cz * MITHRIL_CELL + random.nextInt(MITHRIL_CELL);
-                int count = underPeaks(x, z) ? 2 : 1;
+                int count = MistyPeaks.underMoria(x, z) ? 2 : 1;
                 for (int v = 0; v < count; v++) {
                     if (v > 0) {
                         x = cx * MITHRIL_CELL + random.nextInt(MITHRIL_CELL);
@@ -167,13 +165,6 @@ final class DeepVeins {
                 z += dir == 2 ? 1 : dir == 3 ? -1 : 0;
             }
         }
-    }
-
-    private static boolean underPeaks(int x, int z) {
-        for (int[] peak : MORIA_PEAKS) {
-            if ((long) (x - peak[0]) * (x - peak[0]) + (long) (z - peak[1]) * (z - peak[1]) < (long) PEAK_REACH * PEAK_REACH) return true;
-        }
-        return false;
     }
 
     private static long hash(long seed, long a, long b, long c) {

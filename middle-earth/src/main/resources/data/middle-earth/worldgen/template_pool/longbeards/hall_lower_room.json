@@ -72,16 +72,6 @@
         "name": "longbeards_barracks_room",
         "max_count": 2
       }
-    },
-    {
-      "weight": 1,
-      "element": {
-        "element_type": "minecraft:single_pool_element",
-        "location": "middle-earth:longbeards/rooms/fallback_h6",
-        "projection": "rigid",
-        "processors": "middle-earth:longbeards_regional",
-        "override_liquid_settings": "ignore_waterlogging"
-      }
     }
   ]
 }

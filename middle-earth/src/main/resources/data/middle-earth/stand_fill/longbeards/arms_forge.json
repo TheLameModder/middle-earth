@@ -1,0 +1,69 @@
+{
+  "slots": {
+    "head": {
+      "chance": 0.5,
+      "items": [
+        {
+          "item": "middle-earth:dwarven_miner_helmet",
+          "weight": 3
+        },
+        {
+          "item": "middle-earth:longbeard_segmented_helmet",
+          "weight": 2
+        },
+        {
+          "item": "middle-earth:erebor_helmet",
+          "weight": 1
+        }
+      ]
+    },
+    "chest": {
+      "chance": 0.8,
+      "items": [
+        {
+          "item": "middle-earth:longbeard_reinforced_leather_hauberk",
+          "weight": 3
+        },
+        {
+          "item": "middle-earth:dwarven_mail_hauberk",
+          "weight": 2
+        },
+        {
+          "item": "middle-earth:dwarven_miner_gambeson",
+          "weight": 1
+        }
+      ]
+    },
+    "legs": {
+      "chance": 0.4,
+      "items": [
+        {
+          "item": "middle-earth:longbeard_leather_leggings",
+          "weight": 2
+        },
+        {
+          "item": "middle-earth:erebor_mail_leggings",
+          "weight": 1
+        },
+        {
+          "item": "middle-earth:dwarven_mail_coat",
+          "weight": 1
+        }
+      ]
+    },
+    "feet": {
+      "chance": 0.4,
+      "items": [
+        {
+          "item": "middle-earth:dwarven_boots",
+          "weight": 2
+        },
+        {
+          "item": "middle-earth:erebor_boots",
+          "weight": 1
+        }
+      ]
+    }
+  },
+  "min": 1
+}

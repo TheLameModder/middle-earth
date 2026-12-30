@@ -1,0 +1,9 @@
+{
+  "stores": [
+    {"pos": [1, 2, 2], "kind": "workshop", "goods": ["middle-earth:goods/metal", "middle-earth:goods/fuel"], "station": [1, 2, 5]},
+    {"pos": [1, 2, 3], "kind": "workshop", "goods": ["middle-earth:goods/metal", "middle-earth:goods/fuel"], "station": [1, 2, 5]},
+    {"pos": [1, 2, 9], "kind": "workshop", "goods": ["middle-earth:goods/metal", "middle-earth:goods/fuel"], "station": [1, 2, 5]},
+    {"pos": [2, 2, 10], "kind": "workshop", "goods": ["middle-earth:goods/finished"], "station": [2, 2, 1]},
+    {"pos": [3, 2, 10], "kind": "workshop", "goods": ["middle-earth:goods/finished"], "station": [2, 2, 1]}
+  ]
+}

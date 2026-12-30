@@ -504,6 +504,42 @@
       }
     },
     {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/rooms/arms_forge_h2",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_arms_forge",
+        "max_count": 1
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/rooms/arms_forge_h4",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_arms_forge",
+        "max_count": 1
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "middle-earth:rule_pool_element",
+        "location": "middle-earth:longbeards/rooms/arms_forge_h6",
+        "projection": "rigid",
+        "processors": "middle-earth:longbeards_regional",
+        "override_liquid_settings": "ignore_waterlogging",
+        "name": "longbeards_hold_arms_forge",
+        "max_count": 1
+      }
+    },
+    {
       "weight": 2,
       "element": {
         "element_type": "middle-earth:rule_pool_element",

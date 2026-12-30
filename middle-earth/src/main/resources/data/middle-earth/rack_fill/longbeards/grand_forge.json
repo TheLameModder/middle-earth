@@ -1,0 +1,14 @@
+{
+  "items": [
+    {"item": "middle-earth:erebor_axe", "weight": 6},
+    {"item": "middle-earth:erebor_longsword", "weight": 4},
+    {"item": "middle-earth:erebor_sword", "weight": 4},
+    {"item": "middle-earth:erebor_spear", "weight": 4},
+    {"item": "middle-earth:erebor_noble_axe", "weight": 2},
+    {"item": "middle-earth:erebor_noble_longsword", "weight": 2},
+    {"item": "middle-earth:khazad_steel_axe", "weight": 1},
+    {"item": "middle-earth:khazad_steel_sword", "weight": 1}
+  ],
+  "chance": 0.7,
+  "min": 1
+}

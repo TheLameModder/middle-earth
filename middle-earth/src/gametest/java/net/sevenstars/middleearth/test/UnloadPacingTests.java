@@ -7,6 +7,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.storage.StorageIoWorker;
 import net.sevenstars.middleearth.mixin.perf.ServerChunkLoadingManagerAccessor;
 import net.sevenstars.middleearth.perf.AutosavePacing;
 import net.sevenstars.middleearth.perf.GenTraffic;
@@ -21,8 +22,9 @@ import java.util.Queue;
 /**
  * Unload pacing: while the disk is behind, queued unloads stay queued, even past vanilla's backlog of 2000; past the
  * ceiling the oldest go on a slice a tick, generation is held, and the queue stops growing; and once the disk keeps up
- * again every held unload runs, once each and in the order queued, and the chunks they unload are on disk. Also the
- * holder counts (-Dmiddleearth.holderStats) read the world.
+ * again every held unload runs, once each and in the order queued, and the chunks they unload are on disk. A flush save
+ * writes every queued unload even with the disk held, and pacing is back once it returns. Also the holder counts
+ * (-Dmiddleearth.holderStats) read the world.
  */
 public class UnloadPacingTests {
     private static final int SAVES_IN_FLIGHT_CAP = 256;
@@ -38,6 +40,11 @@ public class UnloadPacingTests {
     // the test server ticks as fast as it can, so waits are bounded by wall time and the tick limit is only a backstop
     private static final long DRAIN_NANOS = 120_000_000_000L;
     private static final int BACKSTOP_TICKS = 100_000_000;
+    // the flush test's square: holding the disk holds the whole drain, so a small square shows it; offset clear of the other
+    private static final int FLUSH_SIDE = 6;
+    private static final int FLUSH_OFFSET_CHUNKS = 340;
+    // ticks a stand-in unload must stay queued after the flush, to show pacing is back
+    private static final int AFTER_FLUSH_TICKS = 5;
 
     @GameTest
     public void drainFollowsTheDisk(TestContext context) {
@@ -143,10 +150,79 @@ public class UnloadPacingTests {
                 .completeIfSuccessful();
     }
 
-    // force-loads the square and changes one block in each chunk, so each needs saving when it unloads
+    // runs in a batch of its own, as it holds the disk behind: chunks waiting to unload when save-all flush runs are on disk
+    // when it returns, and the next tick's unloads are paced again
+    @GameTest(maxTicks = BACKSTOP_TICKS, environment = "middle-earth-test:unload_flush")
+    public void flushWritesQueuedUnloads(TestContext context) {
+        ServerWorld world = context.getWorld();
+        ServerChunkLoadingManagerAccessor manager = manager(world);
+        Queue<Runnable> queue = manager.middleearth$getUnloadTaskQueue();
+        BlockPos origin = context.getAbsolutePos(BlockPos.ORIGIN);
+        ChunkPos corner = new ChunkPos((origin.getX() >> 4) + FLUSH_OFFSET_CHUNKS, (origin.getZ() >> 4) + FLUSH_OFFSET_CHUNKS);
+        List<ChunkPos> marked = new ArrayList<>();
+        boolean[] standInRan = new boolean[1], ranWhileHeld = new boolean[1];
+        int[] ticksAfter = new int[1];
+        long[] deadline = new long[1];
+        String[] flushProblem = new String[1];
+        context.createTimedTaskRunner()
+                .createAndAddReported(() -> markSquare(world, corner, FLUSH_SIDE, marked))
+                .createAndAddReported(() -> {
+                    AutosavePacing.forceDiskBehind(true);
+                    for (ChunkPos pos : marked) world.setChunkForced(pos.x, pos.z, false);
+                    deadline[0] = System.nanoTime() + DRAIN_NANOS;
+                })
+                // the held disk keeps every marked chunk waiting to unload
+                .createAndAdd(() -> context.assertTrue(allWaiting(manager, marked) || System.nanoTime() > deadline[0], "waiting"))
+                .createAndAddReported(() -> {
+                    flushProblem[0] = allWaiting(manager, marked) ? flushAndCheck(world, manager, marked) : "the marked chunks never queued to unload while the disk was held";
+                    if (flushProblem[0] != null) {
+                        // let the disk go before failing, so the hold does not outlast this test
+                        AutosavePacing.forceDiskBehind(false);
+                        context.assertTrue(false, flushProblem[0]);
+                    }
+                    queue.add(() -> standInRan[0] = true);
+                })
+                // the disk is still held: an unload queued after the flush should wait, which shows the flush left pacing on;
+                // recorded here and reported once the disk is let go
+                .createAndAdd(() -> {
+                    ranWhileHeld[0] |= standInRan[0];
+                    context.assertTrue(++ticksAfter[0] >= AFTER_FLUSH_TICKS, "waiting");
+                })
+                .createAndAddReported(() -> {
+                    AutosavePacing.forceDiskBehind(false);
+                    context.assertFalse(ranWhileHeld[0], "an unload ran with the disk held after a flush: pacing stayed off");
+                    deadline[0] = System.nanoTime() + DRAIN_NANOS;
+                })
+                .createAndAdd(() -> context.assertTrue(standInRan[0] || System.nanoTime() > deadline[0], "waiting"))
+                .createAndAddReported(() -> context.assertTrue(standInRan[0], "the queued unload never ran once the disk was let go"))
+                .completeIfSuccessful();
+    }
+
+    // runs save-all flush, then checks every marked chunk left the unload queue and is on disk; null when all are
+    private static String flushAndCheck(ServerWorld world, ServerChunkLoadingManagerAccessor manager, List<ChunkPos> marked) {
+        world.getChunkManager().save(true);
+        StorageIoWorker worker = (StorageIoWorker) world.getChunkManager().chunkLoadingManager.getWorker();
+        for (ChunkPos pos : marked) {
+            if (!unloaded(world, manager, pos)) return "a chunk waiting to unload was still waiting after a flush " + pos;
+            String status = worker.readChunkData(pos).join().map(nbt -> nbt.getString("Status", "")).orElse("missing");
+            if (!status.endsWith("full")) return "chunk " + pos + " is not on disk after a flush (status " + status + ")";
+        }
+        return null;
+    }
+
+    private static boolean allWaiting(ServerChunkLoadingManagerAccessor manager, List<ChunkPos> marked) {
+        for (ChunkPos pos : marked) if (!manager.middleearth$getChunksToUnload().containsKey(pos.toLong())) return false;
+        return true;
+    }
+
     private static void markChunks(ServerWorld world, ChunkPos corner, List<ChunkPos> marked) {
-        for (int dz = 0; dz < MARKED_SIDE; dz++)
-            for (int dx = 0; dx < MARKED_SIDE; dx++) {
+        markSquare(world, corner, MARKED_SIDE, marked);
+    }
+
+    // force-loads the square and changes one block in each chunk, so each needs saving when it unloads
+    private static void markSquare(ServerWorld world, ChunkPos corner, int side, List<ChunkPos> marked) {
+        for (int dz = 0; dz < side; dz++)
+            for (int dx = 0; dx < side; dx++) {
                 ChunkPos pos = new ChunkPos(corner.x + dx, corner.z + dz);
                 world.setChunkForced(pos.x, pos.z, true);
                 world.getChunk(pos.x, pos.z);

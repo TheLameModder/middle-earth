@@ -20,6 +20,8 @@ import java.util.List;
  *  - a small run in the Middle-earth world generates every chunk of its zone onto disk, pausing and resuming midway.
  */
 public class PregenTests {
+    // each wait gives up after this much real time; the gametest server can run thousands of ticks a second
+    private static final long WAIT_LIMIT_NS = 120_000_000_000L;
     private static final List<PregenZones.Zone> OVERLAPPING = List.of(
             new PregenZones.Zone("a", 1, 0, 0, 5),
             new PregenZones.Zone("b", 1, 6, 0, 4),
@@ -63,7 +65,7 @@ public class PregenTests {
         context.complete();
     }
 
-    @GameTest(maxTicks = 6000)
+    @GameTest(maxTicks = 20_000_000)
     public void smallRunGeneratesItsZone(TestContext context) {
         ServerWorld world = Pregen.world(context.getWorld().getServer());
         if (world == null) {
@@ -76,14 +78,14 @@ public class PregenTests {
         List<PregenZones.Zone> zone = List.of(new PregenZones.Zone("test", 1, 3000, 2500, 3));
         long total = PregenWalk.count(zone);
         Pregen.startWith(world.getServer(), zone);
-        waitFor(context, 0, () -> Pregen.done() >= total / 3 || !Pregen.running(), () -> {
+        waitFor(context, System.nanoTime(), () -> Pregen.done() >= total / 3 || !Pregen.running(), () -> {
             boolean pausedMidway = Pregen.pause(world.getServer());
             if (pausedMidway) context.assertTrue(Pregen.status().get(0).contains("paused"), "status shows the pause");
             context.waitAndRun(40, () -> {
                 context.assertFalse(Pregen.running(), "stays paused");
                 context.waitAndRun(40, () -> {
                     if (pausedMidway) context.assertTrue(Pregen.unpause(world.getServer()), "resumes");
-                    waitFor(context, 0, () -> !Pregen.running(), () -> {
+                    waitFor(context, System.nanoTime(), () -> !Pregen.running(), () -> {
                         context.assertEquals(total, Pregen.done(), "every chunk of the zone done");
                         world.getChunkManager().save(true);
                         StorageIoWorker worker = (StorageIoWorker) world.getChunkManager().chunkLoadingManager.getWorker();
@@ -102,12 +104,13 @@ public class PregenTests {
         });
     }
 
-    // checks every 20 ticks, for up to 5000 ticks
-    private static void waitFor(TestContext context, int waited, java.util.function.BooleanSupplier until, Runnable next) {
+    // checks every 20 ticks, for up to WAIT_LIMIT_NS of real time from start
+    private static void waitFor(TestContext context, long start, java.util.function.BooleanSupplier until, Runnable next) {
         context.waitAndRun(20, () -> {
             if (until.getAsBoolean()) next.run();
-            else if (waited > 5000) context.assertTrue(false, "pre-generation never got there");
-            else waitFor(context, waited + 20, until, next);
+            else if (System.nanoTime() - start > WAIT_LIMIT_NS) context.assertTrue(false,
+                    "pre-generation never got there in " + (System.nanoTime() - start) / 1_000_000 + " ms: done " + Pregen.done() + ", " + String.join("; ", Pregen.status()));
+            else waitFor(context, start, until, next);
         });
     }
 }

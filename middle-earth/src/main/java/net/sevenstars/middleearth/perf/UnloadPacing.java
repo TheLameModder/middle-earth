@@ -18,14 +18,15 @@ import java.util.concurrent.atomic.AtomicLong;
  * below the save lanes' 70% full-heap level, as each held unload keeps its chunk on the heap.
  * The queue is only ever taken from its head, so unloads run in the order vanilla queued them.
  * One per chunk-loading manager, server thread only.
- * Off with unloadPacing=false in the perf settings: unloads then run as vanilla runs them.
+ * Off with unloadPacing=false in the perf settings: unloads then run as vanilla runs them. A flush save is never paced:
+ * save-all flush writes every queued unload, each save waiting for room on the disk (see ServerChunkLoadingManagerMixin).
  */
 public final class UnloadPacing {
     public static final boolean ENABLED = PerfSettings.flag("unloadPacing", true);
 
-    /** Whether this server's unloads are paced: never once it is stopping, when the drain is vanilla's. */
-    public static boolean paces(MinecraftServer server) {
-        return ENABLED && !ServerStop.stopping(server);
+    /** Whether this server's unloads are paced: never during a flush save or once it is stopping, when the drain is vanilla's. */
+    public static boolean paces(MinecraftServer server, boolean flushing) {
+        return ENABLED && !flushing && !ServerStop.stopping(server);
     }
     /** Vanilla's backlog, beyond which it runs queued unloads past the tick's time budget. */
     public static final int VANILLA_BACKLOG = 2000;

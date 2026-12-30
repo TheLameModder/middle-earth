@@ -51,7 +51,7 @@ public class ShutdownPathTests {
         new UnloadPacing(8).startDrain(1_000_000, UnloadPacing.VANILLA_BACKLOG, true);
         ServerStop.forceForTests(true);
         try {
-            context.assertTrue(!UnloadPacing.paces(world.getServer()), "unloads are still paced while stopping");
+            context.assertTrue(!UnloadPacing.paces(world.getServer(), false), "unloads are still paced while stopping");
             context.assertTrue(!GenTraffic.preloadArrival(world, BlockPos.ORIGIN), "an arrival ticket was added while stopping");
             context.assertTrue(!ForceloadPrefetch.ask(world, 0, 0, 1, 1), "prefetch tickets were added while stopping");
             boolean heldBefore = SaveLanes.unloadQueueHeld();
@@ -60,7 +60,7 @@ public class ShutdownPathTests {
         } finally {
             ServerStop.forceForTests(false);
         }
-        context.assertTrue(UnloadPacing.paces(world.getServer()) == UnloadPacing.ENABLED, "pacing did not come back after the stop check");
+        context.assertTrue(UnloadPacing.paces(world.getServer(), false) == UnloadPacing.ENABLED, "pacing did not come back after the stop check");
         context.complete();
     }
 

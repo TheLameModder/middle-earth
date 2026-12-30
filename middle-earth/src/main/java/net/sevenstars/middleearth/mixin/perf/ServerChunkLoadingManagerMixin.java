@@ -1,5 +1,6 @@
 package net.sevenstars.middleearth.mixin.perf;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.server.world.ServerChunkLoadingManager;
@@ -27,7 +28,8 @@ import java.util.function.BooleanSupplier;
  * queued without limit, so when the disk falls behind the queue grows into gigabytes (it ran an 8 GB server out of
  * memory at shutdown, and a 100-player server at autosave). Here unloading pauses while the queue is full (see
  * UnloadPacing), a running server's autosave leaves the rest to the per-tick saves (see AutosavePacing), and on shutdown
- * a save that would overfill it waits for room.
+ * or during a flush save (save-all flush), a save that would overfill it waits for room, so a flush still writes every
+ * queued unload.
  * Turning chunks into save data and compressing it runs on threads of its own (idle unless saving), so the disk thread
  * only writes; GenTraffic closes generation lanes while saves pile up, handing those cores to these threads.
  * -Dmiddleearth.maxSavesInFlight=N (default 256).
@@ -61,11 +63,24 @@ public abstract class ServerChunkLoadingManagerMixin {
 
     @Unique private final UnloadPacing middleearth$unloadPacing = new UnloadPacing(MAX_SAVES_IN_FLIGHT);
     @Unique private int middleearth$unloadBacklog;
+    // set for the length of a flush save, whose drain of the queued unloads is vanilla's (see UnloadPacing.paces)
+    @Unique private boolean middleearth$flushing;
+
+    @WrapMethod(method = "save(Z)V", require = 1)
+    private void middleearth$markFlush(boolean flush, Operation<Void> original) {
+        boolean was = middleearth$flushing;
+        middleearth$flushing = was || flush;
+        try {
+            original.call(flush);
+        } finally {
+            middleearth$flushing = was;
+        }
+    }
 
     // vanilla's max(0, queued - 2000): the unloads its drain runs regardless of the tick's time budget
     @WrapOperation(method = "unloadChunks", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(II)I"), require = 1, allow = 1)
     private int middleearth$startUnloadDrain(int zero, int overBacklog, Operation<Integer> original) {
-        if (!UnloadPacing.paces(world.getServer())) return original.call(zero, overBacklog);
+        if (!UnloadPacing.paces(world.getServer(), middleearth$flushing)) return original.call(zero, overBacklog);
         middleearth$unloadBacklog = UnloadPacing.backlog(net.sevenstars.middleearth.perf.GenTraffic.heldChunksTight());
         return middleearth$unloadPacing.startDrain(unloadTaskQueue.size(), middleearth$unloadBacklog, middleearth$pacedBehind());
     }
@@ -73,7 +88,7 @@ public abstract class ServerChunkLoadingManagerMixin {
     // each unload of the drain, those past the time budget included
     @WrapOperation(method = "unloadChunks", at = @At(value = "INVOKE", target = "Ljava/util/Queue;poll()Ljava/lang/Object;"), require = 1, allow = 1)
     private Object middleearth$unloadWhileDiskKeepsUp(Queue<?> queue, Operation<Object> original) {
-        if (!UnloadPacing.paces(world.getServer()) || middleearth$unloadPacing.mayRun(queue.size(), middleearth$unloadBacklog, middleearth$pacedBehind(), chunksBeingSavedCount.get()))
+        if (!UnloadPacing.paces(world.getServer(), middleearth$flushing) || middleearth$unloadPacing.mayRun(queue.size(), middleearth$unloadBacklog, middleearth$pacedBehind(), chunksBeingSavedCount.get()))
             return original.call(queue);
         return null; // ends the drain, as an empty queue does
     }
@@ -81,7 +96,7 @@ public abstract class ServerChunkLoadingManagerMixin {
     // unloads within the time budget stay queued while the disk is behind
     @WrapOperation(method = "unloadChunks", at = @At(value = "INVOKE", target = "Ljava/util/function/BooleanSupplier;getAsBoolean()Z"), require = 1, allow = 1)
     private boolean middleearth$unloadInBudget(BooleanSupplier shouldKeepTicking, Operation<Boolean> original) {
-        if (UnloadPacing.paces(world.getServer()) && middleearth$pacedBehind()) return false;
+        if (UnloadPacing.paces(world.getServer(), middleearth$flushing) && middleearth$pacedBehind()) return false;
         return original.call(shouldKeepTicking);
     }
 
@@ -187,8 +202,9 @@ public abstract class ServerChunkLoadingManagerMixin {
 
     @Inject(method = "save(Lnet/minecraft/world/chunk/Chunk;)Z", at = @At("HEAD"))
     private void middleearth$waitForDisk(Chunk chunk, CallbackInfoReturnable<Boolean> cir) {
-        // while the server runs, unloading already pauses for the disk; stalling the tick here froze it for seconds
-        if (!middleearth$diskBehind() || world.getServer().isRunning()) return;
+        // while the server runs, unloading already pauses for the disk; stalling the tick here froze it for seconds. A flush
+        // save is the exception: it drains every queued unload, so each save waits for room as on stop.
+        if (!middleearth$diskBehind() || (world.getServer().isRunning() && !middleearth$flushing)) return;
         long start = System.nanoTime();
         try {
             while (middleearth$diskBehind()) {
